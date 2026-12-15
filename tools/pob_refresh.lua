@@ -3,9 +3,18 @@
 		local picker = self.controls.charSelect
 		local box = new("CheckBoxControl"):CheckBoxControl({ "LEFT", picker, "RIGHT" },
 			{ 200, 0, 18 }, "Auto-refresh (3 min)", nil,
-			"Refresh the selected character in poe_api_response.json while this build is open.\n" ..
-			"Does not replace the tree, items or skills in the editor.", false)
+			"Refresh the selected character every 3 minutes while this build is open.\n" ..
+			"Enable Sync editor to update the open build too.", false)
 		self.controls.autoRefreshSnapshot = box
+		local editor = new("CheckBoxControl"):CheckBoxControl({ "BOTTOMRIGHT", box, "TOPRIGHT" },
+			{ 0, -4, 18 }, "Sync editor", nil,
+			"Update level, tree, jewels, gear and skills from the same snapshot.\n" ..
+			"Manual edits pause editor sync. No automatic save.", false)
+		self.controls.autoRefreshEditor = editor
+		local latest, applied, edited, pending
+		local function active()
+			return main.mode == "BUILD" and not main.newMode and self.build.importTab == self
+		end
 		local function selected()
 			local row = picker.list[picker.selIndex]
 			local realm = realmList[self.controls.accountRealm.selIndex]
@@ -16,11 +25,148 @@
 		box.enabled = function()
 			return box.state or (self.charImportMode == "SELECTCHAR" and selected() ~= nil)
 		end
+		editor.enabled = function()
+			return editor.state or (self.charImportMode == "SELECTCHAR" and selected() ~= nil)
+		end
+
+		local function pause(status)
+			editor.state = false
+			applied, edited, pending = nil, nil, nil
+			if status then self.charImportStatus = status end
+		end
 
 		local function stop(status)
+			pause()
+			latest = nil
 			main.onFrameFuncs[box] = nil
 			box.state = false
 			if status then self.charImportStatus = status end
+		end
+
+		-- PoB removes shared items from every set when replacing equipment.
+		local function blocked()
+			local b, c = self.build, self.controls
+			if #b.treeTab.specList ~= 1 or #b.itemsTab.itemSetOrderList ~= 1
+				or #b.skillsTab.skillSetOrderList ~= 1 or #b.configTab.configSetOrderList ~= 1 then
+				return "Use a build with one tree, item set, skill set and configuration."
+			end
+			if not (c.charImportTreeClearJewels.state and c.charImportItemsClearItems.state
+				and c.charImportItemsClearSkills.state) or c.charImportItemsIgnoreWeaponSwap.state then
+				return "Check all three Delete options and uncheck Ignore weapon swap."
+			end
+		end
+
+		-- Import itself marks the build unsaved. Compare the heads of PoB's undo
+		-- histories instead, including edits made while a download is in flight.
+		local function watchEdits()
+			local b = self.build
+			local spec, tree, items = b.spec, b.spec.undo[1], b.itemsTab.undo[1]
+			local skills, config = b.skillsTab.undo[1], b.configTab.undo[1]
+			local level, auto = b.characterLevel, b.characterLevelAutoMode
+			edited = function()
+				return b.spec ~= spec or spec.undo[1] ~= tree or b.itemsTab.undo[1] ~= items
+					or b.skillsTab.undo[1] ~= skills or b.configTab.undo[1] ~= config
+					or b.characterLevel ~= level or b.characterLevelAutoMode ~= auto
+			end
+		end
+
+		-- A granted effect can appear both in skills[] and in a PoB-generated
+		-- group. Only merge an unambiguous pair with the same effect and origin.
+		local function mergeGrants(hero)
+			local origins, grants = {}, {}
+			local function unique(map, key, value)
+				if map[key] == nil then map[key] = value else map[key] = false end
+			end
+			for _, skill in ipairs(hero.skills) do
+				unique(origins, skill.typeLine, skill.inventoryId == "AscendancySkills" and "tree"
+					or skill.inventoryId == nil and "item" or false)
+			end
+			local b = self.build
+			local list = b.skillsTab.socketGroupList
+			local primary = list[b.mainSocketGroup]
+			for _, group in ipairs(list) do
+				local gem = group.gemList[1]
+				local origin = group.sourceNode and "tree" or group.sourceItem and "item"
+				if origin and gem and gem.skillId and origins[gem.nameSpec] == origin then
+					unique(grants, gem.skillId, group)
+				end
+			end
+			for i = #list, 1, -1 do
+				local group = list[i]
+				local gem = group.gemList[1]
+				local grant = gem and not group.source and grants[gem.skillId]
+				if grant and #grant.gemList == 1 then
+					for j = 2, #group.gemList do t_insert(grant.gemList, group.gemList[j]) end
+					b.skillsTab:ProcessSocketGroup(grant)
+					if primary == group then primary = grant end
+					t_remove(list, i)
+					grants[gem.skillId] = nil
+				end
+			end
+			if primary then b.mainSocketGroup = isValueInArray(list, primary) end
+		end
+
+		local function importEditor(hero)
+			self:ImportPassiveTreeAndJewels(hero)
+			self:ImportItemsAndSkills(hero)
+			mergeGrants(hero)
+			self.lastCharacterHash = common.sha1(hero.name)
+			self.lastLeague = hero.league
+			wipeGlobalCache()
+			self.build.calcsTab:BuildOutput(true)
+			self.build:RefreshStatList()
+			watchEdits()
+		end
+
+		local function updateEditor()
+			pending = false
+			local b, hero = self.build, latest
+			local tree = b.latestTree
+			local p = hero.passives
+			if type(hero.level) ~= "number" or hero.level < 1 or hero.level > 100
+				or type(hero.league) ~= "string" or type(hero.jewels) ~= "table"
+				or type(p.hashes) ~= "table" or type(p.specialisations) ~= "table"
+				or type(p.skill_overrides) ~= "table" or type(p.jewel_data) ~= "table"
+				or type(p.quest_stats) ~= "table" or not (tree.classNameMap[hero.class]
+				or tree.ascendNameMap[hero.class] or tree.internalAscendNameMap[hero.class]) then
+				return pause("Incomplete character. Editor sync off.")
+			end
+			if applied and tableDeepEquals(applied, hero) and tableDeepEquals(hero, applied) then
+				self.charImportStatus = "Editor current at " .. os.date("%H:%M:%S")
+				return
+			end
+			local ok, backup = pcall(b.SaveDB, b, "code")
+			if not ok or not backup then return pause("Cannot back up build. Editor sync off.") end
+			if not pcall(importEditor, copyTable(hero)) then
+				stop()
+				main:SetMode("BUILD", b.dbFileName or false, b.buildName, backup)
+				main:OpenMessagePopup("Editor sync stopped", "Import failed. Reloading the previous build from memory.")
+				return
+			end
+			local row = picker.list[picker.selIndex]
+			row.char.level = hero.level
+			if row.detail then row.detail = row.detail:gsub("lvl %d+", "lvl " .. hero.level, 1) end
+			applied = hero
+			self.charImportStatus = "Editor updated at " .. os.date("%H:%M:%S")
+		end
+
+		editor.changeFunc = function(enabled)
+			if not enabled then return pause("Editor sync off. Snapshot timer on.") end
+			editor.state = false
+			local name, reason = selected(), blocked()
+			if reason then return main:OpenMessagePopup("Sync editor", reason) end
+			main:OpenConfirmPopup("Sync editor", "Replace this build's level, tree, jewels, gear and skills with " ..
+				name .. "'s?\nQuest settings and resistance penalties also follow the character.\n" ..
+				"Save any edits you want to keep first. Sync does not save to disk.", "Sync", function()
+				if not active() or selected() ~= name or self.charImportMode ~= "SELECTCHAR" or blocked() then return end
+				if not box.state then
+					box.state = true
+					box.changeFunc(true)
+				end
+				editor.state = true
+				watchEdits()
+				pending = latest ~= nil
+			end)
 		end
 
 		box.changeFunc = function(enabled)
@@ -31,23 +177,23 @@
 			end
 			local nextAt = 0
 			local function tick()
-				if main.mode ~= "BUILD" or self.build.importTab ~= self then
-					stop()
-				elseif name ~= selected() then
-					stop("Selection changed. Auto-refresh off.")
-				elseif self.charImportMode == "IMPORTING" then
+				if not active() then return stop() end
+				if name ~= selected() then return stop("Selection changed. Auto-refresh off.") end
+				if editor.state and (edited() or blocked()) then
+					pause("Build changed. Editor sync off.")
+				end
+				if self.charImportMode == "IMPORTING" then
 					return
 				elseif self.charImportMode ~= "SELECTCHAR" then
 					stop()
 				elseif os.time() >= nextAt then
 					self.charImportMode = "IMPORTING"
 					self.charImportStatus = "Refreshing snapshot..."
-					-- The same PoB download and limiter as the import buttons. Skip the
-					-- editor callbacks, including updates to the build's character hash.
 					main.api:DownloadCharacter("poe2", name, function(body, err)
 						if self.charImportMode ~= "IMPORTING" then return end
 						self.charImportMode = "SELECTCHAR"
 						if main.onFrameFuncs[box] ~= tick then return end
+						if not active() then return stop() end
 						if err == main.api.ERROR_NO_AUTH or err == "Response code: 401" then
 							self.charImportMode = "AUTHENTICATION"
 							stop("Sign in again. Auto-refresh off.")
@@ -61,15 +207,23 @@
 							local ok, data = pcall(dkjson.decode, body)
 							local hero = ok and type(data) == "table" and data.character
 							if type(hero) ~= "table" or hero.name ~= name or hero.realm ~= "poe2"
+								or hero.deleted or hero.expired
 								or type(hero.passives) ~= "table" or type(hero.equipment) ~= "table"
 								or type(hero.skills) ~= "table" then
 								stop("Invalid snapshot. Auto-refresh off.")
 								return
 							end
 							self.charImportStatus = "Snapshot received at " .. os.date("%H:%M:%S")
+							-- Ignore account metadata and XP-only changes. Apply on the
+							-- next frame, after checking selection and local edits again.
+							latest = {name=name, class=hero.class, level=hero.level, league=hero.league,
+								passives=hero.passives, jewels=hero.jewels, equipment=hero.equipment, skills=hero.skills}
+							pending = editor.state
 							nextAt = os.time() + 180
 						end
 					end)
+				elseif pending and not main.popups[1] and not self.build.itemsTab.displayItem then
+					updateEditor()
 				end
 			end
 			main.onFrameFuncs[box] = tick

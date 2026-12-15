@@ -149,6 +149,19 @@ class InstallerTests(unittest.TestCase):
                 refresh.configure(self.root, action)
             self.assertEqual(self.tab.read_bytes(), b"local edit")
 
+    def test_upgrade_snapshot_only_addon_preserves_original_backup(self):
+        self.backup.write_bytes(self.original)
+        old = self.original + b"\n-- previous release\n"
+        self.tab.write_bytes(old)
+        with patch.object(refresh, "SNAPSHOT_SHA256", refresh._hash(old)):
+            self.assertIn("Snapshot-only", refresh.configure(self.root, "status"))
+            self.assertEqual(self.tab.read_bytes(), old)
+            refresh.configure(self.root, "install")
+        self.assertIn(b"Sync editor", self.tab.read_bytes())
+        self.assertEqual(self.backup.read_bytes(), self.original)
+        refresh.configure(self.root, "remove")
+        self.assertEqual(self.tab.read_bytes(), self.original)
+
     @unittest.skipUnless(os.name == "nt" and (POB / "runtime/lua51.dll").is_file(),
                          "requires the pinned PoB2 Windows runtime")
     def test_real_import_tab_without_network_or_profile(self):
@@ -168,15 +181,19 @@ class InstallerTests(unittest.TestCase):
         """.replace(b"IMPORT_TAB", self.tab.read_bytes())
         script = engine._BOOT.replace(b"dofile('HeadlessWrapper.lua')",
                                       substitute + b"dofile('HeadlessWrapper.lua')") + b"""
+            ConPrintf = function() end
             newBuild()
             local tab = build.importTab
             local box = tab.controls.autoRefreshSnapshot
             assert(not box.state and not box:IsShown())
             tab.charImportMode = "SELECTCHAR"
-            tab.controls.charSelect.list = {{char={name="Test"}}}
+            tab.controls.charSelect.list = {{char={name="Test"},detail="Duelist lvl 16"}}
             tab.controls.charSelect.selIndex = 1
             tab.lastCharacterHash = "keep"
             local now, received = os.time(), 0
+            local hero = {realm="poe2",name="Test",class="Duelist",level=16,league="Test",
+                          passives={hashes={},specialisations={},skill_overrides={},jewel_data={},quest_stats={}},
+                          equipment={},skills={},jewels={}}
             os.time = function() return now end
             local open = io.open
             io.open = function(path, mode)
@@ -186,12 +203,10 @@ class InstallerTests(unittest.TestCase):
                 end
                 return open(path,mode)
             end
-            main.api.authToken, main.api.refreshToken, main.api.tokenExpiry = "test", "test", now + 600
+            main.api.authToken, main.api.refreshToken, main.api.tokenExpiry = "test", "test", now + 3600
             function launch:DownloadPage(url, cb)
                 assert(url:match("/character/poe2/Test$"))
                 received = received + 1
-                local hero = {realm="poe2",name="Test",class="Duelist",level=15+received,
-                              passives={hashes={}},equipment={},skills={}}
                 cb({header="HTTP/1.1 200 OK", body=require("dkjson").encode({character=hero})})
             end
             build.viewMode = "IMPORT"
@@ -206,9 +221,87 @@ class InstallerTests(unittest.TestCase):
             assert(received==1 and box.state and tab.lastCharacterHash=="keep")
             assert(tab.charImportStatus:match("Snapshot received"))
             now = now + 180
+            hero.level = 17
             runCallback("OnFrame")
             assert(not launch.promptMsg, launch.promptMsg)
             assert(received==2 and box.state and tab.lastCharacterHash=="keep")
+
+            -- Reuse the current snapshot after confirmation. No extra API call.
+            local editor = tab.controls.autoRefreshEditor
+            local function frame()
+                runCallback("OnFrame")
+                assert(not launch.promptMsg, launch.promptMsg)
+            end
+            local function toggle(control)
+                GetCursorPos = function() return control:GetPos() end
+                control:OnKeyDown("LEFTBUTTON")
+                control:OnKeyUp("LEFTBUTTON")
+            end
+            build.viewMode = "IMPORT"
+            frame()
+            local _, editorY = editor:GetPos()
+            local _, timerY = box:GetPos()
+            assert(editorY + editor.height <= timerY)
+            toggle(editor)
+            main:ClosePopup()
+            frame()
+            assert(not editor.state and tab.lastCharacterHash=="keep")
+            toggle(editor)
+            main.popups[1].controls.confirm:Click()
+            frame()
+            assert(editor.state and received==2 and build.characterLevel==17, tab.charImportStatus)
+            local undo = build.spec.undo[1]
+            local function advance()
+                now = now + 180
+                frame()
+                frame()
+            end
+            hero.experience = 2345
+            advance()
+            assert(received==3 and editor.state and undo==build.spec.undo[1])
+            hero.level, hero.class = 18, "Duelist2"
+            hero.passives.hashes = {3731, 36189}
+            hero.passives.skill_overrides["36189"] = {name="Bannerlord of the Vaal"}
+            hero.equipment = {{name="",typeLine="Bastard Sword",frameType=0,ilvl=10,id="item",inventoryId="Weapon"}}
+            hero.skills = {{typeLine="Cyclone",inventoryId="SkillSlots",properties={{name="Level",values={{"5",0}}}}},
+                           {typeLine="Vaal Standard",inventoryId="AscendancySkills",properties={{name="Level",values={{"7",0}}}}}}
+            build.viewMode = "TREE"
+            advance()
+            assert(editor.state and received==4 and build.characterLevel==18, tab.charImportStatus)
+            assert(tab.controls.charSelect.list[1].detail=="Duelist lvl 18")
+            assert(build.spec.allocNodes[36189] and build.spec.curAscendClassName=="Knight")
+            assert(build.itemsTab.slots["Weapon 1"].selItemId~=0)
+            local count, cyclone = 0, false
+            for _, group in ipairs(build.skillsTab.socketGroupList) do
+                local gem = group.gemList[1]
+                if gem.nameSpec=="Vaal Standard" then count=count+1 end
+                if gem.nameSpec=="Cyclone" and gem.level==5 then cyclone=true end
+            end
+            assert(count==1 and cyclone)
+            build.skillsTab:AddUndoState()
+            hero.level = 19
+            advance()
+            assert(not editor.state and box.state and received==5 and build.characterLevel==18)
+            -- Sync editor can also start the timer. Dropping the timer stops both.
+            toggle(box)
+            toggle(editor)
+            main.popups[1].controls.confirm:Click()
+            advance()
+            assert(box.state and editor.state and build.characterLevel==19 and received==6)
+            toggle(box)
+            assert(not editor.state and not box.state)
+            -- An error after importing the tree must restore the in-memory
+            -- build, including unsaved edits, without writing a build file.
+            main.disableDevAutoSave = true
+            build.characterLevel = 23
+            function tab:ImportItemsAndSkills() error("simulated failure") end
+            toggle(editor)
+            main.popups[1].controls.confirm:Click()
+            advance()
+            assert(main.newMode=="BUILD" and not box.state and not editor.state)
+            frame()
+            assert(build.characterLevel==23 and build.spec.allocNodes[36189])
+            assert(build.itemsTab.slots["Weapon 1"].selItemId~=0 and not build.dbFileName)
             return "OK"
         """
         from poegraph.local_character import last_import
@@ -218,4 +311,4 @@ class InstallerTests(unittest.TestCase):
         with patch.object(engine, "_BASELINES", script), chdir(POB / "src"):
             self.assertEqual(engine._run(1), "OK")
         _, payload = last_import(self.root / "PoB.exe", "Test")
-        self.assertEqual(payload["character"]["level"], 17)
+        self.assertEqual(payload["character"]["level"], 19)
