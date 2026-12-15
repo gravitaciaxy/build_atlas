@@ -12,6 +12,8 @@ TAB_SHA256 = "3321519dbea45fce75b49ed208361a2993e70ec57176e411db0367d563cc3b7f"
 API_SHA256 = "aa4f957ce928b2d04a8b58a5e26d80868b14b7fc45db2eca7e5f334b9b1111c2"
 # Exact snapshot-only patch from be4eeeb, normalized to LF.
 SNAPSHOT_SHA256 = "7f0ac011f2c8f9821232db41aff1af4b6a083ef97d2f56c5076184bb394de7f9"
+# The first editor patch could apply a cached response on explicit Sync.
+EDITOR_SHA256 = "eaeddaba3e1554ae1a31e6a97b541eb143a908b070af938f68a366f9ea45f51c"
 ANCHOR = b"\t-- Build import/export\n"
 BACKUP = "ImportTab.lua.before-auto-refresh-0.26.0.bak"
 
@@ -86,11 +88,14 @@ def configure(root, action):
         raise ValueError("Unrecognized ImportTab.lua. No files replaced.")
     original = _read(backup)
     updated = patched(original)
-    if _hash(current) == SNAPSHOT_SHA256:
+    installed = _hash(current)
+    if installed in (SNAPSHOT_SHA256, EDITOR_SHA256):
         if action == "install":
             _replace(tab, current, updated)
             return "Updated. Restart PoB 2 and select Sync editor in Character Import."
         if action == "status":
+            if installed == EDITOR_SHA256:
+                return "An earlier Sync editor is installed. Run pob-refresh.cmd to update."
             return "Snapshot-only auto-refresh is installed. Run pob-refresh.cmd to add Sync editor."
     elif updated != current:
         raise ValueError("Unrecognized ImportTab.lua. No files replaced.")

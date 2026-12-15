@@ -8,10 +8,20 @@
 		self.controls.autoRefreshSnapshot = box
 		local editor = new("CheckBoxControl"):CheckBoxControl({ "BOTTOMRIGHT", box, "TOPRIGHT" },
 			{ 0, -4, 18 }, "Sync editor", nil,
-			"Update level, tree, jewels, gear and skills from the same snapshot.\n" ..
+			"Fetch the character and update level, tree, jewels, gear and skills.\n" ..
+			"Wait if the local Build Atlas tracker has a newer level for this character.\n" ..
 			"Manual edits pause editor sync. No automatic save.", false)
 		self.controls.autoRefreshEditor = editor
 		local latest, applied, edited, pending
+		local nextAt = 0
+		local function requestFresh()
+			latest, pending, nextAt = nil, false, 0
+		end
+		local refresh = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.charSelectLeague, "RIGHT" },
+			{ 14, 0, 110, 18 }, "Refresh now", requestFresh)
+		refresh.shown = function() return box.state end
+		refresh.enabled = function() return self.charImportMode == "SELECTCHAR" and nextAt > 0 end
+		self.controls.refreshCharacterNow = refresh
 		local function active()
 			return main.mode == "BUILD" and not main.newMode and self.build.importTab == self
 		end
@@ -118,6 +128,36 @@
 			watchEdits()
 		end
 
+		-- A recent, automatic level event is a lower bound, never a source
+		-- of gear, passives or a synthetic API level. No game files are read.
+		local function trackedLevel(name)
+			local folder = os.getenv("LOCALAPPDATA")
+			if not folder or not folder:match("^%a:[/\\]") then return end
+			local file = io.open(folder .. "/Build Atlas/tracker.json", "rb")
+			if not file then return end
+			local raw = file:read(262145)
+			file:close()
+			if not raw or #raw > 262144 then return end
+			local state = dkjson.decode(raw)
+			if type(state) ~= "table" or state.auto ~= true or state.profileAmbiguous then return end
+			local profile = require("sha2").sha256(name)
+			local event = state
+			if type(state.levelEvents) == "table" then
+				event = state.levelEvents[#state.levelEvents]
+			elseif state.levelManual ~= false then
+				return
+			end
+			if type(event) ~= "table" or event.profile ~= profile or type(event.levelAt) ~= "string"
+				or type(event.level) ~= "number" or event.level % 1 ~= 0 or event.level < 1 or event.level > 100 then return end
+			local y, m, d, h, min, s = event.levelAt:match("^(%d%d%d%d)/(%d%d)/(%d%d) (%d%d):(%d%d):(%d%d)$")
+			if not y then return end
+			local stamp = os.time({year=y,month=m,day=d,hour=h,min=min,sec=s})
+			if stamp and os.date("%Y/%m/%d %H:%M:%S", stamp) == event.levelAt then
+				local age = os.time() - stamp
+				if age >= 0 and age <= 3600 then return event.level end
+			end
+		end
+
 		local function updateEditor()
 			pending = false
 			local b, hero = self.build, latest
@@ -131,8 +171,17 @@
 				or tree.ascendNameMap[hero.class] or tree.internalAscendNameMap[hero.class]) then
 				return pause("Incomplete character. Editor sync off.")
 			end
+			local row = picker.list[picker.selIndex]
+			local valid, logged = pcall(trackedLevel, hero.name)
+			local known = math.max(tonumber(row.char.level) or 0, applied and applied.level or 0,
+				valid and logged or 0)
+			if hero.level < known then
+				self.charImportStatus = s_format("API lvl %d, waiting for lvl %d", hero.level, known)
+				return
+			end
+			local detail = s_format("lvl %d at %s", hero.level, os.date("%H:%M:%S"))
 			if applied and tableDeepEquals(applied, hero) and tableDeepEquals(hero, applied) then
-				self.charImportStatus = "Editor current at " .. os.date("%H:%M:%S")
+				self.charImportStatus = "Editor current, " .. detail
 				return
 			end
 			local ok, backup = pcall(b.SaveDB, b, "code")
@@ -143,11 +192,10 @@
 				main:OpenMessagePopup("Editor sync stopped", "Import failed. Reloading the previous build from memory.")
 				return
 			end
-			local row = picker.list[picker.selIndex]
 			row.char.level = hero.level
 			if row.detail then row.detail = row.detail:gsub("lvl %d+", "lvl " .. hero.level, 1) end
 			applied = hero
-			self.charImportStatus = "Editor updated at " .. os.date("%H:%M:%S")
+			self.charImportStatus = "Editor updated, " .. detail
 		end
 
 		editor.changeFunc = function(enabled)
@@ -157,6 +205,7 @@
 			if reason then return main:OpenMessagePopup("Sync editor", reason) end
 			main:OpenConfirmPopup("Sync editor", "Replace this build's level, tree, jewels, gear and skills with " ..
 				name .. "'s?\nQuest settings and resistance penalties also follow the character.\n" ..
+				"Checks the local Build Atlas tracker for a newer level.\n" ..
 				"Save any edits you want to keep first. Sync does not save to disk.", "Sync", function()
 				if not active() or selected() ~= name or self.charImportMode ~= "SELECTCHAR" or blocked() then return end
 				if not box.state then
@@ -165,7 +214,7 @@
 				end
 				editor.state = true
 				watchEdits()
-				pending = latest ~= nil
+				requestFresh()
 			end)
 		end
 
@@ -175,7 +224,7 @@
 				stop("Auto-refresh off.")
 				return
 			end
-			local nextAt = 0
+			requestFresh()
 			local function tick()
 				if not active() then return stop() end
 				if name ~= selected() then return stop("Selection changed. Auto-refresh off.") end
@@ -213,7 +262,7 @@
 								stop("Invalid snapshot. Auto-refresh off.")
 								return
 							end
-							self.charImportStatus = "Snapshot received at " .. os.date("%H:%M:%S")
+							self.charImportStatus = "Snapshot received, lvl " .. tostring(hero.level) .. " at " .. os.date("%H:%M:%S")
 							-- Ignore account metadata and XP-only changes. Apply on the
 							-- next frame, after checking selection and local edits again.
 							latest = {name=name, class=hero.class, level=hero.level, league=hero.league,

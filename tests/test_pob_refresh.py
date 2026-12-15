@@ -28,6 +28,12 @@ class SnapshotTimerTests(unittest.TestCase):
                 count, pending = count+1, cb
             end
             function new(kind)
+                if kind=="ButtonControl" then
+                    return {ButtonControl=function(obj, anchor, pos, label, fn)
+                        obj.onClick = fn
+                        return obj
+                    end}
+                end
                 assert(kind=="CheckBoxControl")
                 return {CheckBoxControl=function(obj, anchor, pos, label, fn, tip, state)
                     obj.state = state
@@ -105,6 +111,26 @@ class SnapshotTimerTests(unittest.TestCase):
                     assert(not box.state and not next(main.onFrameFuncs) and count==1)
                 """)
 
+    def test_force_refresh_resets_schedule_and_never_overlaps(self):
+        self.lua.execute("""
+            local refresh = self.controls.refreshCharacterNow
+            assert(not refresh.shown())
+            click()
+            tick()
+            assert(not refresh.enabled())
+            finish("Test")
+            tick(90)
+            assert(refresh.enabled() and refresh.shown())
+            refresh.onClick()
+            tick()
+            assert(count==2 and not refresh.enabled())
+            finish("Test")
+            tick(179)
+            assert(count==2)
+            tick(1)
+            assert(count==3)
+        """)
+
 
 @unittest.skipUnless((POB / "src/Classes/ImportTab.lua").is_file(), "needs PoB 2 v0.26.0")
 class InstallerTests(unittest.TestCase):
@@ -162,6 +188,16 @@ class InstallerTests(unittest.TestCase):
         refresh.configure(self.root, "remove")
         self.assertEqual(self.tab.read_bytes(), self.original)
 
+    def test_upgrade_first_editor_patch(self):
+        self.backup.write_bytes(self.original)
+        old = self.original + b"\n-- previous editor\n"
+        self.tab.write_bytes(old)
+        with patch.object(refresh, "EDITOR_SHA256", refresh._hash(old)):
+            self.assertIn("earlier Sync editor", refresh.configure(self.root, "status"))
+            refresh.configure(self.root, "install")
+        self.assertIn(b"Refresh now", self.tab.read_bytes())
+        self.assertEqual(self.backup.read_bytes(), self.original)
+
     @unittest.skipUnless(os.name == "nt" and (POB / "runtime/lua51.dll").is_file(),
                          "requires the pinned PoB2 Windows runtime")
     def test_real_import_tab_without_network_or_profile(self):
@@ -194,9 +230,20 @@ class InstallerTests(unittest.TestCase):
             local hero = {realm="poe2",name="Test",class="Duelist",level=16,league="Test",
                           passives={hashes={},specialisations={},skill_overrides={},jewel_data={},quest_stats={}},
                           equipment={},skills={},jewels={}}
-            os.time = function() return now end
+            local realTime, getenv = os.time, os.getenv
+            os.time = function(date) return date and realTime(date) or now end
+            os.getenv = function(key)
+                if key == "LOCALAPPDATA" then return "C:/PoB-Test" end
+                return getenv(key)
+            end
+            local tracker = {auto=true, levelManual=false, profile=require("sha2").sha256("Test"),
+                             level=18, levelAt=os.date("%Y/%m/%d %H:%M:%S",now)}
             local open = io.open
             io.open = function(path, mode)
+                if path == "C:/PoB-Test/Build Atlas/tracker.json" then
+                    assert(mode == "rb")
+                    return {read=function() return require("dkjson").encode(tracker) end, close=function() end}
+                end
                 if path == "poe_api_response.json" then
                     assert(mode == "w")
                     return open("snapshot.tmp", "w")
@@ -226,7 +273,8 @@ class InstallerTests(unittest.TestCase):
             assert(not launch.promptMsg, launch.promptMsg)
             assert(received==2 and box.state and tab.lastCharacterHash=="keep")
 
-            -- Reuse the current snapshot after confirmation. No extra API call.
+            -- Sync must fetch again even with an active snapshot timer. GGG
+            -- can still return the old level after a confirmed level-up.
             local editor = tab.controls.autoRefreshEditor
             local function frame()
                 runCallback("OnFrame")
@@ -249,7 +297,19 @@ class InstallerTests(unittest.TestCase):
             toggle(editor)
             main.popups[1].controls.confirm:Click()
             frame()
-            assert(editor.state and received==2 and build.characterLevel==17, tab.charImportStatus)
+            frame()
+            assert(editor.state and received==3 and tab.lastCharacterHash=="keep")
+            assert(tab.charImportStatus:match("API lvl 17, waiting for lvl 18"), tab.charImportStatus)
+            local refreshNow = tab.controls.refreshCharacterNow
+            local function refreshEditor()
+                assert(refreshNow:IsShown() and refreshNow:IsEnabled())
+                refreshNow:Click()
+                frame()
+                frame()
+            end
+            hero.level = 18
+            refreshEditor()
+            assert(editor.state and received==4 and build.characterLevel==18, tab.charImportStatus)
             local undo = build.spec.undo[1]
             local function advance()
                 now = now + 180
@@ -258,7 +318,14 @@ class InstallerTests(unittest.TestCase):
             end
             hero.experience = 2345
             advance()
-            assert(received==3 and editor.state and undo==build.spec.undo[1])
+            assert(received==5 and editor.state and undo==build.spec.undo[1])
+            tracker.levelEvents = {{profile=tracker.profile, levelAt=tracker.levelAt, level=19}}
+            refreshEditor()
+            assert(tab.charImportStatus:match("waiting for lvl 19") and undo==build.spec.undo[1])
+            tracker.levelEvents[1].profile = "another character"
+            hero.level = 17
+            refreshEditor()
+            assert(tab.charImportStatus:match("waiting for lvl 18") and undo==build.spec.undo[1])
             hero.level, hero.class = 18, "Duelist2"
             hero.passives.hashes = {3731, 36189}
             hero.passives.skill_overrides["36189"] = {name="Bannerlord of the Vaal"}
@@ -267,7 +334,7 @@ class InstallerTests(unittest.TestCase):
                            {typeLine="Vaal Standard",inventoryId="AscendancySkills",properties={{name="Level",values={{"7",0}}}}}}
             build.viewMode = "TREE"
             advance()
-            assert(editor.state and received==4 and build.characterLevel==18, tab.charImportStatus)
+            assert(editor.state and received==8 and build.characterLevel==18, tab.charImportStatus)
             assert(tab.controls.charSelect.list[1].detail=="Duelist lvl 18")
             assert(build.spec.allocNodes[36189] and build.spec.curAscendClassName=="Knight")
             assert(build.itemsTab.slots["Weapon 1"].selItemId~=0)
@@ -281,13 +348,14 @@ class InstallerTests(unittest.TestCase):
             build.skillsTab:AddUndoState()
             hero.level = 19
             advance()
-            assert(not editor.state and box.state and received==5 and build.characterLevel==18)
+            assert(not editor.state and box.state and received==9 and build.characterLevel==18)
             -- Sync editor can also start the timer. Dropping the timer stops both.
             toggle(box)
+            tracker.levelEvents, tracker.level, tracker.levelManual = nil, 90, true
             toggle(editor)
             main.popups[1].controls.confirm:Click()
             advance()
-            assert(box.state and editor.state and build.characterLevel==19 and received==6)
+            assert(box.state and editor.state and build.characterLevel==19 and received==10)
             toggle(box)
             assert(not editor.state and not box.state)
             -- An error after importing the tree must restore the in-memory
