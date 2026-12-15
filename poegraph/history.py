@@ -84,7 +84,29 @@ def _edge_delta(a, b):
                "after": [json.loads(p) for p in sorted(new-old)]}
 
 
-def history(db, sid, key, *, compare=None):
+def _pointer(path):
+    if not isinstance(path, str) or not path.startswith("/") or re.search(r"~(?![01])", path):
+        raise ValueError("Invalid JSON pointer")
+    tokens = [part.replace("~1", "/").replace("~0", "~") for part in path[1:].split("/")]
+    if tokens[0] not in ("name", "props"):
+        raise ValueError("Only node properties and name have a timeline")
+    return tokens
+
+
+def _resolve(value, tokens):
+    for token in tokens:
+        if isinstance(value, dict) and token in value:
+            value = value[token]
+        elif (isinstance(value, list) and len(token) < 12 and re.fullmatch(r"0|[1-9][0-9]*", token)
+              and int(token) < len(value)):
+            value = value[int(token)]
+        else:
+            return _ABSENT
+    return value
+
+
+def history(db, sid, key, *, compare=None, field=None):
+    tokens = _pointer(field) if field is not None else None
     anchor = db.execute("SELECT * FROM nodes WHERE sid=? AND id=?", (sid, key)).fetchone()
     if anchor is None:
         raise LookupError("Unknown observation")
@@ -138,8 +160,15 @@ def history(db, sid, key, *, compare=None):
             prev = None
             continue
         value = {"name": n["name"], "props": json.loads(n["props"])}
-        edges = _edges(db, i, match)
         row.update(id=match, source=n["source"], name=n["name"], status="present")
+        if tokens is not None:
+            actual = _resolve(value, tokens)
+            if actual is _ABSENT:
+                row["status"] = "missingField"
+            else:
+                row["value"] = actual
+            continue
+        edges = _edges(db, i, match)
         if prev is not None:
             row["fields"] = list(delta(prev, value))
             row["edges"] = list(_edge_delta(prev_edges, edges))

@@ -48,3 +48,7 @@
   .auditGrid .auditSection>div summary,.auditGrid .auditOK{flex-wrap:wrap;gap:3px 6px;padding:7px 0}
   .auditGrid .auditSection>div span{flex:1 1 124px}
 }
+#ruleReview{min-width:0;overflow-wrap:anywhere}
+#ruleReview input{flex:1 1 190px;min-width:0}
+#ruleReview .btn{font-size:13px;white-space:normal}
+#ruleReview .btn[aria-pressed=true]{color:var(--gold);border-color:currentColor}

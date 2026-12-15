@@ -70,6 +70,24 @@ class ClassImportTests(unittest.TestCase):
                 gem = root.find("Skills/SkillSet/Skill/Gem")
                 result = calculate(xml)
                 base = result["before"]
+                audit = base["crosscheck"]
+                self.assertEqual(audit["failed"], [])
+                self.assertEqual(audit["skipped"], [])
+                verified = {c["stat"] for c in audit["checks"] if c["ok"]}
+                self.assertTrue({"Str", "Dex", "Int", "Life", "Mana", "Spirit", "LifeUnreserved",
+                                 "ManaUnreserved", "SpiritUnreserved", "LifeRegen", "ManaRegen",
+                                 "Armour", "Evasion", "EnergyShield", "BlockChance", "EvadeChance",
+                                 "EffectiveMovementSpeedMod", "PhysicalMaximumHitTaken", "TotalEHP",
+                                 "HitChance", "CritChance", "CritMultiplier", "Speed", "AverageHit.1",
+                                 "AverageDamage", "TotalDPS", "CombinedDPS", "ManaCost", "ManaCostPerSecond"}
+                                <= verified)
+                for element in ("Fire", "Cold", "Lightning", "Chaos"):
+                    for field in ("Resist", "ResistOverCap", "MaximumHitTaken"):
+                        self.assertIn(element + field, verified)
+                self.assertTrue({"ReqStr", "ReqDex", "ReqInt"} & verified)
+                self.assertIn("FullDPS", audit["unverified"])
+                self.assertFalse(verified.intersection(audit["unverified"]))
+                self.assertNotIn("operands", base)
                 self.assertEqual((base["className"], base["level"]), (hero, 17))
                 self.assertEqual(base["enemyLevel"], 17)
                 self.assertEqual(base["skill"], gem.get("nameSpec"))

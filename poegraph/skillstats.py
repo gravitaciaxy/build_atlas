@@ -28,10 +28,16 @@ function(text, source, effects)
         SkillType = symbol("SkillType"), bit = {bor = capture("bit.bor")},
         OR64 = capture("OR64"),
     }
-    local init = setfenv(assert(loadstring(text, "@" .. source)), env)()
+    local chunk = setfenv(assert(loadstring(text, "@" .. source)), env)
     local mod, flag, skill = capture("mod"), capture("flag"), capture("skill")
-    if effects then init(effects, mod, flag, skill)
-    else return init(mod, flag, skill) end
+    if effects then
+        local init = chunk(effects, mod, flag, skill)
+        if type(init) == "function" then init(effects, mod, flag, skill) end
+    else
+        local init = chunk(mod, flag, skill)
+        if type(init) == "function" then return init(mod, flag, skill) end
+        return init
+    end
 end
 """
 
@@ -43,7 +49,7 @@ def _read(load, path, effects=None):
     text = path.read_text("utf-8-sig")
     # The last assignment wins for duplicate keys, as in the Lua tables.
     lines = {m[2]: f"{source}:{n}" for n, line in enumerate(text.splitlines(), 1)
-             if (m := _KEY.match(line))}
+             if (m := _KEY.match(line.removeprefix("}")))}
     return load(text, source, effects), lines
 
 

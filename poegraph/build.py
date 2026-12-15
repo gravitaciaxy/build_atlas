@@ -8,6 +8,10 @@ import subprocess
 
 from .campaign import import_campaign, import_guide
 from .atlas import import_atlas
+from .archive_items import import_archive_items
+from .archive_craft import import_archive_craft
+from .archive_world import import_archive_world
+from .mechanics import import_mechanics
 from .catalog import import_catalog
 from .craft import import_craft
 from .evidence import import_evidence
@@ -46,6 +50,12 @@ PREVIOUS = Release("0.5", "v0.24.0", "473b801a0c64ab8d735f92077334e49134c4c8c5",
 INTERIM = Release("1.0", "v0.25.0", "9a094f80853e72e5ca4a71530363dd5ea478dcb0", "pob-0.25")
 CURRENT = Release("1.0", "v0.26.0", "3d6df1a6600976d50131baa5698e606f31e51db5", "pob")
 ARCHIVE = ("0.1", "0.2", "0.3", "0.4")
+EARLY = (
+    Release("0.1", "v0.5.0", "01a710d3e7486ab6b417dce64940325bc4d9bf9f", "pob-0.05"),
+    Release("0.2", "v0.9.0", "dda5da2aed72a1b68382e26f19958379ef642ae7", "pob-0.09"),
+    Release("0.3", "v0.12.2", "e73e9976b35262fe41473a653e6d3498ac09b276", "pob-0.12"),
+    Release("0.4", "v0.15.0", "3e1b71c92dc5f7c295031700746a418558117b06", "pob-0.15-archive"),
+)
 
 
 def historical_tree(patch):
@@ -88,6 +98,19 @@ def prepare(release):
 def assemble(release):
     src = prepare(release)
     g = Graph()
+    if release in EARLY:
+        # Version-matched Lua tables only. The later tree re-exports remain
+        # distinct observations and cannot supply missing early values.
+        data = src / "Data"
+        import_tree(g, src, release.tree, runtime())
+        import_skills(g, data, runtime(), archive=True)
+        import_archive_items(g, data, runtime())
+        link_domains(g)
+        import_archive_world(g, data, runtime())
+        import_skillstats(g, data, runtime())
+        import_archive_craft(g, data, runtime())
+        import_mechanics(g)
+        return g
     # Keep the existing, explicitly derived reference series. No calculator
     # or Windows worker runs while importing game data.
     stats = None
@@ -132,19 +155,22 @@ def ready():
             if not db.execute("SELECT 1 FROM snapshots WHERE patch=? AND revision=?",
                               (patch,CURRENT.revision)).fetchone():
                 return False
-        for rel in (PREVIOUS,INTERIM,CURRENT):
+        for rel in (*EARLY,PREVIOUS,INTERIM,CURRENT):
             row = db.execute("SELECT sid FROM snapshots s JOIN activations a USING(sid) "
                              "WHERE patch=? AND revision=? ORDER BY event DESC LIMIT 1",
                              (rel.game,rel.revision)).fetchone()
             if not row:
                 return False
             required = ["atlas_passive","monster_level","tree_card","mechanic_rule"]
+            if rel in EARLY:
+                required = ["class","passive","skill","gem","base","mod","unique","monster_level","mechanic_rule",
+                            "map_mod","cost"]
             if rel == CURRENT:
                 required.extend(["game_mod","external_effect","world_record","guide","db_card"])
             for kind in required:
                 if not db.execute("SELECT 1 FROM nodes WHERE sid=? AND kind=? LIMIT 1", (row[0],kind)).fetchone():
                     return False
-            if rel != INTERIM and latest(db, rel.game)["sid"] != row[0]:
+            if rel in (PREVIOUS, CURRENT) and latest(db, rel.game)["sid"] != row[0]:
                 return False
     return True
 
@@ -154,6 +180,11 @@ def build(history=False):
         ids = []
         if history:
             prepare(CURRENT)
+            for release in EARLY:
+                g = assemble(release)
+                sid = g.save(db, release.game, release.pob, release.revision)
+                print(f"#{sid} PoE {release.game} / {release.pob}: {len(g.nodes)} nodes, {len(g.edges)} edges")
+                del g
             for patch in ARCHIVE:
                 g = historical_tree(patch)
                 sid = g.save(db, patch, CURRENT.pob, CURRENT.revision)
@@ -171,7 +202,7 @@ def build(history=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--history", action="store_true", help="Import seven observations, including early trees")
+    parser.add_argument("--history", action="store_true", help="Import seven PoB revisions and four tree re-exports")
     parser.add_argument("--ensure", action="store_true", help="Upgrade incomplete and older installations once")
     args = parser.parse_args()
     if not args.ensure or not ready():

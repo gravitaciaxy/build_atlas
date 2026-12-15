@@ -4,6 +4,121 @@ from contextlib import closing
 import json
 from .store import connect, latest
 from .mechanics import audit_mechanics
+from .resolve_conflicts import reconcile
+from .external_effects import REVISION, VERSION
+
+
+class _ExternalChecks:
+    """Recheck only references missing in the observed PoB data, within one sid."""
+
+    codes = {"gem", "spectre", "minion", "equipment", "craft", "verisium", "skill"}
+
+    def __init__(self, db, sid):
+        self.db = db
+        self.sid = sid
+        self.effects = {}
+
+    def _node(self, key):
+        row = self.db.execute("SELECT kind, name, props FROM nodes WHERE sid=? AND id=?",
+                              (self.sid, key)).fetchone()
+        if not row or row[0] != key.partition(":")[0]:
+            return {}
+        p = json.loads(row[2])
+        if p.get("externalVersion") != VERSION:
+            return {}
+        if key.startswith("external_") and p.get("externalRevision") != REVISION:
+            return {}
+        if key.startswith("game_mod:") and key != "game_mod:" + row[1]:
+            return {}
+        return p
+
+    def _edges(self, key, rel):
+        return [(dst, json.loads(raw)) for dst, raw in self.db.execute(
+            "SELECT dst,props FROM edges WHERE sid=? AND src=? AND rel=?", (self.sid, key, rel))]
+
+    def _effect(self, key):
+        if key not in self.effects:
+            p = self._node(key)
+            data = p.get("data", {})
+            self.effects[key] = bool(p.get("effectId") == key.removeprefix("external_effect:")
+                                     and data.get("stat_sets")
+                                     and (data.get("active_skill") or data.get("support_gem")))
+        return self.effects[key]
+
+    def _grants(self, key):
+        p = self._node(key)
+        data = p.get("data", {})
+        if p.get("gameId") != key.removeprefix("external_gem:") or data.get("base_item", {}).get("id") != p["gameId"]:
+            return set()
+        edges = self._edges(key, "EXTERNAL_GRANTS")
+        grants = set()
+        for i, effect in enumerate(data.get("grants_skills", []), 1):
+            target = "external_effect:" + effect
+            if (target, {"index": i}) not in edges or not self._effect(target):
+                return set()
+            grants.add(target)
+        return grants
+
+    def references(self, code, key, p, targets):
+        """Yield external node and proof result once per declared position."""
+        if code in ("spectre", "minion"):
+            links = self._edges(key, "EXACT_EFFECT_ID")
+            for i, effect in enumerate(p["skillList"], 1):
+                if "skill:" + effect not in targets[key, "USES_SKILL"]:
+                    dst = "external_effect:" + effect
+                    yield dst, (dst, {"index": i}) in links and self._effect(dst)
+        elif code == "gem":
+            gem = "external_gem:" + p.get("gameId", "")
+            grants = self._grants(gem) if (gem, {}) in self._edges(key, "GEM_ID_MATCH") else set()
+            links = self._edges(key, "EXACT_EFFECT_ID")
+            for field, effect in p.items():
+                if field != "grantedEffectId" and not field.startswith("additionalGrantedEffectId"):
+                    continue
+                if "skill:" + effect not in targets[key, "GRANTS_SKILL"] or effect in p.get("unresolvedGrantedEffects", []):
+                    dst = "external_effect:" + effect
+                    yield dst, (dst, {"field": field}) in links and dst in grants
+        elif code == "equipment":
+            links = self._edges(key, "EXACT_GEM_ID")
+            for i, gem in enumerate(p["gameIds"], 1):
+                if gem in p.get("unresolved", []):
+                    dst = "external_gem:" + gem
+                    yield dst, (dst, {"index": i}) in links and bool(self._grants(dst))
+        elif code == "craft":
+            links = self._edges(key, "ESSENCE_GAME_MOD")
+            for item, mod in p["mods"].items():
+                if "mod:" + mod not in targets[key, "ESSENCE_MOD"]:
+                    dst = "game_mod:" + mod
+                    stats = self._node(dst).get("stats", [])
+                    rolls = self._edges(dst, "ROLLS_STAT")
+                    yield dst, (dst, {"itemType": item}) in links and bool(stats) and all(
+                        ("stat:" + stat["id"], {"position": i, "min": stat["min"], "max": stat["max"]}) in rolls
+                        for i, stat in enumerate(stats, 1))
+        elif code == "verisium":
+            # Distinct position numbers can point to the same base. Retain
+            # both positions rather than inflating the count of distinct bases.
+            links = self._edges(key, "RECIPE_GAME_OUTCOME")
+            for i, outcome in enumerate(p["outcomes"], 1):
+                dst = "game_base:" + outcome["baseTypeId"]
+                base = self._node(dst)
+                yield dst, ((dst, {"position": i, "nameAgrees": True}) in links
+                            and base.get("baseTypeId") == outcome["baseTypeId"]
+                            and base.get("name") == outcome["name"])
+        elif code == "skill":
+            dst = "external_effect:" + key.removeprefix("skill:")
+            if (dst, {}) in self._edges(key, "EFFECT_ID_MATCH") and self._effect(dst):
+                links = self._edges(dst, "EXTERNAL_STAT")
+                for i, group in enumerate(self._node(dst)["data"]["stat_sets"], 1):
+                    for j, stat in enumerate(group["static"].get("stats", []), 1):
+                        if not stat.get("id"):
+                            continue
+                        expected = {"statSet": i, "index": j, "role": "stats",
+                                    **{k: stat[k] for k in ("value", "type") if k in stat}}
+                        if ("stat:" + stat["id"], expected) in links:
+                            # The raw "skill" check asks for at least one linked stat.
+                            yield dst, True
+                            yield "stat:" + stat["id"], True
+                            return
+            yield dst, False
 
 
 def audit(db,sid, *, all_gaps=False):
@@ -55,13 +170,27 @@ def audit(db,sid, *, all_gaps=False):
             elif rel=="BASE_IDENTITY" and not data["nameAgrees"]:
                 conflicts[("name","",names[src],names[dst])].append((src,dst))
     checks=[]
+    proofs = _ExternalChecks(db, sid)
     def check(code,group,title,keys,confirmed):
         if not keys:
             return
         missing=[key for key in keys if key not in confirmed]
-        examples=[{"id":key,"name":names[key]} for key in sorted(set(missing))[:None if all_gaps else 4]]
+        examples = []
+        backed = 0
+        for key in sorted(set(missing)):
+            evidence, absent = [], []
+            if code in proofs.codes:
+                for target, ok in proofs.references(code, key, props.get(key, {}), targets):
+                    (evidence if ok else absent).append(target)
+            verified = bool(evidence) and not absent
+            backed += int(verified)
+            if all_gaps or len(examples) < 4:
+                item = dict(id=key, name=names[key])
+                if all_gaps:
+                    item.update(externalConfirmed=verified, evidence=evidence, missing=absent)
+                examples.append(item)
         checks.append(dict(code=code,group=group,title=title,total=len(keys),linked=len(keys)-len(missing),
-                           gaps=len(missing),examples=examples))
+                           gaps=len(missing),examples=examples,externalConfirmed=backed,unresolved=len(missing)-backed))
 
     if kinds["external_effect"]:
         section = "RePoE · ссылки на игровые данные"
@@ -210,8 +339,20 @@ def audit(db,sid, *, all_gaps=False):
                     for src,dst in sorted(pairs)[:None if all_gaps else 4]]
         comparisons.append(dict(field=field,pool=pool,pob=pob,external=external,
                                 count=len(pairs),examples=examples))
+    reconciliation = reconcile(db, sid, names, conflicts, discrepancies)
+    snares = {r["id"]: [*r["evidence"], "stat:" + r["used"]["statId"]]
+              for r in reconciliation["records"] if r["rule"] == "snare"}
+    for row in checks:
+        if row["code"] == "implicit":
+            row["externalConfirmed"] = len(snares)
+            row["unresolved"] = row["gaps"] - len(snares)
+            if all_gaps:
+                for item in row["examples"]:
+                    if item["id"] in snares:
+                        item.update(externalConfirmed=True, evidence=snares[item["id"]])
     return {**dict(stamp),"checks":checks,"cache":cache,"discrepancies":discrepancies,
             "repoeDifferences":comparisons,
+            "reconciliation":reconciliation,
             "templates":[dict(count=templates[i],examples=samples[i]) for i in (0,1,2)],
             "missingSpectreSkills":sum(len(props[k].get("unresolvedSkills",[])) for k in kinds["spectre"]),
             "missingGemEffects":sum(len(props[k].get("unresolvedGrantedEffects",[])) for k in kinds["gem"]),
@@ -233,4 +374,7 @@ if __name__=="__main__":
         print(report["patch"],report["pob"],report["digest"])
         for item in report["checks"]:
             print(f"{item['linked']:>6} / {item['total']:<6} {item['title']}")
+        result = report["reconciliation"]
+        print(f"Source differences: {result['total']}, resolved in scope: {result['resolved']}, "
+              f"uncertain: {result['uncertain']}, unreviewed: {result['unreviewed']}")
         print("Templates (none, single, multiple)",[r["count"] for r in report["templates"]])

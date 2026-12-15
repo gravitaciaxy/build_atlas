@@ -1,0 +1,261 @@
+"""Fixed raw operands for the independent arithmetic in mathcheck.py.
+
+Loaded by both the isolated (-I) Windows worker and the packaged application.
+Do not pass player input as source code, or recompute Lua's answers here.
+"""
+
+MATH_INPUTS = b"""
+local function mathInputs(env)
+    local actor, db = env.player, env.player.modDB
+    local enemy, out = actor.enemy.modDB, actor.output
+    local misc = data.misc
+    local function mods(store, cfg, ...)
+        return {base=store:Sum('BASE', cfg, ...), inc=store:Sum('INC', cfg, ...),
+                more=store:More(cfg, ...)}
+    end
+    local m = {attributes={}, reserved={}, regen={}, resists={}, armour={}, hitLimit={}}
+    for _, key in ipairs({'Str', 'Dex', 'Int'}) do
+        m.attributes[key] = mods(db, nil, key)
+    end
+    m.requirements = {
+        sources={}, ignore=db:Flag(nil,'IgnoreAttributeRequirements'),
+        highest=db:Flag(nil,'GemAttributeRequirementsSatisfiedByHighestAttribute'),
+        strength=db:Flag(nil,'StrengthSatisfiesMeleeWeaponsAndSkills'),
+        Item=mods(db,nil,'GlobalAttributeRequirements','GlobalItemAttributeRequirements'),
+        Weapon=mods(db,nil,'GlobalAttributeRequirements','GlobalItemAttributeRequirements','GlobalWeaponAttributeRequirements'),
+        Gem=mods(db,nil,'GlobalAttributeRequirements','GlobalGemAttributeRequirements'),
+    }
+    for _, req in ipairs(env.requirementsTable or {}) do
+        local kind, melee = req.source
+        if kind == 'Item' and req.sourceItem.base.weapon then
+            kind = 'Weapon'
+            local info = env.data.weaponTypeInfo[req.sourceItem.base.type]
+            melee = info and info.melee
+        elseif kind == 'Gem' then
+            local gem = req.sourceGem and req.sourceGem.gemData
+            melee = gem and gem.tags.melee
+        end
+        table.insert(m.requirements.sources, {kind=kind, melee=melee, Str=req.Str, Dex=req.Dex, Int=req.Int})
+    end
+    for _, key in ipairs({'Life', 'Mana', 'Spirit'}) do
+        m.reserved[key] = {flat=actor['reserved_'..key..'Base'] or 0,
+                           percent=actor['reserved_'..key..'Percent'] or 0}
+    end
+    for _, key in ipairs({'Life', 'Mana'}) do
+        local name = key..'Regen'
+        m.regen[key] = {
+            disabled=db:Flag(nil, 'No'..name) or db:Flag(nil, 'CannotGain'..key),
+            flat=db:Sum('BASE', nil, name), percent=db:Sum('BASE', nil, name..'Percent'),
+            inc=db:Sum('INC', nil, name, key..'RecoveryRate'), more=db:More(nil, name, key..'RecoveryRate'),
+            redirected=(key == 'Mana' and db:Flag(nil, name..'ToLifeRegen'))
+                or db:Flag(nil, name..'ToEnergyShieldRegen') or db:Flag(nil, name..'ToRageRegen')
+                or db:Flag(nil, name..'ToWardRegen'),
+        }
+    end
+    m.block = {
+        mods=mods(db, nil, 'BlockChance'), shield=out.ShieldBlockChance,
+        replace=db:Override(nil, 'ReplaceShieldBlock'), cap=misc.BlockChanceCap,
+        baseMax=db:Sum('BASE', nil, 'BaseBlockChanceMax'), extraMax=db:Sum('BASE', nil, 'BlockChanceMax'),
+        override=db:Override(nil, 'BlockChanceMax'), toResist=db:Flag(nil, 'MaxBlockChanceModsApplyMaxResist'),
+        maximum=db:Flag(nil, 'MaxBlockIfNotBlockedRecently'),
+        disabled=db:Flag(nil, 'CannotBlockAttacks') or enemy:Flag(nil, 'CannotBeBlocked'),
+        linked=db:Flag(nil, 'BlockAttackChanceIsEqualToParent') or db:Flag(nil, 'BlockAttackChanceIsEqualToPartyMember')
+            or db:Flag(nil, 'MaximumBlockAttackChanceIsEqualToParent')
+            or db:Flag(nil, 'MaximumBlockAttackChanceIsEqualToPartyMember'),
+    }
+    m.resistFloor, m.resistCap = misc.ResistFloor, misc.MaxResistCap
+    for _, elem in ipairs({'Lightning', 'Cold', 'Fire', 'Chaos'}) do
+        local key, elemental = elem..'Resist', elem ~= 'Chaos'
+        m.resists[key] = {
+            mods=mods(db, nil, key, elemental and 'ElementalResist'), override=db:Override(nil, key),
+            max=db:Sum('BASE', nil, key..'Max', elemental and 'ElementalResistMax'),
+            maxOverride=db:Override(nil, key..'Max'),
+        }
+    end
+    local slots = {'Helmet', 'Gloves', 'Boots', 'Body Armour', 'Weapon 2', 'Weapon 3'}
+    local resources = {'Armour','Evasion','EnergyShield','Life','Mana','Ward'}
+    for _, src in ipairs(resources) do
+        for _, dst in ipairs(resources) do
+            if src ~= dst and (db:Sum('BASE', nil, src..'GainAs'..dst) ~= 0 or
+                db:Sum('BASE', nil, src..'ConvertTo'..dst) ~= 0) then m.conversions = true end
+        end
+    end
+    if not m.conversions then
+        for _, key in ipairs({'Armour','Evasion','EnergyShield'}) do
+            local keys = key == 'EnergyShield' and {key,'Defences'} or {key,'ArmourAndEvasion','Defences'}
+            local row = {global=mods(db, nil, unpack(keys)), override=db:Override(nil, unpack(keys)),
+                         total=db:Sum('BASE', nil, key..'Total'), slots={}}
+            if key == 'EnergyShield' then row.disabled = db:Flag(nil, 'CannotHaveES') end
+            for _, slot in ipairs(slots) do
+                local item = actor.itemList[slot]
+                if item and item.armourData then
+                    local base = item:GetArmourDataValue(key, actor.level)
+                    if base ~= 0 then
+                        local cfg = {slotName=slot}
+                        table.insert(row.slots, {base=base, inc=db:Sum('INC', cfg, unpack(keys)),
+                                                more=db:More(cfg, unpack(keys))})
+                    end
+                end
+            end
+            m.armour[key] = row
+        end
+    end
+    m.evade = {
+        disabled=db:Flag(nil,'CannotEvade') or enemy:Flag(nil,'CannotBeEvaded'),
+        always=db:Flag(nil,'AlwaysEvade'), unlucky=db:Flag(nil,'UnluckyEvade'),
+        enemy=mods(enemy, nil, 'Accuracy'), chance=mods(enemy, nil, 'HitChance'),
+        melee=mods(db, nil, 'MeleeEvasion'), meleeChance=mods(db, nil, 'EvadeChance','MeleeEvadeChance'),
+        base=db:Sum('BASE', nil, 'EvadeChance'), cap=db:Max(nil,'EvadeChanceMax') or misc.EvadeChanceCap,
+        distance=db:Sum('BASE', nil, 'Multiplier:enemyDistance'),
+        penalty=db:Flag(nil,'EnemyAccuracyDistancePenalty'), split=out.splitEvade,
+    }
+    m.ehp = {
+        category=env.configInput.enemyDamageType or 'Average', worst=env.configInput.EHPUnluckyWorstOf or 1,
+        hits=out.NumberOfMitigatedDamagingHits, incoming=out.totalEnemyDamageIn,
+        attack=out.EffectiveAttackDodgeChance, spell=out.EffectiveSpellDodgeChance,
+        projectiles=out.specificTypeAvoidance and 0 or out.AvoidProjectilesChance,
+        avoid=out.AvoidAllDamageFromHitsChance, Melee=out.MeleeEvadeChance, Spell=out.SpellEvadeChance,
+        Projectile=out.ProjectileEvadeChance, SpellProjectile=out.SpellProjectileEvadeChance,
+    }
+    local function actionInc(key)
+        if db:Flag(nil, 'UnaffectedBySlows') then return db:SumPositiveValues('INC', nil, key) end
+        return db:Sum('INC', nil, key)
+    end
+    m.movement = {
+        mods=mods(db, nil, 'MovementSpeed'), override=db:Override(nil, 'MovementSpeed'),
+        linked=db:Flag(nil,'MovementSpeedEqualHighestLinkedPlayers'), minimum=db:Flag(nil,'MovementSpeedCannotBeBelowBase'),
+        action=actionInc('ActionSpeed'), chains=actionInc('TemporalChainsActionSpeed'),
+        minAction=db:Max(nil,'MinimumActionSpeed') or 0, maxReduction=db:Max(nil,'MaximumActionSpeedReduction'),
+        chainsCap=misc.TemporalChainsEffectCap,
+    }
+    -- Inverse hit calculation only for single-type hits. Split hits use a
+    -- separate iterative pool simulation in CalcDefence.
+    local damages = {'Physical','Lightning','Cold','Fire','Chaos'}
+    for _, key in ipairs(damages) do
+        local shift = actor.damageShiftTable and actor.damageShiftTable[key]
+        local single = shift and shift[key] == 100
+        for _, other in ipairs(damages) do
+            if key ~= other and ((out[other..'takenFlat'] or 0) ~= 0 or (shift and (shift[other] or 0) ~= 0)) then
+                single = false
+            end
+        end
+        if single then
+            m.hitLimit[key] = {
+                pool=out[key..'TotalHitPool'], flat=out[key..'takenFlat'],
+                armour=out[key..'EffectiveAppliedArmour'], ratio=misc.ArmourRatio,
+                taken=out[key..'AfterReductionTakenHitMulti'], mitigation=out.VaalArcticArmourMitigation,
+                resist=out[key..'ResistTakenHitMulti'], reduction=out[key..'DamageReduction'],
+                base=db:Flag(nil, 'SelfIgnoreBase'..key..'DamageReduction') and 0
+                     or out['Base'..key..'DamageReductionWhenHit'] or out['Base'..key..'DamageReduction'],
+                overwhelm=db:Flag(nil,'SelfIgnore'..key..'DamageReduction') and 0 or out[key..'EnemyOverwhelm'],
+                maximum=out[key..'DamageReductionMax'], enemy=out[key..'EnemyDamageMult'],
+            }
+        end
+    end
+    local skill = actor.mainSkill
+    local flags, sd, sm = skill.activeEffect.statSet.skillFlags, skill.skillData, skill.skillModList
+    if flags.disable or not sm then return m end
+    local cfg, level = skill.skillCfg, skill.activeEffect.grantedEffectLevel
+    m.manaCost = {
+        base=sm:Override(cfg,'BaseManaCostOverride') or (level.cost and level.cost.Mana) or 0,
+        divisor=data.costs.Mana.Divisor, extra=sm:Sum('BASE',cfg,'ManaCostBase'),
+        support=sm:More(cfg,'SupportManaMultiplier'), flat=sm:Sum('BASE',cfg,'ManaCostNoMult'),
+        mods=mods(sm,cfg,'ManaCost','Cost'), manaMore=sm:More(cfg,'ManaCost'), costMore=sm:More(cfg,'Cost'),
+        efficiency=mods(sm,cfg,'ManaCostEfficiency','CostEfficiency'),
+        hybrid=sm:Sum('BASE',cfg,'HybridManaAndLifeCost_Life'),
+        special=sm:Flag(cfg,'HasNoCost') or sm:Flag(cfg,'CostLifeInsteadOfMana')
+                or sm:Flag(cfg,'SpellCostESInsteadOfMana') or skill.skillTypes[SkillType.ReservationBecomesCost],
+    }
+    m.combined = {
+        average=sd.showAverage, impale=out.ImpaleDPS or 0, cull=out.CullMultiplier,
+        reservation=out.ReservationDpsMultiplier, cap=misc.DotDpsCap,
+        components={out.TotalPoisonDPS or out.PoisonDPS or 0, out.CausticGroundDPS or 0,
+                    out.TotalIgniteDPS or out.IgniteDPS or 0, out.BurningGroundDPS or 0,
+                    out.TotalBleedDPS or out.BleedDPS or 0, out.CorruptingBloodDPS or 0, out.DecayDPS or 0},
+    }
+    -- Only model direct, non-stacking DoT from the active skill. Triggered
+    -- ground effects, pre-existing DoT from a callback and decay are excluded.
+    if flags.dot and not (sm:Flag(nil,'DotCanStack') or sm:Flag(nil,'dotIsBurningGround')
+        or sm:Flag(nil,'dotIsCausticGround') or sm:Flag(nil,'dotIsCorruptingBlood')
+        or sm:Flag(nil,'dotIsHeraldOfAsh') or skill.skillTypes[SkillType.Aura]) then
+        local dots = {}
+        for _, name in ipairs(damages) do
+            local dotCfg, base = skill['dot'..name..'Cfg'], sd[name..'Dot'] or 0
+            if sd[name..'DotIfDecay'] or ((out[name..'Dot'] or 0) > 0) ~= (base > 0) then
+                dots = {}
+                break
+            elseif base > 0 and dotCfg then
+                local elemental = name ~= 'Physical' and name ~= 'Chaos'
+                table.insert(dots, {base=base, mods=mods(sm,dotCfg,'Damage',name..'Damage',elemental and 'ElementalDamage' or nil),
+                    multiplier=sm:Override(dotCfg,'DotMultiplier') or
+                        (sm:Sum('BASE',dotCfg,'DotMultiplier') + sm:Sum('BASE',dotCfg,name..'DotMultiplier')),
+                    effective=out[name..'DotEffMult'] or 1})
+            end
+        end
+        if #dots > 0 then m.dots = dots end
+    end
+    local function hand(row, cfg, weapon, offhand)
+        if not row or not row.AverageDamage then return end
+        local source = flags.attack and weapon or sd
+        local rawCrit = source and source.CritChance or 0
+        local attackRate = source and source.AttackRate
+        if flags.attack then
+            if source and source.type and source.type ~= 'None' then
+                rawCrit = sm:Override(skill.skillCfg, 'WeaponBaseCritChance') or rawCrit
+            end
+            rawCrit = sd.CritChance or rawCrit
+            if sd.attackTime and offhand then attackRate = 1000 / sd.attackTime end
+        end
+        local h = {
+            accuracy=mods(sm, cfg, 'Accuracy','AccuracyVsEnemy'), hitMod=mods(sm, cfg, 'HitChance'),
+            unavoidable=sm:Flag(cfg,'CannotBeEvaded') or sd.cannotBeEvaded
+                or (env.mode_effective and enemy:Flag(nil,'CannotEvade')),
+            penalty=mods(sm,cfg,'AccuracyPenalty'), ignoreDistance=db:Flag(cfg,'NoAccuracyDistancePenalty'),
+            enemyBlock=enemy:Sum('BASE', cfg,'BlockChance'), reduceBlock=sm:Sum('BASE',cfg,'reduceEnemyBlock'),
+            useMain=offhand and sm:Flag(nil,'Condition:OffHandAccuracyIsMainHandAccuracy'),
+            critical=mods(sm,cfg,'CritChance'), baseCrit=rawCrit, critOverride=sm:Override(cfg,'CritChance'),
+            baseOverride=sm:Override(cfg,'CritChanceBase'), mainBase=sm:Flag(cfg,'BaseCritFromMainHand'),
+            cap=sm:Override(nil,'CritChanceCap') or sm:Sum('BASE',cfg,'CritChanceCap'),
+            lucky=sm:Flag(cfg,'CritChanceLucky'), never=sm:Flag(cfg,'NeverCrit'),
+            special=flags.unarmed or sm:Flag(cfg,'MainHandCritIsEqualToParent')
+                or sm:Flag(cfg,'MainHandCritIsEqualToPartyMember') or sm:Flag(cfg,'AttackCritIsEqualToParentMainHand')
+                or sm:Flag(cfg,'SpellSkillsCannotDealCriticalStrikesExceptOnFinalRepeat')
+                or sm:Flag(cfg,'BifurcateCrit') or sm:Flag(cfg,'InevitableCriticalHits'),
+            multiplier=mods(sm,cfg,'CritMultiplier'), noBonus=sm:Flag(cfg,'NoCritMultiplier'),
+            bonusOverride=sm:Override(skill.skillCfg, 'CritMultiplier'),
+            rate=attackRate, weaponInc=source and source.AttackSpeedInc or 0, speed=mods(sm,cfg,'Speed'),
+            addedTime=sm:Sum('BASE',cfg,'TotalAttackTime') + sm:Sum('BASE',cfg,'TotalCastTime'),
+        }
+        table.insert(m.offense.hands,h)
+    end
+    m.offense = {
+        hands={}, attack=flags.attack, effective=env.mode_effective, fake=flags.fakeHit,
+        explosion=flags.monsterExplode and sd.hitChanceIsExplodeChance,
+        enemyEvasion=mods(enemy, nil, 'Evasion'), noBlock=enemy:Flag(nil,'CannotBlockAttacks'),
+        distance=env.modDB:Sum('BASE',nil,'Multiplier:enemyDistance'), start=misc.AccuracyFalloffStart,
+        stop=misc.AccuracyFalloffEnd, penalty=misc.MaxAccuracyRangePenalty,
+        enemyCrit=mods(enemy,nil,'SelfCritChance'), enemyBonus=mods(enemy,nil,'SelfCritMultiplier'),
+        mainCrit=actor.weaponData1 and actor.weaponData1.CritChance,
+        combined=flags.bothWeaponAttack and sd.combinesHitsWhenDualWielding,
+        cast=skill.activeEffect.grantedEffect.castTime, override=sd.castTimeOverride,
+        attackOverride=sd.castTimeOverridesAttackTime, attackInc=sd.attackSpeedMultiplier or 0,
+        extraBase=sd.additionalAttackTime or 0, time=mods(sm,skill.skillCfg,'SkillAttackTime'),
+        selfCast=flags.selfCast, repeats=out.Repeats or 1, ticks=misc.ServerTickRate,
+        channel=skill.skillTypes[SkillType.Channel], cooldown=out.Cooldown,
+        ignoreCooldown=sm:Flag(skill.skillCfg,'CooldownDoesNotLimitSkillSpeed'),
+        offhand=sm:Flag(nil, 'UseOffhandAttackSpeed'), reload=sd.reloadTime, bolts=sd.boltCount,
+        keep=sm:Sum('BASE',skill.skillCfg,'ChanceToNotConsumeAmmo'),
+        instant=sm:Sum('BASE',skill.skillCfg,'InstantReloadChance'),
+        specialSpeed=sd.triggered or sd.timeOverride or sd.fixedCastTime or flags.warcry or flags.unarmed
+            or flags.totem or flags.mine or flags.trap or sm:Flag(nil,'HasTrauma'),
+        specialCost=db:Flag(nil,'EnergyShieldProtectsMana') or sm:Flag(nil,'HasSeals') or flags.channel,
+    }
+    if flags.attack then
+        hand(out.MainHand, skill.weapon1Cfg, actor.weaponData1, false)
+        hand(out.OffHand, skill.weapon2Cfg, actor.weaponData2, true)
+    else
+        hand(out, skill.skillCfg)
+    end
+    return m
+end
+"""

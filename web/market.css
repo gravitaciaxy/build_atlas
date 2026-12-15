@@ -74,3 +74,7 @@
   #market .market-scroll td[data-label]::before{display:block;color:var(--muted);font-size:12px;content:attr(data-label)}
   #market .market-spark{flex-wrap:wrap;gap:4px}
 }
+#mkPublic .market-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+#mkPublic label,#mkPublic article{min-width:0;overflow-wrap:anywhere}
+#mkPair select{width:100%;margin-top:5px;text-overflow:ellipsis}
+#mkPublic article p{line-height:1.75}

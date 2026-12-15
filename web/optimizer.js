@@ -165,7 +165,7 @@
       <button class="btn" type="button" aria-label="Убрать порог ${i+1}" data-drop="${i}">×</button></div>`
   }
   async function run(status,job){
-    if(state.running)return
+    if(state.running||window.plannerBusy?.())return
     state.running=status
     invalidate()
     render()
@@ -209,14 +209,68 @@
       state.notice=`Цены найдены для ${quotes.filter(Boolean).length} из ${matches.length}. Проверь лигу и свойства вручную. Для остальных укажи цену сам.`
     })
   }
-  async function submit(){
+  let search=null, cancelling=false
+  window.addEventListener('pagehide',()=>{
+    if(search)fetch('/api/gear-search',{method:'POST',keepalive:true,
+      headers:{'Content-Type':'application/json','X-Atlas':'1'},
+      body:JSON.stringify({action:'cancel',id:search.id})}).catch(()=>{})
+  })
+  function showSearch(){
+    const box=$('#optProgress')
+    if(!box||!search)return
+    const s=search
+    const status=s.state==='verifying'?'Проверяю лучший комплект повторным импортом…':
+      cancelling||s.state==='stopping'?'Останавливаю подбор…':
+      `Проверено ${num(s.evaluated)} из ${num(s.planned)} · подходит ${num(s.accepted)} · сверх бюджета ${num(s.overBudget)}`
+    box.hidden=false
+    box.querySelector('progress').max=Math.max(1,s.planned)
+    box.querySelector('progress').value=s.evaluated
+    box.querySelector('[role=status]').textContent=status
+    const btn=box.querySelector('button')
+    btn.disabled=cancelling||s.state==='stopping'
+    btn.onclick=async()=>{
+      const id=s.id
+      cancelling=true
+      showSearch()
+      try{await post('gear-search',{action:'cancel',id})}
+      catch(err){
+        if(search?.id===id){cancelling=false;showSearch();toast(err.message)}
+      }
+    }
+  }
+  async function exhaustive(request){
+    search=await post('gear-search',{action:'start',request})
+    try{
+      let retries=0
+      for(;;){
+        if(search.state==='done')return search.result
+        if(search.state==='failed')throw new Error(search.error)
+        if(search.state==='cancelled'){
+          state.notice='Подбор остановлен. Условия и предметы сохранены в форме.'
+          return null
+        }
+        showSearch()
+        await new Promise(resolve=>setTimeout(resolve,750))
+        try{
+          search=await post('gear-search',{action:'status',id:search.id})
+          retries=0
+        }catch(err){
+          if(++retries>=4){
+            await post('gear-search',{action:'cancel',id:search.id}).catch(()=>{})
+            throw err
+          }
+        }
+      }
+    }finally{search=null;cancelling=false}
+  }
+  async function submit(full=false){
     const t=state.tree
     const tree=t?{mode:t.mode,limit:Number(t.limit)}:undefined
     if(t?.mode==='swap'&&t.refund)tree.refund=Number(t.refund)
     if(t?.target)tree.target=Number(t.target)
     const minima = Object.fromEntries(state.limits.map(l=>[l.key,Number(l.value)]))
     if(Object.keys(minima).length!==state.limits.length)return showError('Выбери разные показатели для всех порогов.')
-    await run('PoB проверяет сочетания и повторно загружает лучший комплект. Это может занять минуту…',async()=>{
+    await run(full?'Полный перебор идёт локально. Оставь приложение открытым.':'PoB проверяет сочетания и повторно загружает лучший комплект. Это может занять минуту…',async()=>{
       // Use the smallest traded unit to retain precision in the optimizer's
       // decimal sums. A single-currency search does not need an exchange rate.
       const used=new Set([state.budgetCurrency])
@@ -236,19 +290,22 @@
         if(!Number.isFinite(cost)||cost>1e12)throw new Error('Слишком большая сумма после пересчёта. Проверь цену и курс.')
         return cost
       }
-      const result=await post('optimize',{
+      const request={
         build:state.build, objective:state.objective, enemy:state.enemy, strict:state.strict,
         budget:amount(state.budget,state.budgetCurrency), minima, tree,
         items:state.items.map(({slot,item,cost,currency})=>({slot,item,cost:amount(cost,currency)}))
-      })
-      state.result={...result,budgetFactor}
+      }
+      const result=full?await exhaustive(request):await post('optimize',request)
+      if(result)state.result={...result,budgetFactor}
     })
   }
   function checkTable(snapshot,stage=''){
     const c=snapshot.crosscheck
     if(!c)return ''
     return `<details class="mtop"><summary>Сверка формул${stage} · проверено ${c.checks.length} · пропущено ${c.skipped.length}</summary>
-      <p>Python заново считает ресурсы и урон из сумм модификаторов и отдельных типов урона PoB. Порядок конвертации, разбор текста, Full DPS и EHP остаются за PoB.</p>
+      <p>Python пересчитывает ресурсы, защиту и прямой урон по данным PoB. Порядок конвертации, разбор текста, Full DPS и симуляция потерь ресурсов для EHP остаются за PoB.</p>
+      ${c.failed?.length?`<p class="remove">Расхождения · ${esc(c.failed.join(', '))}</p>`:''}
+      ${c.unverified?.length?`<p>Только PoB · ${esc(c.unverified.join(', '))}</p>`:''}
       ${c.skipped.length?`<p>Пропущено — ${esc(c.skipped.join(', '))}</p>`:''}
       <div class="tablewrap"><table><thead><tr><th>Стат</th><th>Python</th><th>PoB</th></tr></thead><tbody>
       ${c.checks.map(line=>`<tr><td>${esc(line.stat)}</td><td>${fmt(line.python)}</td><td class="${line.ok?'add':'remove'}">${fmt(line.pob)}</td></tr>`).join('')}
@@ -275,8 +332,10 @@
     const unit=esc(unitName(state.budgetCurrency)), total=cost=>price(cost/r.budgetFactor)
     return `<div class="optResults">
       <div class="eyebrow">${esc(base.className)} · ${levelText(esc(base.level))} · ${esc(base.skill)} · ${goals[r.objective]}</div>
-      <h2>${!best?'Подходящих комплектов нет':best.ids.length||best.tree?'Лучший комплект · '+ids(best):'Лучше оставить текущий билд'}</h2>
-      <p class="sub">Сочетаний ${num(r.total)} · сверх бюджета ${num(r.overBudget)} · проверено ${num(r.evaluated)} · подходит ${num(r.ranked.length)}</p>
+      <h2>${!best?(r.unresolved?'Нет подтверждённых комплектов':'Подходящих комплектов нет'):r.optimal===false?'Предварительный результат · '+ids(best):best.ids.length||best.tree?'Лучший комплект · '+ids(best):'Лучше оставить текущий билд'}</h2>
+      <p class="sub">Сочетаний ${num(r.total)} · сверх бюджета ${num(r.overBudget)} · проверено ${num(r.evaluated)} · подходит ${num(r.accepted??r.ranked.length)}</p>
+      ${r.complete?`<p class="${r.optimal?'add':'sub'}">${r.optimal?'Проверены все сочетания введённых вещей в бюджете. Дерево без изменений.':best||r.unresolved?'Оптимум не подтверждён.':'Все сочетания исключены по условиям.'}
+        · Без оценки ${num(r.unresolved)} · с предупреждениями ${num(r.warningCount)} · повторов ${num(r.cacheHits)}</p>`:''}
       ${!state.strict?'<p class="remove">Разрешены комплекты с предупреждениями PoB. Результаты предварительные.</p>':''}
       ${base.showAverage?'<p class="sub">В PoB для этого умения показан средний урон за действие. TotalDPS рассчитан отдельно.</p>':''}
       ${best?`<div class="optBest">
@@ -295,7 +354,7 @@
           <button type="button" class="btn" id="optCopy">Скопировать код</button></details>`:'<p>Код превышает лимит 512 КиБ.</p>'}
       </div>
       ${comparison(best,r)}
-      <details class="mtop"><summary>Все подходящие комплекты · ${r.ranked.length}</summary>
+      <details class="mtop"><summary>${r.accepted>r.ranked.length?'Лучшие комплекты':'Все подходящие комплекты'} · ${r.ranked.length}</summary>
       <p>Звёздочкой отмечены варианты, где рост цены даёт новый максимум. В двух боях сравнивается худший результат. При равенстве предпочтительны меньшая цена, сохранение дерева и меньше замен.</p>
       <div class="tablewrap"><table><thead><tr><th>Комплект</th><th>${unit}</th><th>Экспорт</th>
       ${r.original.length===2?'<th>Второй бой</th>':''}<th>Итог</th></tr></thead><tbody>
@@ -303,7 +362,7 @@
       ${row.values.map(n=>`<td>${fmt(n)}</td>`).join('')}<td class="warm">${fmt(row.score)}</td></tr>`).join('')}
       </tbody></table></div>
       ${r.ranked.slice(1).map(row=>`<details><summary>Разобрать · ${ids(row)}</summary>${row.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}${comparison(row,r)}</details>`).join('')}</details>`:''}
-      ${r.rejected.length?`<details class="mtop" ${best?'':'open'}><summary>Причины исключения · ${r.rejected.length}</summary>
+      ${r.rejected.length?`<details class="mtop" ${best?'':'open'}><summary>Причины исключения · ${r.rejected.length}${r.rejectedCount>r.rejected.length?' из '+num(r.rejectedCount):''}</summary>
         ${r.rejected.map(row=>`<p><b>${ids(row)}</b> · ${[...row.reasons,...row.warnings].map(esc).join(' ')}</p>`).join('')}</details>`:''}
     </div>`
   }
@@ -391,7 +450,7 @@
       <details class="optRules"><summary>Как сравниваем варианты</summary>
         <p>Если выбраны два боя, оцениваем каждый вариант по худшему результату. Во втором бою меняется только тип врага. Настройки противника и предупреждений общие для подбора и оружия.</p>
         <p>Уровень, атрибуты, доступность умения и расхождения формул проверяем всегда. При строгой проверке даже нераспознанное свойство текущего предмета может исключить вариант.</p>
-        ${s.mode==='gear'?'<p>До 20 предметов и 64 расчётов с исходным билдом. Для двух боёв можно проверить до 32 комплектов. В режиме оружия цена и пороги не применяются.</p>':''}
+        ${s.mode==='gear'?'<p>До 20 предметов. Быстрый подбор проверяет до 64 комплектов с исходным билдом, для двух боёв до 32. Полный перебор проверяет все сочетания в бюджете с текущим деревом и показывает до 10 лучших.</p>':''}
       </details>`
   }
   function strictHint(s,report){
@@ -419,17 +478,24 @@
         <div class="optFooter">${controls(s)}
         <div class="flex optRun">
           <button type="submit" class="btn main">${modes[s.mode][1]}</button>
+          ${gear&&!s.tree?'<button type="submit" id="optAll" class="btn">Полный перебор</button>':''}
           ${item?'<button id="toOpt" type="button" class="btn">Добавить в подбор</button>':''}
         </div></div>
+        ${gear&&!s.running?`<p class="small">${s.tree?'Отключи подбор узлов, чтобы перебрать все комплекты.':'Полный перебор оставляет дерево без изменений и может занять несколько часов.'}</p>`:''}
         <p id="optInfo" class="sub" role="status">${esc(s.running||s.notice)}</p>
         <p id="optError" role="alert" class="remove">${esc(s.error)}</p>
       </section>
     </fieldset></form>
+    <div id="optProgress" class="panel" hidden>
+      <div class="flex"><progress aria-label="Ход подбора"></progress><span role="status"></span>
+      <button type="button" class="btn">Остановить подбор</button></div>
+    </div>
     <div id="optReport" aria-live="polite">
       ${strictHint(s,result)}
       ${item?'<div id="out"></div>':result?(gear?reportHTML(result):window.weaponComparison.report(result,s)):''}
     </div>
     ${item?'<div id="reports" class="mtop"></div>':''}`
+    showSearch()
     $('#optBuild').value=s.build
     $('#optSample').onclick=sample
     if($('#optPersonal'))$('#optPersonal').onclick=()=>usePersonal()
@@ -519,7 +585,7 @@
       e.preventDefault()
       if(s.running||!ensureBuild())return
       const mode=s.mode
-      if(gear)await submit()
+      if(gear)await submit(e.submitter?.id==='optAll'&&!s.tree)
       else if(item)await run('PoB пересчитывает билд…',()=>calculateItem(s.build,s.demo))
       else await run('Сравниваю оба комплекта и проверяю повторный импорт…',async()=>{
         s.weaponResult=await post('optimize',{mode:'sets',build:s.build,...s.weapons,enemy:s.enemy,strict:s.strict})
@@ -548,7 +614,7 @@
     render()
   }
   window.optimizerChecks=checkTable
-  window.optimizerBusy=()=>!!state.running
+  window.optimizerBusy=()=>!!state.running||!!window.plannerBusy?.()
   window.optimizerDirty=()=>!!(state.running || calcState.item || state.items.some(i=>i.item||i.cost) ||
     Object.values(state.weapons).some(Boolean) || state.build && !state.demo && state.build!==window.personalExport?.().build)
   let pendingPersonal=false

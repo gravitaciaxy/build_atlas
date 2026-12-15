@@ -1,0 +1,51 @@
+/* The route stays in the leveling guide when a player browses another stage. */
+#mbMeta{margin:0 0 12px;color:var(--ink);font-size:14px}
+#mbMeta details{padding:10px 14px;background:#141a22;border:1px solid #353f4d;border-radius:10px}
+#mbMeta summary{cursor:pointer;line-height:1.6}
+#mbMeta summary span{display:inline-block;margin-left:12px;color:var(--jade)}
+#mbMeta .metaTools{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:9px 0}
+#mbMeta label{display:flex;align-items:center;gap:8px;cursor:pointer}
+#mbMeta p{font-size:13px;margin:5px 0;color:#bdc9db}
+#lvPlanner{font-size:14px;color:var(--lv-copy);margin:10px 0}
+.planButtons,.planOptions,.planStats{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.planButtons{margin:14px 0 7px;gap:8px}
+.planButtons label,.planOptions label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.planButtons label{margin-right:5px}
+.planButtons select{width:auto;min-width:60px;padding:6px 12px}
+.planButtons .btn{font-size:14px}
+.planOptions{gap:4px 20px;margin-bottom:8px}
+.planOptions label{min-height:36px}
+.planOptions .tick{margin:0}
+#lvPlanStatus:not(:empty){padding:6px 0 12px}
+#lvPlanner>details{border-top:1px solid var(--lv-border);margin-top:5px}
+#lvPlanner>details>summary{padding:10px 0 5px}
+#lvPlanner>details:not(.planQuick)>summary{font-size:17px;font-weight:600;color:var(--ink)}
+#lvPlanner>details:not(.planQuick)>summary::marker{color:var(--gold)}
+#lvPlanner .planSource{margin-bottom:10px;font-size:13px;color:#b8c5d5}
+.planSource b{color:var(--ink)}
+.planSource>*,.planRoute>p,.planOther p{margin:5px 0}
+.planRoute h3{margin:12px 0 5px;color:#f5d399;font-size:19px;line-height:1.28}
+.planStats{font-size:13px;font-variant-numeric:tabular-nums;gap:2px 12px;margin:4px 0}
+.planStats b{font-weight:600}
+.planTotal{font-size:15px;background:#111922;border:1px solid var(--lv-border);padding:10px 13px;border-radius:8px;margin:10px 0}
+.planGem{font-size:14px}
+.planTrial{display:block;color:#9edfc7;font-size:13px;margin:0 0 4px}
+.planMaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px;margin-top:12px}
+.planMaps>div{min-width:0;overflow-wrap:anywhere}
+.planMaps b{font-size:13px;color:var(--ink)}
+.planMaps .lvMap{margin-top:5px}
+.planMaps .lvLegend{position:static}
+.planOther{margin:6px 0}
+.planOther[open]{border-left:2px solid #554b3c;padding-left:13px}
+.planRoute .lvNodes li>div{min-width:0}
+.planRoute .lvNodes li>div>b{font-size:15px;font-weight:600;color:var(--ink)}
+.planRoute .lvNodes .planStats{margin-bottom:0}
+@media(max-width:580px){
+  .planButtons .btn{flex-grow:1}
+  .planButtons .btn:last-child{flex-basis:100%}
+  .planOptions{gap:0 14px}
+  .planOptions label{min-height:44px}
+  .planOther[open]{padding-left:8px}
+  .planRoute .lvNodes li{gap:8px}
+  .planRoute .lvPassive{width:24px;height:24px}
+}

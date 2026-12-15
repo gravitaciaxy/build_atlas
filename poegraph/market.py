@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 from .calculator import _prepare
 from .market_data import ALL, STASH, MARKET, digest, number, prices, utc
+from .passive_meta import TREE_VERSION, observations, public_data
 
 
 DEFAULT_LEAGUE = "Conquerors of Wraeclast"
@@ -141,7 +142,7 @@ def link_prices(index, groups):
 
 
 def meta_history(index, league):
-    rows = json.loads((MARKET / "meta.json").read_text("utf8"))
+    rows = observations()
     rows = [r for r in rows if r["league"] == league and r["patch"] == "1.0"]
     rows.sort(key=lambda r: datetime.fromisoformat(r["observed"]))
     last = {}
@@ -209,6 +210,39 @@ def _currency_rates(currency):
     return {"unit": currency["unit"], "rates": rates, "names": names, "observed": currency["observed"]}
 
 
+def public_guides(db, sid, index, league):
+    """Keep guide comparisons independent of the player's private references."""
+    data = public_data()
+    if data["treeVersion"] != TREE_VERSION or league != data["league"]:
+        return []
+    rows = []
+    passive = defaultdict(list)
+    for key, name, code, notable, keystone in db.execute("""
+            SELECT id,name,json_extract(props,'$.skill'),json_extract(props,'$.isNotable'),
+                   json_extract(props,'$.isKeystone') FROM nodes WHERE sid=? AND kind='passive'""", (sid,)):
+        if code is not None:
+            passive[code].append((key, name, notable or keystone))
+    for ref in data["guides"]:
+        if not ref["url"].startswith("https://"):
+            continue
+        row = {k: ref[k] for k in ("className","ascendancy","skill","level","author","date","url")}
+        row["skillId"] = _find(index, "gem", ref["skill"])[0]
+        row["gems"] = [{"name": name, "id": _find(index, "gem", name)[0]}
+                       for name in dict.fromkeys(ref["gems"])]
+        row["items"] = list(dict.fromkeys(ref["items"]))
+        row["nodes"] = []
+        row["notables"] = []
+        for code in sorted(set(ref["nodes"])):
+            matched = passive.get(code, [])
+            if len(matched) == 1:
+                key, name, notable = matched[0]
+                row["nodes"].append(code)
+                if notable:
+                    row["notables"].append(dict(id=key, name=name, code=code))
+        rows.append(row)
+    return rows
+
+
 def market_report(db, sid, params):
     catalogue = _catalogue()
     current = _batch(catalogue, params.get("key"))
@@ -225,6 +259,8 @@ def market_report(db, sid, params):
               "before": previous["key"] if previous else None, "groups": groups, "sid": sid,
               "meta": meta_history(index, current["league"]),
               "guides": guide_report(db, sid, index, current)}
+    if params.get("guides") == "1":
+        report["publicGuides"] = public_guides(db, sid, index, current["league"])
     if params.get("builds") == "1":
         rows = db.execute("""SELECT json_extract(props,'$.skill'),name,id
                              FROM nodes WHERE sid=? AND kind='passive'""", (sid,))

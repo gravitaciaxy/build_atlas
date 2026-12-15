@@ -304,6 +304,7 @@ api('overview').then(async result=>{
   data=result;cur=data.snapshots[0]
   restore()
   await Promise.all([startLive(),window.restorePersonalBuild()])
+  window.startBuildMeta?.()
   window.addEventListener('hashchange',render)
   render()
   window.startCharacterSync()

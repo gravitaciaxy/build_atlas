@@ -8,6 +8,13 @@ from pathlib import Path
 import subprocess
 import sys
 
+if __name__ == "__main__":
+    # The isolated -I worker has no package search path.
+    from runpy import run_path
+    MATH_INPUTS = run_path(str(Path(__file__).with_name("math_inputs.py")))["MATH_INPUTS"]
+else:
+    from .math_inputs import MATH_INPUTS
+
 
 _POB = Path(__file__).resolve().parents[1] / ".cache" / "pob"
 _DLL = _POB / "runtime" / "lua51.dll"
@@ -55,7 +62,7 @@ end
 return require('dkjson').encode(results)
 """
 
-_EQUIPMENT = _BOOT + b"""
+_EQUIPMENT = _BOOT + MATH_INPUTS + b"""
 local json = require('dkjson')
 -- No profile, saved builds or external downloads are needed for this calculation.
 io.open = function() return nil end
@@ -118,6 +125,7 @@ local function operands(player)
     end
     return {
         pools=pools, chaosInoculation=out.ChaosInoculation, hands=hits,
+        extended=mathInputs(build.calcsTab.mainEnv),
         speed=out.HitSpeed or out.Speed, quantity=out.QuantityMultiplier or 1,
         fakeHit=flags.fakeHit, combined=skill.skillData.combinesHitsWhenDualWielding,
     }
@@ -128,7 +136,7 @@ local function snapshot(warnings)
     local skill = env.player.mainSkill
     local stats = {}
     for _, key in ipairs(fields) do
-        local value = env.player.output[key]
+        local value = env.player.output[key == 'ManaCostPerSecond' and 'ManaPerSecondCost' or key]
         if type(value) == 'number' and math.abs(value) < math.huge then
             stats[key] = value
         end
@@ -363,20 +371,20 @@ _BATCH = _EQUIPMENT + b"""
 local xml, other, raw = ...
 local job = assert(json.decode(raw))
 -- Restrict one-step search to standard, shared, single-choice nodes.
-local function ordinary(node)
+local function ordinary(node, allowAttribute, ascendancy)
     return node and (node.type == 'Normal' or node.type == 'Notable')
-        and not node.ascendancyName and not node.isAttribute and not node.isFreeAllocate
+        and node.ascendancyName == ascendancy and (allowAttribute or not node.isAttribute) and not node.isFreeAllocate
         and not node.isGrantedPassive and not node.isMultipleChoice and not node.isMultipleChoiceOption
         and not node.isMultipleChoiceVariant and not node.variantRequirement and not node.unlockConstraint
         and not node.containJewelSocket and not node.conqueredBy and not node.expansionJewel
         and not node.expansionJewelNode and (node.allocMode or 0) == 0
         and #(node.intuitiveLeapLikesAffecting or {}) == 0
 end
-local function refundable(node)
-    return ordinary(node) and node.alloc and #node.depends == 1 and node.depends[1] == node
+local function refundable(node, allowAttribute)
+    return ordinary(node, allowAttribute) and node.alloc and #node.depends == 1 and node.depends[1] == node
 end
-local function accessible(node)
-    if not ordinary(node) or node.alloc or not node.path then return false end
+local function accessible(node, allowAttribute, ascendancy)
+    if not ordinary(node, allowAttribute, ascendancy) or node.alloc or not node.path then return false end
     local path = build.spec:GetEffectiveAllocationPath(node)
     return path and #path == 1 and path[1] == node
 end
@@ -439,6 +447,72 @@ local function evaluate(source, ids, move, layout)
     result.warnings = warnings
     if job.export then result.xml = build:SaveDB('Atlas') end
     return result
+end
+if job.routes then
+    local function step(move, asc)
+        local spec, id = build.spec, move.id
+        local branch
+        if asc then
+            local choice = spec.tree.ascendNameMap[asc]
+            if not choice or choice.class ~= spec.curClass or not choice.ascendClass.startNodeId then return false end
+            if spec.curAscendClassId == 0 then spec:SelectAscendClass(choice.ascendClassId) end
+            if spec.curAscendClassName ~= asc or move.op ~= 'add' then return false end
+            branch = spec.nodes[choice.ascendClass.startNodeId].ascendancyName
+        end
+        local node = spec.nodes[id]
+        if not ordinary(node, not asc, branch) or node.aliasPassiveSocket then return false end
+        spec.allocMode = 0
+        if move.op == 'refund' then
+            if not refundable(node, true) then return false end
+            spec:DeallocNode(node)
+            return not node.alloc
+        end
+        if node.isAttribute then
+            if not move.attr or not spec:IsUnlockedAttributeForNodeId(id, move.attr) then return false end
+            spec.attributeIndex = spec:GetAttributeIndexForNodeId(id, move.attr)
+        elseif move.attr then
+            return false
+        end
+        if move.op == 'attribute' then
+            if not node.isAttribute or not node.alloc or node.dn == move.attr then return false end
+            spec:SwitchAttributeNode(id, spec.attributeIndex)
+            spec:BuildAllDependsAndPaths()
+        elseif move.op == 'add' and accessible(node, not asc, branch) then
+            spec:AllocNode(node)
+        else
+            return false
+        end
+        return node.alloc and node.connectedToStart and (not node.isAttribute or node.dn == move.attr)
+    end
+    local function capture()
+        local warnings = {}
+        local result = snapshot(warnings)
+        result.warnings, result.passives = warnings, passives(false)
+        local choices = setmetatable({}, {__jsontype='object'})
+        for id, node in pairs(build.spec.allocNodes) do
+            if node.isAttribute then choices[tostring(id)] = node.dn end
+        end
+        result.passives.choices = choices
+        return result
+    end
+    if not loadOriginal(xml) then return json.encode({error='load'}) end
+    local base, rows = capture(), {}
+    for i, route in ipairs(job.routes) do
+        -- Reuse the immutable input, never a previous candidate's modified build.
+        if i > 1 and not loadOriginal(xml) then return json.encode({error='load'}) end
+        local row = {}
+        for j, move in ipairs(route) do
+            if not step(move, job.ascendancies and job.ascendancies[i]) then
+                row[j] = {error='passive'}
+                break
+            end
+            equip({}) -- Recheck equipment, invalidate caches and recalculate at every step.
+            row[j] = capture()
+        end
+        rows[i] = row
+        collectgarbage('step', 500)
+    end
+    return json.encode({base=base, results=rows})
 end
 local results = {}
 for i, ids in ipairs(job.combinations) do
@@ -538,16 +612,58 @@ def baselines() -> dict[str, list[dict[str, int | float]]]:
     return _calculate(0)
 
 
-def _calculate(level: int, payload: bytes = b"") -> dict:
+def _cancellable_worker(command, payload, options, cancel):
+    """Interrupt only this job's private PoB process, including a blocked pipe write."""
+    import threading
+
+    if cancel.is_set():
+        raise InterruptedError
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, **options) as child:
+        finished = threading.Event()
+
+        def watch():
+            while not finished.wait(0.1):
+                if cancel.is_set():
+                    child.kill()
+                    return
+
+        watcher = threading.Thread(target=watch, daemon=True)
+        try:
+            watcher.start()
+            # A single input write is important on Windows. The watcher stops
+            # the process without resending the payload after short timeouts.
+            stdout, stderr = child.communicate(payload, timeout=60)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.communicate()
+            raise
+        except BaseException:
+            child.kill()
+            raise
+        finally:
+            finished.set()
+            if watcher.ident is not None:
+                watcher.join()
+        if cancel.is_set():
+            raise InterruptedError
+        return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
+
+
+def _calculate(level: int, payload: bytes = b"", *, cancel=None) -> dict:
     if os.name != "nt" or not _DLL.is_file():
         raise RuntimeError("The pinned Windows PoB2 runtime is required")
     args = ["--pob-worker"] if getattr(sys, "frozen", False) else ["-I", str(Path(__file__).resolve())]
-    process = subprocess.run(
-        [sys.executable, *args, str(level)],
-        cwd=_POB / "src", input=payload, capture_output=True, timeout=60,
+    command = [sys.executable, *args, str(level)]
+    options = dict(
+        cwd=_POB / "src",
         creationflags=subprocess.CREATE_NO_WINDOW,
         env={k: v for k, v in os.environ.items() if k not in {"CI", "REGENERATE_MOD_CACHE"}},
     )
+    if cancel is None:
+        process = subprocess.run(command, input=payload, capture_output=True, timeout=60, **options)
+    else:
+        process = _cancellable_worker(command, payload, options, cancel)
     if process.returncode:
         raise RuntimeError(f"PoB2 exited with {process.returncode}: {process.stdout} {process.stderr}")
     for line in process.stdout.splitlines():

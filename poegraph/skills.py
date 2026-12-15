@@ -18,16 +18,18 @@ function(text, source, skills)
     local function noop() return nil end
     local env = {
         SkillType = setmetatable({}, {__index = function(_, k) return k end}),
-        ModFlag = {}, KeywordFlag = {}, bit = {bor = noop}
+        ModFlag = {}, KeywordFlag = {}, bit = {bor = noop}, OR64 = noop
     }
     local chunk = assert(loadstring(text, '@' .. source))
-    local data = setfenv(chunk, env)()
+    local init = setfenv(chunk, env)
     if skills then
-        -- Count entries independently of the detailed constructor importer.
+        -- Early data chunks take the table directly. Later chunks return
+        -- a constructor. Call only the function actually returned by Lua.
         local function marker() return true end
-        data(skills, marker, marker, marker)
+        local data = init(skills, marker, marker, marker)
+        if type(data) == "function" then data(skills, marker, marker, marker) end
     else
-        return data
+        return init()
     end
 end
 """
@@ -41,7 +43,7 @@ def _read(path, sources):
     if sources is not None:
         # If PoB defines the same ID twice, Lua keeps the last assignment.
         for line, row in enumerate(text.splitlines(), 1):
-            if match := _DEFINITION.match(row):
+            if match := _DEFINITION.match(row.removeprefix("}")):
                 sources[match[1]] = f"{source}:{line}"
     return text, source
 
@@ -68,7 +70,7 @@ def _attribute(level, weight, support):
     return requirement if requirement >= 8 else 0
 
 
-def _requirements(gem, effect):
+def _requirements(gem, effect, attribute=_attribute):
     levels = effect["levels"]
     # Some granted effects have a single level, e.g. 8 or 20, not index 1.
     rows = enumerate(levels, 1) if isinstance(levels, list) else levels.items()
@@ -77,7 +79,7 @@ def _requirements(gem, effect):
         level = row["levelRequirement"]
         result[str(index)] = {
             "reqLevel": level,
-            **{key: _attribute(level, gem[key], effect.get("support"))
+            **{key: attribute(level, gem[key], effect.get("support"))
                for key in ("reqStr", "reqDex", "reqInt")},
         }
     return result
@@ -109,7 +111,20 @@ def skill_types(data):
             for token, (code, source) in definitions.items()}
 
 
-def import_skills(g, data: Path, lua):
+def _archive_requirements(data, lua):
+    """Use only the pinned stat function. 0.1 also applies it to supports."""
+    text = (data.parent / "Modules/CalcTools.lua").read_text("utf-8-sig")
+    match = re.search(r"^function calcLib\.getGemStatRequirement(\(.*?^end)\s*$", text, re.M | re.S)
+    if not match:
+        raise ValueError("Archived gem requirement rule not found")
+    rule = lua.eval("""function(code)
+        local env = {round = function(value) return math.floor(value + 0.5) end}
+        return setfenv(assert(loadstring("return function" .. code)), env)()
+    end""")(match[1])
+    return rule, "Modules/CalcTools.lua:" + str(text.count("\n", 0, match.start()) + 1)
+
+
+def import_skills(g, data: Path, lua, *, archive=False):
     """Build the skill and gem graph. One skill may be granted by several gems."""
     sources = {}
     skills = read_lua_skills(data, lua, sources)
@@ -132,6 +147,8 @@ def import_skills(g, data: Path, lua):
         end
     """, skills)
     effects = plain(skills)
+    attribute, req_source = (_archive_requirements(data, lua) if archive
+                             else (_attribute, "Modules/CalcTools.lua:152"))
     seen = set()
     types = skill_types(data)
     constants = (data / "Misc.lua").read_text("utf-8-sig")
@@ -144,7 +161,10 @@ def import_skills(g, data: Path, lua):
         target = f"{kind}:{value}"
         if target not in seen:
             if kind == "skill_type":
-                info, origin = types[value]
+                if archive and value not in types:
+                    info, origin = {"unresolved": True}, source
+                else:
+                    info, origin = types[value]
                 g.node(target, kind, value, info, origin)
             else:
                 g.node(target, kind, value, source=source)
@@ -178,8 +198,8 @@ def import_skills(g, data: Path, lua):
         node = f"gem:{key}"
         source = sources[key]
         primary = gem["grantedEffectId"]
-        gem["requirementsByLevel"] = _requirements(gem, effects[primary])
-        gem["requirementsSource"] = "Modules/CalcTools.lua:152"
+        gem["requirementsByLevel"] = _requirements(gem, effects[primary], attribute)
+        gem["requirementsSource"] = req_source
         # additionalStatSet* refers to a variant within an effect, not another
         # skill. Only additionalGrantedEffectId* contributes new skill edges.
         grants = [(0, primary)]
@@ -193,7 +213,7 @@ def import_skills(g, data: Path, lua):
         for index, effect_id in grants:
             g.edge(node, "GRANTS_SKILL", f"skill:{effect_id}", {"index": index}, source)
         # PoB's setupGem adds these triggered effects outside Gems.lua.
-        if primary in {"SupportBarbsPlayer", "SupportBarbsPlayerTwo", "SupportBarbsPlayerThree"}:
+        if not archive and primary in {"SupportBarbsPlayer", "SupportBarbsPlayerTwo", "SupportBarbsPlayerThree"}:
             triggered = primary.replace("Support", "Triggered")
             if triggered in effects and all(id_ != triggered for _, id_ in grants):
                 g.edge(node, "GRANTS_SKILL", "skill:" + triggered, {"index": len(grants)},

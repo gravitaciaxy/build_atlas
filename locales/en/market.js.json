@@ -154,5 +154,22 @@
   "Сверяю снимок цен с графом…": "Matching the price snapshot to the graph…",
   "PoE 2 / Локальный архив": "PoE 2 / Local archive",
   "Рынок и мета": "Market and meta",
-  "Снимок цен": "Price snapshot"
+  "Снимок цен": "Price snapshot",
+  "Сравнение билдов": "Compare builds",
+  "Деревья из опубликованных гайдов для версии 1.0. Дата относится к гайду. Снимок цен не меняет дерево.": "Trees from published guides for version 1.0. Dates refer to guides. Price snapshot selection does not affect the trees.",
+  "Общих узлов ·": "Shared passives ·",
+  ". Общих камней ·": ". Shared gems ·",
+  ". Совпадения отмечены галочкой.": ". Check marks indicate matches.",
+  "Камни в билде": "Gems in this build",
+  "Значимые и ключевые узлы ·": "Notables and keystones ·",
+  "Экипировка из гайда": "Gear in the guide",
+  "Прокачка Duelist по этапам": "Duelist leveling stages",
+  "Сравнение с деревом из гайда": "Compare with a guide tree",
+  "Цель для": "Goal for",
+  "Совпали узлы ·": "Matching passives ·",
+  ". Камни по названию ·": ". Gems matched by name ·",
+  "Ещё не взяты значимые и ключевые узлы ·": "Unallocated notables and keystones ·",
+  "Камни из гайда вне активных групп ·": "Guide gems outside enabled groups ·",
+  "Сравнение с конечным деревом. Порядок прокачки и совместимость камней проверяй в": "This is an endgame tree. Check leveling order and gem compatibility in",
+  "«Моём билде»": "My build"
 }

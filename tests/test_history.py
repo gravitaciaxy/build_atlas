@@ -23,6 +23,25 @@ class TemporalTests(unittest.TestCase):
             dict(path="/~0/1", change="changed", before=0, after=None),
             dict(path="/~0/2", change="added", after="more")])
 
+    def test_exact_field_series_keeps_missing_null_and_zero_distinct(self):
+        for i, value in enumerate((None, 0, False, "", 42)):
+            graph = Graph()
+            graph.node("a", "unit", "A", {"a/b": {"~": [value]}} if i < 4 else {}, "fixture")
+            sid = graph.save(self.db, str(i), "v1", str(i))
+        def timeline(token):
+            return query(self.db, "/api/history", {"sid": sid, "id": "a", "field": token})["observations"]
+        rows = timeline("/props/a~1b/~0/0")
+        self.assertIsNone(rows[0]["value"])
+        self.assertIs(type(rows[1]["value"]), int)
+        self.assertIs(rows[2]["value"], False)
+        self.assertEqual(rows[3]["value"], "")
+        self.assertEqual(rows[4]["status"], "missingField")
+        self.assertNotIn("value", rows[4])
+        self.assertEqual(timeline("/props/a~1b/~0/00")[0]["status"], "missingField")
+        for path in ("props", "/props/~2", "/src"):
+            with self.assertRaises(ValueError):
+                timeline(path)
+
     def make(self, patch, pob, weight=1, active=True):
         g = Graph()
         g.node("a","unit","A",{"level":3},"src")
@@ -90,12 +109,19 @@ class ReleaseTests(unittest.TestCase):
         db = connect(readonly=True)
         self.addCleanup(db.close)
         snapshots = releases(db)
-        self.assertEqual([s["patch"] for s in snapshots],["0.1","0.2","0.3","0.4","0.5","1.0","1.0"])
+        self.assertEqual([s["patch"] for s in snapshots],
+                         ["0.1","0.1","0.2","0.2","0.3","0.3","0.4","0.4","0.5","1.0","1.0"])
         sid = latest(db)["sid"]
         self.assertEqual(sid,snapshots[-1]["sid"])
         arc = query(db,"/api/history",{"sid":sid,"id":"skill:ArcPlayer"})["observations"]
-        self.assertTrue(all(x["status"]=="unobserved" for x in arc[:4]))
+        self.assertTrue(all(x["status"]=="unobserved" for x in arc[1:8:2]))
+        self.assertEqual([x["status"] for x in arc[:8:2]], ["present","changed","changed","changed"])
         self.assertTrue(arc[-1]["fields"] and arc[-1]["edges"])
+        nova = history(db, sid, "gem:Metadata/Items/Gems/SkillGemIceNova")["observations"]
+        path = "/props/requirementsByLevel/15/reqInt"
+        self.assertEqual([v for v in nova[4]["fields"] if v["path"] == path],
+                         [dict(path=path, change="changed", before=146, after=113)])
+        self.assertEqual([s["pob"] for s in nova[:8:2]], ["v0.5.0","v0.9.0","v0.12.2","v0.15.0"])
         passive = history(db,sid,"passive:attributes56")["observations"]
         self.assertTrue(all(s["id"] for s in passive))
         self.assertEqual(passive[0]["match"],"skill+name")

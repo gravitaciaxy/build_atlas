@@ -61,6 +61,7 @@ main.wrap:has(#personalBuild){padding-top:24px}
 .lvCallout .lvJump{width:42px;flex:none;justify-content:center;border:1px solid #44695f;border-radius:50%}
 .lvCallout .lvJump:hover{background:#263f3e}
 .lvGrid{display:grid;grid-template-columns:1.55fr 1fr;gap:var(--lv-gap);align-items:start}
+.lvColumn{display:grid;min-width:0;gap:var(--lv-gap);grid-template-columns:minmax(0,1fr)}
 .lvBlock{padding:20px 24px;border-color:var(--lv-border);border-radius:11px}
 .lvGrid h2{display:flex;align-items:center;gap:10px;font-size:20px}
 .lvGrid h2 .lvIcon{color:var(--gold)}
@@ -156,6 +157,14 @@ main.wrap:has(#personalBuild){padding-top:24px}
 #lvGoal .lvOption:is(:hover,[aria-pressed=true]){border-color:#927243;color:var(--gold)}
 #lvGoal small{display:block;color:var(--lv-copy);font-size:14px;margin-top:3px}
 #lvGoal h3{margin-top:18px}
+#lvGoal .lvMetaOptions{max-height:min(37vh,320px);overflow-y:auto;scrollbar-gutter:stable;padding:0 6px 0 2px}
+#lvGoal .lvMetaOptions .lvOption{padding:10px 12px}
+#lvGoal .lvMetaOptions .lvOption span{flex:1;overflow-wrap:anywhere}
+#lvGoal .lvMetaOptions .lvGuideSkill{margin-right:3px}
+#lvGoal .lvFine{font-size:13px;color:var(--lv-copy)}
+.lvBlock h3{margin:14px 0 8px;font-size:15px}
+.lvBlock>.lvSupports{gap:9px 16px;font-size:14px;margin-bottom:14px}
+.lvMetaSources{margin:12px 0;overflow-wrap:anywhere;font-size:14px}
 #lvGoal :is(input,textarea){display:block;font-size:14px;width:100%;max-width:100%;margin-top:12px}
 #lvFeedback:not(:empty){margin-bottom:8px;font-size:14px}
 @media(max-width:980px){
@@ -170,6 +179,7 @@ main.wrap:has(#personalBuild){padding-top:24px}
   #mbProgress{max-width:100%;text-shadow:0 1px 3px #10141c}
   #personalBuild{--lv-gap:14px}
   .lvGrid{grid-template-columns:100%}
+  .lvColumn{display:contents}
   #lvReady{grid-row:1}
   .lvHero{padding:22px}
   .lvIntro.withArt::before{mask-image:linear-gradient(90deg,transparent,#000 76%)}

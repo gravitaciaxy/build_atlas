@@ -158,5 +158,7 @@ class SearchTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         restored = calculate(result["code"])["before"]
         self.assertEqual(restored["stats"]["Life"], 371)
-        self.assertEqual(len(restored["crosscheck"]["checks"]), 6)
+        self.assertTrue({"Life", "Mana", "Spirit", "AverageHit.1", "AverageDamage", "TotalDPS",
+                         "CritChance", "HitChance", "Armour", "EvadeChance", "FireResist"}
+                        <= {entry["stat"] for entry in restored["crosscheck"]["checks"]})
         self.assertFalse(restored["crosscheck"]["failed"])

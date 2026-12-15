@@ -125,6 +125,50 @@
       </section>`).join('')}</div></div>`:''}`
   }
 
+  function publicGuidePicker(root,a){
+    const all=a.publicGuides||[]
+    const classes=[...new Set(all.map(g=>g.className))].sort()
+    if(!classes.length)return
+    const active=window.personalExport?.().className
+    root.innerHTML=`<div class="bet"><h2>Сравнение билдов</h2>
+      <label>Класс <select id="mkHero">${classes.map(c=>opt(c,c,c===active)).join('')}</select></label></div>
+      <p class="sub">Деревья из опубликованных гайдов для версии 1.0. Дата относится к гайду. Снимок цен не меняет дерево.</p>
+      <div id="mkPair"></div><div id="mkTrees"></div>`
+    const hero=$('#mkHero')
+    function choose(){
+      const rows=all.filter(g=>g.className===hero.value)
+      const title=g=>g.ascendancy+' · '+g.skill+' · '+g.author
+      const count=Math.min(rows.length,2)
+      $('#mkPair').innerHTML=`<div class="market-grid">${rows.slice(0,count).map((_,i)=>
+        `<label>Вариант ${i+1}<select>${rows.map((g,j)=>opt(j,title(g),i===j)).join('')}</select></label>`).join('')}</div>`
+      const fields=[...$('#mkPair').querySelectorAll('select')]
+      function draw(){
+        const pair=fields.map(field=>rows[Number(field.value)])
+        const [x,y]=pair
+        const both=y&&x!==y
+        const common=(a,b)=>a.filter(k=>b.includes(k))
+        const shared=both?common(x.nodes,y.nodes):[]
+        const gems=both?common(x.gems.map(g=>g.name),y.gems.map(g=>g.name)):[]
+        const nodes=both?common(x.notables.map(n=>n.id),y.notables.map(n=>n.id)):[]
+        const links=(rows,highlight)=>rows.map(r=>`<span class="${highlight(r)?'add':''}">${highlight(r)?'✓ ':''}${link(r.name,r.id,a.sid)}</span>`).join(' · ')
+        $('#mkTrees').innerHTML=`${both?`<p class="note mtop">Общих узлов · ${num(shared.length)}. Общих камней · ${num(gems.length)}. Совпадения отмечены галочкой.</p>`:''}
+          <div class="market-grid mtop">${[...new Set(pair)].map(g=>`<article class="panel">
+            <div class="eyebrow">${esc(g.ascendancy)} · ${levelText(g.level)} · ${esc(g.date)}</div>
+            <h2>${gameIcon('skill',g.skill,'lvGuideSkill')} ${link(g.skill,g.skillId,a.sid)}</h2>
+            ${textLink(g.url,g.author)}
+            <h3 class="mtop">Камни в билде</h3><p>${links(g.gems,r=>gems.includes(r.name))||'—'}</p>
+            <details class="mtop"><summary>Значимые и ключевые узлы · ${num(g.notables.length)}</summary>
+              <p>${links(g.notables,r=>nodes.includes(r.id))||'—'}</p></details>
+            <details class="mtop"><summary>Экипировка из гайда</summary><p>${g.items.map(esc).join(' · ')||'—'}</p></details>
+          </article>`).join('')}</div>`
+        $('#mkStages').hidden=hero.value!=='Duelist'
+      }
+      fields.forEach(f=>f.onchange=draw)
+      draw()
+    }
+    hero.onchange=choose
+    choose()
+  }
   function guides(root,a){
     const skills=a.meta.filter(m=>m.usage.length).at(-1)
     const supportLinks=stage=>stage.groups.map(([active,...supports])=>{
@@ -134,7 +178,9 @@
         ${supports.length?`<p>${supports.map(s=>gameIcon('skill',s,'lvSupportIcon')+link(s,stage.links[s].node,a.sid)).join(' · ')}</p>`:''}
         <p class="sub">${[g.setup,usage?num(usage.count)+' в выборке':''].filter(Boolean).map(esc).join(' · ')}</p></div>`
     }).join('')
-    root.innerHTML=`<p class="note">Сравнение отдельных этапов из гайдов для Duelist. Уровни и требования к экипировке взяты из графа 1.0.
+    root.innerHTML=`<section id="mkPublic"></section><section id="mkStages" class="mtop">
+      <h2>Прокачка Duelist по этапам</h2>
+      <p class="note">Сравнение отдельных этапов из гайдов для Duelist. Уровни и требования к экипировке взяты из графа 1.0.
        Указаны цены только перечисленных уникальных предметов без осквернения. Переход на новое умение отражает совет автора.
        ${skills?`Частота относится ко всей лиге в выборке ${textLink(skills.source,skills.publisher)} от ${stamp(skills.observed)}.`:''}</p>
       <div class="market-grid mtop">${a.guides.map(guide=>`<section class="panel">
@@ -146,7 +192,8 @@
             <p>${p.quote?`${val(p.quote.value)} ${esc(p.quote.unit)} · ${num(p.quote.listings)} лотов · ${textLink(p.quote.source,'poe.ninja')}`:'Нет однозначной цены'}</p>
             ${p.node?'':'<p class="sub">В графе нет точного совпадения имени и базы.</p>'}</div>`).join('')}
           ${stage.priced.length>1&&stage.priced.every(p=>p.quote)?`<p class="mtop">Всего за указанные предметы · ${val(stage.priced.reduce((s,p)=>s+p.quote.value,0))} divine</p>`:''}`).join('')}
-      </section>`).join('')}</div>`
+      </section>`).join('')}</div></section>`
+    publicGuidePicker($('#mkPublic'),a)
   }
 
 
@@ -184,6 +231,7 @@
       ${gone.length?`<p class="remove">Убрано · ${gone.map(esc).join(', ')}</p>`:''}`
   }
   function compareGuides(a,now,skill){
+    if(now.class!=='Duelist')return ''
     const stages=a.guides.flatMap(g=>g.stages.map(s=>({g,s})))
     return `<h3 class="mtop">Сверка с гайдом</h3>
       <label>Этап<select id="mkStage">${stages.map(({g,s},i)=>opt(i,g.author+' · '+s.title,!i)).join('')}</select></label>
@@ -202,6 +250,30 @@
           }).join('')}
           ${missing.length?`<p class="sub">Не найдены среди уникальных предметов · ${missing.map(p=>esc(p.name)+' ('+esc(p.base)+')').join(', ')}</p>`:''}
           <p class="sub">Сверяются названия и уровень героя. Лишние камни, свойства вещей и другие требования здесь не проверяются.</p>
+        </div>`
+      }).join('')}`
+  }
+  function compareTree(a,now){
+    const hero=now.class
+    const refs=(a.publicGuides||[]).filter(g=>g.className===hero)
+    if(!refs.length)return ''
+    const owned=new Set(now.passives.map(String))
+    const active=new Set(now.groups.map(group=>group[0]))
+    const gems=new Set(now.groups.flat())
+    const score=g=>(g.ascendancy===now.ascendancy?2:0)+(active.has(g.skill)?1:0)
+    refs.sort((a,b)=>score(b)-score(a))
+    return `<h3 class="mtop">Сравнение с деревом из гайда</h3>
+      <label>Цель для ${esc(hero)}<select id="mkTree">${refs.map((g,i)=>opt(i,g.ascendancy+' · '+g.skill+' · '+g.author,i===0)).join('')}</select></label>
+      ${refs.map((g,i)=>{
+        const missing=g.notables.filter(n=>!owned.has(String(n.code)))
+        const found=g.nodes.filter(n=>owned.has(String(n))).length
+        const need=g.gems.filter(n=>!gems.has(n.name))
+        return `<div data-tree-ref="${i}" ${i?'hidden':''}>
+          <p>${textLink(g.url,g.author)} · ${levelText(g.level)} · ${esc(g.date)}</p>
+          <p>Совпали узлы · ${num(found)} из ${num(g.nodes.length)}. Камни по названию · ${num(g.gems.length-need.length)} из ${num(g.gems.length)}.</p>
+          ${missing.length?`<details><summary>Ещё не взяты значимые и ключевые узлы · ${num(missing.length)}</summary><p>${missing.map(n=>link(n.name,n.id,a.sid)).join(' · ')}</p></details>`:''}
+          ${need.length?`<details><summary>Камни из гайда вне активных групп · ${num(need.length)}</summary><p>${need.map(n=>link(n.name,n.id,a.sid)).join(' · ')}</p></details>`:''}
+          <p class="sub">Сравнение с конечным деревом. Порядок прокачки и совместимость камней проверяй в <a class="link" href="#character">«Моём билде»</a>.</p>
         </div>`
       }).join('')}`
   }
@@ -304,8 +376,9 @@
             }).join('')}`:''}
           <h3 class="mtop">Включённые камни</h3>
           ${now.groups.map(g=>`<p class="market-gem">${g.map(n=>link(n,skill(n),a.sid)).join(' · ')}</p>`).join('')||'<p class="sub">Нет включённых камней.</p>'}
-          ${compareGuides(a,now,skill)}`
-        $('#mkStage').onchange=e=>box.querySelectorAll('[data-stage]').forEach(row=>row.hidden=row.dataset.stage!==e.target.value)
+          ${compareTree(a,now)}${compareGuides(a,now,skill)}`
+        if($('#mkTree'))$('#mkTree').onchange=e=>box.querySelectorAll('[data-tree-ref]').forEach(row=>row.hidden=row.dataset.treeRef!==e.target.value)
+        if($('#mkStage'))$('#mkStage').onchange=e=>box.querySelectorAll('[data-stage]').forEach(row=>row.hidden=row.dataset.stage!==e.target.value)
       }
       $('#mkNow').onchange=compare
       if($('#mkOld'))$('#mkOld').onchange=compare
@@ -319,7 +392,7 @@
   }
   window.market=async function(parts,req){
     const page=Object.hasOwn(tabs,parts[1])?parts[1]:'prices'
-    const params=page==='builds'?{builds:'1'}:{}
+    const params=page==='builds'?{builds:'1',guides:'1'}:page==='guides'?{guides:'1'}:{}
     if(parts[2])params.key=parts[2]
     if(parts[3])params.before=parts[3]
     main.innerHTML='<p class="muted">Сверяю снимок цен с графом…</p>'

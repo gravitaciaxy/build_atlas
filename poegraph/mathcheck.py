@@ -1,10 +1,8 @@
-"""Reproduce the final aggregation of selected PoB 2 v0.26.0 calculations.
-
-The inputs are the modifier sums and the five damage components *after* enemy
-mitigation. This checks the arithmetic independently, not how PoB parsed a mod.
-"""
+"""Independently aggregate PoB 2 v0.26.0 operands. Scope in docs/mathcheck.md."""
 
 from math import floor, isclose, isfinite
+
+from .math_formulas import extend
 
 
 ELEMENTS = ("Physical", "Lightning", "Cold", "Fire", "Chaos")
@@ -63,6 +61,8 @@ def crosscheck(stats: dict, inputs: dict) -> dict:
             expected[f"AverageHit.{index}"] = hand.get("averageHit")
     except (KeyError, TypeError, ValueError, OverflowError):
         calculated.update(AverageDamage=None, TotalDPS=None)
+    if "extended" in inputs:
+        extend(stats, inputs, calculated)
     checks, skipped, failed = [], [], []
     for name, actual in calculated.items():
         reference = expected.get(name)
@@ -73,7 +73,10 @@ def crosscheck(stats: dict, inputs: dict) -> dict:
         if not ok:
             failed.append(name)
         checks.append({"stat": name, "python": actual, "pob": reference, "ok": ok})
-    return {"checks": checks, "failed": failed, "skipped": skipped}
+    unverified = set(stats).difference(calculated)
+    if "AverageHit.1" in calculated and len(inputs["hands"]) == 1:
+        unverified.discard("AverageHit")
+    return {"checks": checks, "failed": failed, "skipped": skipped, "unverified": sorted(unverified)}
 
 
 def check_snapshot(snapshot: dict) -> list[str]:

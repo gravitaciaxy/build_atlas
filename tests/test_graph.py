@@ -80,6 +80,8 @@ class TestSnapshots(unittest.TestCase):
 class TestApp(unittest.TestCase):
     def setUp(self):
         self.db = connect(readonly=True)
+        self.db.execute("PRAGMA mmap_size=2147418112")
+        self.db.execute("PRAGMA cache_size=-65536")
         self.addCleanup(self.db.close)
         self.s = latest(self.db, "1.0")["sid"]
 

@@ -9,6 +9,11 @@
 .node-tool>summary{color:var(--gold);font-size:15px}
 .diff-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .diff-row code{grid-column:span 2;color:var(--muted)}
+.diff-row code button{max-width:100%;overflow-wrap:anywhere;text-align:left}
+#seriesPath{min-width:0;flex:1 1 190px}
+#seriesValues{margin-top:10px}
+#seriesValues meter{display:block;width:100%;max-width:16rem;accent-color:var(--jade)}
+#seriesValues pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .diff-row .add::before{content:'＋ '}
 .diff-row .remove::before{content:'− '}
 .diff-row details{margin:0}

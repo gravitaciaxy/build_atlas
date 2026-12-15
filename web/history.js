@@ -1,7 +1,7 @@
 'use strict'
 ;(()=>{
   const stamp = s => `PoE ${s.patch} · ${s.pob}${s.counts && !s.counts.gem?' · только дерево':''}`
-  const label = {present:'Есть в снимке',absent:'Нет записи',ambiguous:'ID неоднозначен',
+  const label = {present:'Есть в снимке',absent:'Нет записи',ambiguous:'ID неоднозначен',missingField:'Нет поля',
                  unobserved:'Нет этого раздела',changed:'Есть изменения',unchanged:'Без изменений'}
   function show(value){
     const text=JSON.stringify(value)
@@ -32,7 +32,32 @@
         if(req!==view)return
         const hasHistory=h.observations.filter(s=>s.id).length>1
         $('#observations').innerHTML=`<p class="small">${pair?`Сравнение выбранных снимков. <a class="link" href="${go(n.id,sid)}">Все версии ↗</a>`:'Снимки по порядку версий.'} Дата импорта не указывает, когда правка появилась в игре. В путях массивы отсчитываются от нуля.</p>
-         ${hasHistory?'<input type="search" class="mtop" id="fieldSearch" aria-label="Поиск изменения" placeholder="Поле, значение или связь">':''}<div id="fieldRows"></div>`
+         ${hasHistory?`<input type="search" class="mtop" id="fieldSearch" aria-label="Поиск изменения" placeholder="Поле, значение или связь">
+           <form id="seriesForm" class="flex mtop">
+             <input id="seriesPath" placeholder="/props/…" aria-label="Путь к свойству" required>
+             <button class="btn">По всем версиям</button>
+           </form>
+           <p class="small">Нажми на путь к полю ниже, чтобы увидеть его значение в каждом снимке.</p>
+           <div id="seriesValues" aria-live="polite"></div>`:''}<div id="fieldRows"></div>`
+        let sequence=0
+        async function timeline(field){
+          const current=++sequence, box=$('#seriesValues')
+          $('#seriesPath').value=field
+          box.textContent='Сверяю версии…'
+          try{
+            const result=await api('history',{sid,id:n.id,field})
+            if(req!==view||current!==sequence)return
+            const rows=result.observations
+            const numeric=rows.filter(s=>typeof s.value==='number')
+            const max=Math.max(0,...numeric.map(s=>Math.abs(s.value)))
+            box.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Версия</th><th>Значение</th></tr></thead>
+              <tbody>${rows.map(s=>`<tr><td>${s.id?`<a class="link" href="${go(s.id,s.sid)}">${esc(stamp(s))}</a>`:esc(stamp(s))}</td>
+                <td>${s.status==='present'?show(s.value):`<span class="muted">${label[s.status]}</span>`}
+                ${max&&typeof s.value==='number'&&numeric.length>1&&numeric.every(x=>x.value>=0)?
+                  `<meter min="0" max="${max}" value="${s.value}" aria-hidden="true"></meter>`:''}</td></tr>`).join('')}</tbody></table></div>`
+            box.scrollIntoView({block:'nearest'})
+          }catch(err){if(current===sequence)box.textContent=err.message}
+        }
         function fill(){
           const term=($('#fieldSearch')?.value||'').trim().toLowerCase()
           const keep=x=>!term||JSON.stringify(x).toLowerCase().includes(term)
@@ -44,12 +69,19 @@
             return `<article class="time-row"><div class="bet"><strong>${title}</strong>${name}</div>
             <div class="small">${esc(s.observed_utc.slice(0,10))} · ${esc(s.revision.slice(0,8))} ${s.match?' · '+esc(s.match):''}</div>
             ${fields.length?`<details ${fields.length<8||term?'open':''}><summary>Поля · ${num(fields.length)}</summary>
-              ${fields.map(r=>`<div class="diff-row"><code>${esc(r.path)}</code><div class="remove">${show(r.before)}</div><div class="add">${show(r.after)}</div></div>`).join('')}</details>`:''}
+              ${fields.map(r=>`<div class="diff-row"><code><button class="jump-count" data-path="${esc(r.path)}">${esc(r.path)}</button></code><div class="remove">${show(r.before)}</div><div class="add">${show(r.after)}</div></div>`).join('')}</details>`:''}
             ${edges.length?`<details><summary>Связи · ${num(edges.length)}</summary>${edges.map(r=>`<div class="diff-row"><code>${r.direction==='out'?'→':'←'} ${esc(relation[r.rel]||r.rel)} · ${esc(r.other)}</code>
             <div class="remove">${r.before.length?show(r.before):'—'}</div><div class="add">${r.after.length?show(r.after):'—'}</div></div>`).join('')}</details>`:''}</article>`
           }).join('')||'<p class="small mtop">Совпадений нет.</p>'
         }
-        if($('#fieldSearch'))$('#fieldSearch').oninput=fill
+        if(hasHistory){
+          $('#fieldSearch').oninput=fill
+          $('#seriesForm').onsubmit=e=>{e.preventDefault();timeline($('#seriesPath').value.trim())}
+          $('#fieldRows').onclick=e=>{
+            const field=e.target.closest('[data-path]')
+            if(field)timeline(field.dataset.path)
+          }
+        }
         fill()
       }catch(e){if(req===view){$('#observations').textContent=e.message;loaded=false}}
     }

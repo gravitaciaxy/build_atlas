@@ -24,6 +24,9 @@ def verify_classes(report):
             base = calculate(xml)["before"]
             if base["className"] != hero or base["disabled"] or not base["stats"]["Life"]:
                 raise RuntimeError(f"{hero} could not be calculated in the bundled engine")
+            proof = base["crosscheck"]
+            if proof["failed"] or len(proof["checks"]) < 30:
+                raise RuntimeError(f"{hero} failed the bundled formula checks")
             plan = adaptive_plan(db, sid, _prepare(xml), base)
             if not plan.get("supports") or len(plan["ranks"]) < 2:
                 raise RuntimeError(f"{hero} is missing the support or leveling plan")

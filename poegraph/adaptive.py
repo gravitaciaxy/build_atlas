@@ -7,6 +7,7 @@ from xml.etree import ElementTree as ET
 from .calculator import _active
 from .leveling_guides import _enabled_in_set, _requirements
 from .mechanics_query import support_checks
+from .passive_meta import passive_meta
 
 
 def _main_group(xml, base):
@@ -81,7 +82,25 @@ def _focus(gem):
     return "defense"
 
 
-def _candidates(db, sid, main):
+def _cuttable_support(gem):
+    # Lineage and non-cuttable gems have Tier 0 in the bundled data.
+    tier = gem.get("Tier")
+    return (gem.get("gemType") == "Support" and type(tier) is int and tier > 0
+            and gem.get("name") and gem.get("gemFamily") and gem.get("grantedEffectId"))
+
+
+def _candidates(db, sid, main, preferred):
+    # passive_meta orders supports by independent guide votes. Resolve names
+    # against this snapshot only and skip ambiguous or obsolete variants.
+    for name in preferred:
+        if not isinstance(name, str) or not 1 <= len(name) <= 120:
+            continue
+        resolved = _gem(db, sid, {"nameSpec": name})
+        if not resolved:
+            continue
+        key, gem = resolved
+        if _cuttable_support(gem):
+            yield key, gem, True
     # RePoE's recommendations are ordered. Prefer earlier cut tiers within
     # this list, keeping the original order as the tiebreaker. Start with
     # the current gem to avoid scanning every edge on desktop databases.
@@ -94,12 +113,11 @@ def _candidates(db, sid, main):
     """, (sid, "external_gem:" + main["gameId"]))
     for key, raw in rows:
         gem = json.loads(raw)
-        # Lineage and non-cuttable gems have Tier 0 in the bundled data.
-        if gem.get("Tier") and gem.get("gemType") == "Support" and gem.get("gemFamily"):
-            yield key, gem
+        if _cuttable_support(gem):
+            yield key, gem, False
 
 
-def _supports(db, sid, main, active, sockets, result, *, enabled):
+def _supports(db, sid, main, active, sockets, result, base):
     # Evaluate each addition with the existing supports and the previous
     # suggestions in order. A type added by one can invalidate another.
     selected, families = [], set()
@@ -115,11 +133,14 @@ def _supports(db, sid, main, active, sockets, result, *, enabled):
         families.add(gem["gemFamily"])
         selected.append((code, effect))
         result["gems"][name] = _requirements(key, gem, effect)
-    if not enabled or active.get("cannotBeSupported") or len(families) != len(selected) or len(selected) >= 5:
+    if (base.get("disabled") or active.get("cannotBeSupported")
+            or len(families) != len(selected) or len(selected) >= 5):
         return
     aliases = {token: json.loads(raw).get("aliases", [token]) for token, raw in db.execute(
         "SELECT name,props FROM nodes INDEXED BY by_kind WHERE sid=? AND kind='skill_type'", (sid,))}
-    for key, gem in _candidates(db, sid, main):
+    hero = base.get("className")
+    meta = passive_meta(hero, base.get("ascendancy", ""), result["primary"]) if hero else None
+    for key, gem, from_meta in _candidates(db, sid, main, meta.get("gems", []) if meta else []):
         name, code, family = gem["name"], gem["grantedEffectId"], gem["gemFamily"]
         if family in families or name in result["gems"]:
             continue
@@ -133,6 +154,9 @@ def _supports(db, sid, main, active, sockets, result, *, enabled):
         selected = trial
         families.add(family)
         result["supports"].append(name)
+        if from_meta:
+            result["metaSupports"].append(name)
+            result["metaSources"] = meta.get("sources", [])
         result["gems"][name] = _requirements(key, gem, effect)
         result["recommended"] = True
         if len(result["supports"]) == 3 or len(selected) == 5:
@@ -177,11 +201,11 @@ def adaptive_plan(db, sid, xml: bytes, base: dict) -> dict:
         # identifiers supplied the rank requirements and recommendations.
         primary = main["name"]
         result = dict(primary=primary, level=level or None,
-                      ranks=ranks, focus=_focus(main), linked=names[1:], supports=[], recommended=False,
+                      ranks=ranks, focus=_focus(main), linked=names[1:], supports=[], metaSupports=[], recommended=False,
                       gems={primary: _requirements(key, main, active)})
         if names[0] != primary:
             result["originalPrimary"] = names[0]
-        _supports(db, sid, main, active, nodes[1:], result, enabled=not base.get("disabled"))
+        _supports(db, sid, main, active, nodes[1:], result, base)
         return result
     except (ET.ParseError, ValueError, KeyError, TypeError, sqlite3.Error):
         # A stale group or an incomplete historical graph must never turn a

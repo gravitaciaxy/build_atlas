@@ -26,11 +26,15 @@ from .audit import audit
 from .mechanics import inspect_mechanics
 from .market import build_summary, market_report, quotes
 from .leveling import passive_route
+from .planner import plan_build
+from .meta_sync import MetaUpdates
 from .adaptive import adaptive_plan
 from .leveling_examples import examples
 from .leveling_guides import active_links, gem_catalogue, leveling_guides
 from .progress import character_progress, progress_build
 from .optimizer import optimize
+from .gear_search import gear_search
+from .mechanic_review import mechanic_review
 from .craft import craft_pool
 from .history import changed_nodes, history, releases
 from .i18n import Language, english, english_response, english_source, saved_warnings
@@ -49,7 +53,7 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/coverage.css": ("coverage.css", "text/css"),
           "/app.js": ("app.js", "text/javascript")}
 ENGINE = threading.BoundedSemaphore(1)
-for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop","leveling"):
+for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop","leveling","planner"):
     for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
         filename = f"{section}.{extension}"
         STATIC["/" + filename] = (filename, mime)
@@ -114,7 +118,7 @@ def overview(db):
         skills.append({"name": r["name"], "id": r["id"], "tier": tier, **req,
                        "setup": g.get("weaponRequirements"),
                        "spirit": effect.get("spiritReservationFlat", 0)})
-    return {"apiVersion": 7, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
+    return {"apiVersion": 8, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
             "exampleClasses": list(examples()),
             "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop()),
             "leveling": leveling_guides(db, sid), "art": game_art.catalogue()}
@@ -161,13 +165,16 @@ def query(db, route, params, *, in_english=False):
     sid = int(params["sid"])
     if route == "/api/history":
         compare = (int(params["before"]),int(params["after"])) if "before" in params else None
-        return history(db, sid, params["id"], compare=compare)
+        return history(db, sid, params["id"], compare=compare, field=params.get("field"))
     if route == "/api/craft":
         return craft_pool(db, sid, params["id"], int(params.get("level", 100)),
                           params.get("exclude", "").split(",") if params.get("exclude") else [])
     if route == "/api/mechanics":
         return inspect_mechanics(db, sid, params["id"], params.get("supports", ""),
                                  params.get("level"), params.get("quality","0"), params.get("alt","0"))
+    if route == "/api/mechanic-review":
+        return mechanic_review(db, sid, key=params.get("key", ""), offset=int(params.get("offset", 0)),
+                               in_english=in_english)
     if route == "/api/coverage":
         result = audit(db, sid, all_gaps=params.get("all") == "1")
         report = verification(db, sid)
@@ -198,8 +205,19 @@ def query(db, route, params, *, in_english=False):
 
 
 class LocalServer(ThreadingHTTPServer):
+    meta = None
+
+    def enable_meta(self, profile):
+        self.meta = MetaUpdates(profile)
+        self.meta.start()
+
+    def server_close(self):
+        if self.meta is not None:
+            self.meta.stop()
+        super().server_close()
+
     language = None
-    updates = None  # Desktop only. Browser mode makes no background network requests.
+    updates = None  # GitHub release notifications are desktop only.
     builds_folder = None  # Only the native file chooser may override the default roots.
     # Windows permits two HTTPServer instances to bind one port with SO_REUSEADDR.
     allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
@@ -295,14 +313,22 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers["Content-Length"])
             # A route can include two independent PoB exports, escaped as JSON.
-            limit = 6 if self.path == "/api/passive-route" else 3
+            limit = 6 if self.path in ("/api/passive-route", "/api/plan", "/api/ascendancy-plan") else 3
             if not 0 < length <= limit * 1024 * 1024:
                 return self.as_json({"error":f"Превышен лимит запроса {limit} МиБ."}, 413)
             self.connection.settimeout(15)
             payload = json.loads(self.rfile.read(length).decode("utf8"))
             if not isinstance(payload, dict):
                 raise TypeError
-            if self.path == "/api/game-art" and self.server.updates is not None:
+            if self.path == "/api/passive-meta" and self.server.meta is not None:
+                result = self.server.meta.action(payload)
+            elif self.path == "/api/meta-supports" and self.server.meta is not None:
+                base = payload.get("base")
+                if not isinstance(base, dict):
+                    raise TypeError
+                with closing(connect(readonly=True)) as db:
+                    result = adaptive_plan(db, latest(db, CURRENT.game)["sid"], _prepare(payload["build"]), base)
+            elif self.path == "/api/game-art" and self.server.updates is not None:
                 if payload != {"action": "install"}:
                     raise TypeError
                 result = game_art.install()
@@ -362,11 +388,18 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/passive-route":
                 with closing(connect(readonly=True)) as db:
                     result = passive_route(db, payload)
-            elif self.path in ("/api/calculate", "/api/optimize"):
+            elif self.path == "/api/gear-search":
+                # The worker acquires the engine per batch. Polls and cancellation
+                # must remain available while PoB is evaluating a batch.
+                result = gear_search(payload, ENGINE)
+            elif self.path in ("/api/calculate", "/api/optimize", "/api/plan", "/api/ascendancy-plan"):
                 if not ENGINE.acquire(blocking=False):
                     return self.as_json({"error":"PoB уже выполняет расчёт. Повтори через несколько секунд."}, 429)
                 try:
-                    if self.path == "/api/optimize":
+                    if self.path in ("/api/plan", "/api/ascendancy-plan"):
+                        with closing(connect(readonly=True)) as db:
+                            result = plan_build(db, payload, ascendancy=self.path == "/api/ascendancy-plan")
+                    elif self.path == "/api/optimize":
                         result = optimize(payload)
                     else:
                         build = payload["build"]
@@ -463,6 +496,9 @@ class Handler(BaseHTTPRequestHandler):
         if not url.path.startswith("/api/"):
             return self.send_error(404)
         try:
+            if url.path == "/api/passive-meta" and self.server.meta is not None:
+                revision = parse_qs(url.query, max_num_fields=2).get("revision", [None])[0]
+                return self.as_json(self.server.meta.snapshot(revision))
             if url.path == "/api/releases":
                 if self.server.updates is None:
                     return self.send_error(404)
@@ -480,6 +516,8 @@ class Handler(BaseHTTPRequestHandler):
             params = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=12).items()}
             with closing(connect(readonly=True)) as db:
                 obj = query(db, url.path, params, in_english=self.in_english)
+            if url.path == "/api/overview" and self.server.meta is not None:
+                obj["passiveMeta"] = self.server.meta.snapshot()
             self.as_json(obj)
         except (ValueError, KeyError, OverflowError):
             self.send_error(400)
@@ -512,7 +550,7 @@ if __name__ == "__main__":
             if not (args.open or args.reuse):
                 raise
             existing = existing_app(port)
-            if existing.get("apiVersion") == 7 and existing.get("leveling"):
+            if existing.get("apiVersion") == 8 and existing.get("leveling"):
                 if args.open:
                     webbrowser.open(address)
                 print(address, flush=True)
@@ -528,6 +566,7 @@ if __name__ == "__main__":
     with server:
         native = shared is None and not args.no_overlay and sys.platform == "win32"
         server.language = Language(ROOT / "var")
+        server.enable_meta(ROOT / "var")
         server.tracker = shared or Tracker(path=args.log, overlay=native)
         overlay = None
         if native:

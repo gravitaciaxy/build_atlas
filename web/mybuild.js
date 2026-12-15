@@ -108,7 +108,7 @@
       notify()
       // Older local snapshots have no gem progression. Rebuild this part once
       // from the already sanitized XML, without changing the hero or live link.
-      if(b&&!b.adaptive&&data.exampleClasses){
+      if(b&&!b.adaptive&&data.exampleClasses&&!data.passiveMeta){
         const savedRevision=revision
         post('calculate',{build:b.build,persist:true}).then(result=>{
           if(!result.adaptive||s.accepted!==b||s.busy||savedRevision!==revision||window.personalDirty())return
@@ -374,6 +374,7 @@
       input.disabled=Boolean(text)&&!(file&&input.id==='mbCode') || input.id==='mbFind'&&!s.point
     }
   }
+  window.setPlannerStatus=status
   async function setPersonalBuild(build, {fromFile=false,fromCharacter=false,demo=false,exampleClass,character,
       refresh=false,follow,
       shouldApply=()=>true,commit,linkedFile=false,fileDigest=''}={}) {
@@ -409,12 +410,13 @@
           (s.accepted.build===cleanBuild||s.accepted.destination?.target?.build===cleanBuild||
             linkedFile&&s.accepted.linkedFile))
       const prior=sameHero?s.accepted.destination:null
-      const destination=base.ascendancy&&prior?.target?.ascendancy&&prior.target.ascendancy!==base.ascendancy?null:prior
+      const desiredAsc=prior?.id==='meta'?prior.ascendancy:prior?.target?.ascendancy
+      const destination=base.ascendancy&&base.ascendancy!=='None'&&desiredAsc&&desiredAsc!==base.ascendancy?null:prior
       const notices=progress?.playerLevel?(character?.importWarnings??character?.warnings):character?.warnings
       const issues=new Set([...(notices||[]),...warnings,...(base.disabled?[String(base.disabled)]:[])])
       if(base.requiredLevel>base.level)issues.add(`Для экипировки нужен уровень ${base.requiredLevel}.`)
       Object.assign(s,{accepted:{build:cleanBuild||build,sourceBuild,progress,followGame,
-        base,groups,demo,destination,adaptive,warnings:[...issues],
+        base,groups,demo,destination,adaptive,metaRevision:data.passiveMeta?.revision,warnings:[...issues],
         warningLanguage:document.documentElement.lang,
         linkedFile,fileDigest,savedAt:Date.now()},draft:'',
         treeError:'', point:false, plan:null})
@@ -483,6 +485,7 @@
     const root=box()
     if(!root)return
     const b=s.accepted
+    window.drawBuildMeta?.()
     const body=root.querySelector('#mbBody')
     const typing=document.activeElement?.id==='mbCode'&&s.draft?document.activeElement:null
     const open=new Set(Array.from(body.querySelectorAll('details[open][id]'),d=>d.id))
@@ -565,12 +568,34 @@
       el('mbCode').setSelectionRange(typing.selectionStart,typing.selectionEnd)
     }
   }
+  // A new cohort only changes recommendations. Keep the saved export, the
+  // selected main group, user drafts and the live character binding intact.
+  window.useBuildMeta=async next=>{
+    const b=s.accepted
+    const busy=()=>s.busy||window.personalDirty()||window.characterImportBusy?.()||window.optimizerBusy?.()
+    if(busy())return false
+    const changed=next.revision!==data.passiveMeta?.revision
+    if(b&&b.metaRevision!==next.revision){
+      const {className,ascendancy,skillId,mainGroup,weaponSet,disabled}=b.base
+      const updated=await post('meta-supports',{build:b.build,base:{className,ascendancy,skillId,mainGroup,weaponSet,disabled}})
+      if(b!==s.accepted||busy())return false
+      b.adaptive=updated
+      b.metaRevision=next.revision
+      data.passiveMeta=next
+      render()
+    }else{
+      data.passiveMeta=next
+      if(changed)render()
+    }
+    return true
+  }
   window.setPersonalBuild=setPersonalBuild
   window.renderPersonalBuild=()=>{
     const root=box()
     if(!root)return
     const newMount=!root.querySelector('#mbBody')
     if(newMount)root.innerHTML=`<div id="mbBody">
+      <div id="mbMeta" hidden></div>
       <p id="mbStatus" role="status" class="warm"></p><p id="mbError" class="remove" role="alert"></p>
       <p id="mbAlert" role="status"></p>
       <div id="mbView"></div>

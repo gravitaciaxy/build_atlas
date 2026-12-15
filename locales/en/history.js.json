@@ -58,5 +58,11 @@
   "Поиск изменений": "Search changes",
   "В карточке раскрой «История свойств и связей».": "Expand “Stat and connection history” in the node details.",
   "Назад": "Back",
-  "Далее": "Next"
+  "Далее": "Next",
+  "Нет поля": "Missing field",
+  "Путь к свойству": "Property path",
+  "По всем версиям": "All versions",
+  "Нажми на путь к полю ниже, чтобы увидеть его значение в каждом снимке.": "Select a field path below to view its value in each snapshot.",
+  "Версия": "Version",
+  "Значение": "Value"
 }

@@ -6,7 +6,7 @@ import hashlib
 import json
 
 from .audit import audit
-from .build import ARCHIVE, CURRENT, INTERIM, PREVIOUS
+from .build import ARCHIVE, CURRENT, EARLY, INTERIM, PREVIOUS
 from .history import releases, history
 from .market import market_report
 from .store import ROOT, connect, latest, encode
@@ -33,7 +33,7 @@ def verify(db):
     check([row[0] for row in db.execute("PRAGMA quick_check")] == ["ok"], "SQLite quick_check")
     check(db.execute("PRAGMA foreign_key_check").fetchone() is None, "foreign keys")
     pinned = [(patch, CURRENT.revision) for patch in ARCHIVE]
-    pinned += [(rel.game,rel.revision) for rel in (PREVIOUS,INTERIM,CURRENT)]
+    pinned += [(rel.game,rel.revision) for rel in (*EARLY,PREVIOUS,INTERIM,CURRENT)]
     versions = releases(db)
     known = {(s["patch"],s["revision"]):s for s in versions}
     reports = []
@@ -46,12 +46,27 @@ def verify(db):
         check(digest(db,stamp)==stamp["digest"], f"#{sid} SHA-256")
         counts = dict(db.execute("SELECT kind,COUNT(*) FROM nodes WHERE sid=? GROUP BY kind", (sid,)))
         edges = db.execute("SELECT COUNT(*) FROM edges WHERE sid=?", (sid,)).fetchone()[0]
-        if patch in ARCHIVE:
+        if patch in ARCHIVE and rev == CURRENT.revision:
             check(not set(counts)-{"class","ascendancy","passive","option"}, f"#{sid} mixed sources")
+        elif patch in ARCHIVE:
+            i = ARCHIVE.index(patch)
+            for kind, expected in {
+                    "base": (915,1094,1140,1186), "mod": (5723,6486,7023,7561),
+                    "unique": (263,370,387,388), "gem": (427,590,820,900),
+                    "map_mod": (74,74,74,74), "cost": (14,15,15,16), "essence": (0,0,81,81),
+                    "skill": (850,809,1125,1248), "mechanic_rule": (967,1147,1396,1482),
+                    "monster_level": (100,100,100,100), "spectre": (0,367,470,469),
+                    "world_area": (0,306,350,358), "boss_name": (0,85,142,146)}.items():
+                check(counts.get(kind, 0) == expected[i], f"#{sid} archive {kind}")
         if rev != CURRENT.revision:
             check(not set(counts)&{"guide","db_card","atlas_map"}, f"#{sid} mixed observations")
-        report = audit(db,sid)
+        report = audit(db,sid,all_gaps=True)
         checks = {r["code"]:r for r in report["checks"]}
+        for r in checks.values():
+            check(r["gaps"] == len(r["examples"]) == r["externalConfirmed"] + r["unresolved"],
+                  f"#{sid} missing evidence for {r['code']}")
+            # The interactive audit exports all IDs. Keep this proof compact.
+            r["examples"] = r["examples"][:4]
         if patch not in ARCHIVE:
             for code in ("weights","base_mods","trade","query"):
                 check(code in checks and checks[code]["gaps"]==0, f"#{sid} {code}")
@@ -66,6 +81,13 @@ def verify(db):
             for field,code in (("level","ext_mod_level"),("name","ext_base_name")):
                 num = sum(r["count"] for r in report["repoeDifferences"] if r["field"]==field)
                 check(num==checks.get(code,{}).get("gaps"), f"#{sid} missing differences for {code}")
+            resolved = report["reconciliation"]
+            n = len(report["discrepancies"]) + sum(r["count"] for r in report["repoeDifferences"])
+            check(n == resolved["total"] == len(resolved["records"]), f"#{sid} incomplete conflict report")
+            check(resolved["unreviewed"] == 0 and resolved["uncertain"] == 17 and
+                  resolved["resolved"] == 296, f"#{sid} unreviewed source changes")
+            for code in ("spectre","minion","gem","equipment","craft","verisium","implicit"):
+                check(checks[code]["unresolved"] == 0, f"#{sid} external identity {code}")
             for code, total, linked in (("gem",1243,1235),("unique",443,442),("poe2db",667,667),
                                         ("treeId",5422,5422),("spectre",609,169)):
                 row=checks.get(code,{})
@@ -78,6 +100,7 @@ def verify(db):
         reports.append({**stamp,"counts":counts,"nodes":sum(counts.values()),"edges":edges,
                         "checks":report["checks"],"discrepancies":report["discrepancies"],
                         "repoeDifferences":report["repoeDifferences"],
+                        "reconciliation":report["reconciliation"],
                         "missingGemEffects":report["missingGemEffects"],
                         "missingSpectreSkills":report["missingSpectreSkills"]})
     return {"verified_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -105,6 +128,8 @@ def main():
             extra["lua"] = None
     print("Checking SQLite, SHA-256 and source coverage...",flush=True)
     with closing(connect(readonly=True)) as db:
+        db.execute("PRAGMA mmap_size=2147418112")
+        db.execute("PRAGMA cache_size=-65536")
         db.execute("BEGIN")
         report = verify(db)
     if args.full:

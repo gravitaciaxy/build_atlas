@@ -41,7 +41,8 @@ def _cost(value):
     return cost
 
 
-def _plans(items: list, budget: Decimal, scenarios: int, allow_empty=False) -> tuple[list, list, int]:
+def _gear_options(items: list, allow_empty=False):
+    """Validate each row once. A zero in every group keeps the original slot."""
     if not isinstance(items, list) or len(items) > MAX_ITEMS or (not items and not allow_empty):
         raise ValueError(f"Добавь от 1 до {MAX_ITEMS} предметов.")
     by_slot, choices, prices = {}, [], {}
@@ -59,6 +60,11 @@ def _plans(items: list, budget: Decimal, scenarios: int, allow_empty=False) -> t
         by_slot.setdefault(slot, [0]).append(i)
         choices.append({"slot": slot, "item": item})
     groups = [by_slot[slot] for slot in SLOTS if slot in by_slot]
+    return choices, groups, prices
+
+
+def _plans(items: list, budget: Decimal, scenarios: int, allow_empty=False) -> tuple[list, list, int]:
+    choices, groups, prices = _gear_options(items, allow_empty)
     total = math.prod(map(len, groups))
     plans = []
     for group in product(*groups):
@@ -107,16 +113,21 @@ def _utility_mods(mods):
     return sorted(known)
 
 
-def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, scan=False, passive_advice=False):
+class _BatchTimeout(RuntimeError):
+    """A long search can split this batch and retry without skipping candidates."""
+
+
+def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, scan=False, passive_advice=False,
+         *, cancel=None):
     changes = [{key: entry["id"] for key, entry in plan["tree"].items()} if plan.get("tree")
                else False for plan in plans]
     job = {"combinations": [p["ids"] for p in plans], "items": choices, "export": export,
            "moves": changes, "scan": scan, "layouts": [p.get("layout", False) for p in plans]}
     payload = b"\0".join((xml, other, json.dumps(job, ensure_ascii=False).encode()))
     try:
-        rows = _calculate(-2, payload)["results"]
+        rows = (_calculate(-2, payload) if cancel is None else _calculate(-2, payload, cancel=cancel))["results"]
     except subprocess.TimeoutExpired:
-        raise RuntimeError("PoB не успел проверить все сочетания за минуту. Сократи список.") from None
+        raise _BatchTimeout("PoB не успел проверить все сочетания за минуту. Сократи список.") from None
     except (RuntimeError, ValueError, OSError):
         raise RuntimeError("PoB не завершил проверку комплектов. Проверь экспорт и локальный движок.") from None
     if len(rows) != len(plans) or any(len(row) != 1 + bool(other) for row in rows):
@@ -224,20 +235,20 @@ def _same(a, b):
                     for k, v in a["stats"].items()))
 
 
-def _confirm(xml, other, choices, winner, enemy):
+def _confirm(xml, other, choices, winner, enemy, *, run=None):
     """Rebuild the exact winner in a new worker, then re-import its saved XML."""
-    repeat = _run(xml, other, choices, [winner], export=True)[0]
+    repeat = (run or _run)(xml, other, choices, [winner], export=True)[0]
     if not all(_same(a, b) for a, b in zip(winner["scenarios"], repeat, strict=True)):
         raise RuntimeError("Повторный расчёт изменил результаты. Рекомендация отклонена.")
-    return _reimport(repeat, repeat[0].get("xml"), enemy)
+    return _reimport(repeat, repeat[0].get("xml"), enemy, run=run)
 
 
-def _reimport(repeat, saved_xml, enemy):
+def _reimport(repeat, saved_xml, enemy, *, run=None):
     """Re-open the engine export in a separate clean process and check every profile."""
     if not saved_xml:
         raise RuntimeError("Не удалось сохранить проверяемый билд.")
     saved = _prepare(saved_xml)
-    loaded = _run(saved, _alternative(saved, enemy), [], [{"ids": []}])[0]
+    loaded = (run or _run)(saved, _alternative(saved, enemy), [], [{"ids": []}])[0]
     if not all(_same(a, b) for a, b in zip(repeat, loaded, strict=True)):
         raise RuntimeError("Повторный импорт изменил результаты. Рекомендация отклонена.")
     code = base64.urlsafe_b64encode(zlib.compress(saved)).decode("ascii")
@@ -332,13 +343,7 @@ def _compare_sets(payload):
             "variants": variants, "winner": winner, "verified": verified}
 
 
-def optimize(payload: dict) -> dict:
-    if isinstance(payload, dict) and payload.get("mode") == "sets":
-        return _compare_sets(payload)
-    if not isinstance(payload, dict) or set(payload) - {
-        "build", "items", "budget", "minima", "objective", "enemy", "strict", "tree", "passiveAdvice"
-    }:
-        raise ValueError("Проверь поля запроса оптимизации.")
+def _settings(payload):
     xml = _prepare(payload.get("build"))
     objective = payload.get("objective", "TotalDPS")
     minima = payload.get("minima", {})
@@ -350,6 +355,17 @@ def optimize(payload: dict) -> dict:
         raise ValueError("Неизвестное ограничение.")
     for value in minima.values():
         _number(value, -10**6)
+    return xml, objective, minima, strict, enemy
+
+
+def optimize(payload: dict) -> dict:
+    if isinstance(payload, dict) and payload.get("mode") == "sets":
+        return _compare_sets(payload)
+    if not isinstance(payload, dict) or set(payload) - {
+        "build", "items", "budget", "minima", "objective", "enemy", "strict", "tree", "passiveAdvice"
+    }:
+        raise ValueError("Проверь поля запроса оптимизации.")
+    xml, objective, minima, strict, enemy = _settings(payload)
     tree = payload.get("tree")
     if tree is not None and (not isinstance(tree, dict) or set(tree) - {"mode", "limit", "refund", "target"}
                              or tree.get("mode") not in ("inspect", "add", "swap")):

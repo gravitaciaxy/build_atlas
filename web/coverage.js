@@ -11,6 +11,7 @@ function graphVocabulary(){
     mechanic_rule:'Правило механики',minion:'Приспешник',monster_level:'Базовые параметры монстра',
     pob_table:'Таблица PoB',previous_base:'Прежнее имя базы',scale_rule:'Масштабирование',
     trade_query:'Торговый запрос',trigger:'Триггер',waystone:'Путевой камень',waystone_mod:'Мод путевого камня',
+    map_mod:'Свойство карты в архиве PoB',
     equipment_pair:'Сочетание экипировки',equipment_class:'Класс экипировки',skill_field:'Поле умения PoB',
     stat:'Характеристика игры',stat_scope:'Раздел справочника',stat_description:'Шаблон описания',
     stat_line:'Строка свойства',pob_stat:'Параметр PoB',skill_stat_map:'Правило умения',
@@ -150,7 +151,28 @@ async function coverage(parts,req){
     <a class="link" href="/api/verification?sid=${s.sid}" download="verification.json">Скачать отчёт о проверке</a></details>`:'<p class="small">Для этого снимка нет отчёта. Команда verify.cmd проверяет базу, код и расчёты PoB.</p>'
   function renderCheck(r){
     const line=`<span>${esc(r.title)}</span><b>${num(r.linked)} / ${num(r.total)}</b>`
-    return r.gaps?`<details><summary>${line}</summary><p>Требуют проверки · ${num(r.gaps)}</p>${examples(r.examples)}</details>`:`<div class="auditOK">${line}</div>`
+    const external=r.externalConfirmed?`<p>Совпали все нужные ID во внешнем источнике · ${num(r.externalConfirmed)}. Осталось без подтверждения · ${num(r.unresolved)}. Для расчёта по-прежнему нужна формула PoB.</p>`:''
+    return r.gaps?`<details><summary>${line}</summary><p>Пропусков в источнике · ${num(r.gaps)}</p>${external}${examples(r.examples)}</details>`:`<div class="auditOK">${line}</div>`
+  }
+  function reconciliation(r){
+    if(!r?.total)return ''
+    const rules={
+      archive_format:'Разметка или перенос строки в архиве',
+      archive_difference:'Архивные значения требуют подтверждения',
+      coin_floor:'Уровни 0 и 1 дают одинаковый отбор предметов',
+      coin_disabled:'Нулевой вес в обеих таблицах',
+      coin_threshold:'Спорный порог монеты. Для крафта принят более строгий уровень PoB',
+      energy_blade:'Один ID для двух вариантов Energy Blade',
+      snare:'Совпадение ID в RePoE', brinerot_text:'Разные формулировки эффекта Brinerot',
+      pin_cap:'Ограничение Pin в описании PoB', pierce_text:'Разные формулировки пробития',
+      unused_boss:'Исключённая запись босса', unknown:'Нужна проверка источников'
+    }
+    return `<section class="panel" id="reconciliation"><div class="eyebrow">Сверка источников</div>
+      <h2>Объяснено ${num(r.resolved)} из ${num(r.total)}</h2>
+      <p class="sub">Спорных значений · ${num(r.uncertain)}. Без разбора · ${num(r.unreviewed)}. Исходные значения сохранены в отчёте.</p>
+      ${[...r.groups].sort((a,b)=>Number(a.status==='resolved')-Number(b.status==='resolved')).map(g=>
+        `<details class="mismatch"><summary class="${g.status==='resolved'?'':'warm'}">${esc(rules[g.rule]||rules.unknown)} · ${num(g.count)}</summary>${examples(g.examples)}</details>`).join('')}
+      </section>`
   }
   function renderGroup(group){
     const checks=a.checks.filter(r=>r.group===group)
@@ -161,8 +183,16 @@ async function coverage(parts,req){
   $('#auditReport').innerHTML=`<p class="sub">Строк с пропусками · ${num(a.checks.filter(r=>r.gaps).length)} из ${num(a.checks.length)}. Раскрой раздел и выбери строку, чтобы увидеть примеры.</p>
     ${selfTest}
     <div class="auditGrid mtop">
-    <section class="panel"><h3>Проверки по разделам</h3>${groups.map(renderGroup).join('')}</section>
     <div class="stack">
+    <section class="panel"><h3>Проверки по разделам</h3>${groups.map(renderGroup).join('')}</section>
+    ${s.sid===cur.sid?`<details class="panel" id="ruleReview"><summary>Разобрать пробелы в механиках</summary>
+      <p class="sub">В списке указаны умение, набор характеристик и входной ID. Один ID может участвовать в нескольких расчётах.</p>
+      <form class="flex"><input type="search" aria-label="ID умения или свойства" placeholder="skill:ArcPlayer" maxlength="512">
+        <button class="btn">Найти по ID</button></form>
+      <div id="rulePages"></div></details>`:''}
+    </div>
+    <div class="stack">
+      ${reconciliation(a.reconciliation)}
       ${a.repoeDifferences?.length?`<section class="panel"><div class="eyebrow">PoB и RePoE</div><h2>Различия при совпадении ID · ${num(a.repoeDifferences.reduce((sum,x)=>sum+x.count,0))}</h2>
         <p class="sub">Слева значение из PoB, справа из RePoE. Сравниваем требуемый уровень модификатора и название базы. Для каждого различия доступны обе записи.</p>
         <details><summary>Посмотреть различия</summary>${a.repoeDifferences.map(x=>`<details class="mismatch"><summary>${x.field==='level'?esc(x.pool)+' · ур. ':''}${esc(x.pob)} → ${esc(x.external)} · ${num(x.count)}</summary>
@@ -183,4 +213,38 @@ async function coverage(parts,req){
       `: '<section class="panel"><h2>Архив дерева</h2><p class="sub">Другие игровые данные в этот снимок не входят.</p>'}
       ${textLink(data.repo+'/tree/'+s.revision,'Ревизия PoB '+s.revision.slice(0,7))}</section>
     </div></div>`
+  const review=$('#ruleReview')
+  if(!review)return
+  const names={invalid:'Ошибка аргументов',flag:'Флаг PoB',code:'Правило в другом наборе',empty:'Пустое объявление',missing:'Нет подтверждения'}
+  const box=$('#rulePages'), input=review.querySelector('input')
+  let page=0
+  async function load(key='',offset=0){
+    const request=++page
+    box.textContent='Проверяю правила…'
+    try{
+      const result=await api('mechanic-review',{sid:s.sid,key,offset})
+      if(req!==view||request!==page)return
+      if(!result.available){box.textContent='Для этой версии нет разбора.';return}
+      const filters=Object.entries(result.counts).map(([k,n])=>
+        `<button type="button" class="btn" aria-pressed="${key===k}" data-kind="${esc(k)}">${names[k]} · ${num(n)}</button>`).join('')
+      box.innerHTML=`<div class="flex mtop">${filters}<button class="btn" data-kind="">Все</button></div>
+        <p class="small" role="status">Найдено · ${num(result.matched)}${result.matched?` · ${num(offset+1)}–${num(offset+result.rows.length)}`:''}</p>
+        ${result.rows.map(r=>`<details class="mismatch"><summary>${esc(r.effectName||names[r.kind])} · ${esc(r.name)}</summary>
+          <p>${esc(r.detail)}</p>
+          <div class="flex">${r.effect?`<a class="link" href="${go(r.effect,s.sid)}">${esc(r.effectName)} ↗</a>`:''}
+          ${r.statSet?`<span>Набор ${num(r.statSet)} · ${esc(r.label||'')}</span>`:''}
+          ${r.rule?`<a class="link" href="${go(r.rule,s.sid)}">Правило ↗</a>`:''}
+          ${r.source?textLink(r.source,'Источник'):''} ${r.proof?textLink(r.proof,'Проверка'):''}</div></details>`).join('')}
+        <div class="flex mtop">${offset?'<button class="btn" id="rulePrev">Назад</button>':''}
+        ${result.more?'<button class="btn" id="ruleNext">Дальше</button>':''}</div>`
+      box.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{input.value='';load(b.dataset.kind)})
+      function turn(next){load(key,next);review.scrollIntoView({block:'start'})}
+      if($('#rulePrev'))$('#rulePrev').onclick=()=>turn(Math.max(0,offset-40))
+      if($('#ruleNext'))$('#ruleNext').onclick=()=>turn(offset+result.rows.length)
+    }catch(err){
+      if(request===page){box.textContent=err.message;page=0}
+    }
+  }
+  review.ontoggle=()=>{if(review.open&&!page)load()}
+  review.querySelector('form').onsubmit=e=>{e.preventDefault();load(input.value.trim())}
 }

@@ -155,6 +155,7 @@ def run():
         # A browser OAuth callback cannot share the desktop session.
         server.account = Account(PORT, client="", contact="")
         server.updates = ReleaseChecker(profile)
+        server.enable_meta(profile)
         files = DesktopFiles(profile, server)
         state = profile / "tracker.json"
         first_run = not state.exists()

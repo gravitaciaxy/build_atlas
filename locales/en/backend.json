@@ -1,4 +1,10 @@
 {
+  "Цель больше не входит в выборку. Выбери другой билд.": "This build is no longer in the sample. Choose another goal.",
+  "Не удалось определить восхождение активного дерева.": "The active tree's Ascendancy could not be identified.",
+  "Восхождение цели не совпадает с текущим.": "The target has a different Ascendancy from the current character.",
+  "Нет доступных шагов восхождения для этой цели.": "No Ascendancy steps are available for this goal.",
+  "Нет доступных шагов общего дерева для этой цели.": "No shared tree steps are available for this goal.",
+  "Один из шагов снижает здоровье, щит, EHP или сопротивления.": "A step reduces life, energy shield, EHP or resistances.",
   "GGG не предоставила доступ к персонажам.": "GGG did not grant access to characters.",
   "Для входа нужен зарегистрированный клиент Build Atlas.": "Signing in requires a registered Build Atlas client.",
   "Аккаунт уже подключён в другом браузере. Сначала отключи его там.": "Your account is already connected in another browser. Disconnect it there first.",
@@ -330,5 +336,6 @@
   "В бюджете {} сочетаний при лимите {}. Выбери конкретный узел для возврата или добавления, либо сократи список вещей.": "Your budget covers {0} combinations, exceeding the limit of {1}. Pick a specific node to refund or allocate, or shorten the item list.",
   "Превышен лимит запроса {} МиБ.": "Request exceeds the {0} MiB limit.",
   "Соседний узел общего дерева за одно очко.": "Adjacent shared passive for one point.",
-  "{} · уровни 1–100": "{0} · levels 1–100"
+  "{} · уровни 1–100": "{0} · levels 1–100",
+  "Расчёт не найден. Запусти подбор заново.": "Search not found. Start a new search."
 }
