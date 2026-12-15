@@ -49,6 +49,7 @@ async function run(browser) {
     await stream.close()
   }, xml(lvl))
   let level = 17, otherHero = false, logLevel = null, version=1, reject=false
+  let sourceTime = 1700000000
   function progress(sourceLevel) {
     return {online:true, sourceLevel, playerLevel:logLevel, level:logLevel,
       act:2, name:'Mawdun Quarry', zoneAt:'2026/12/15 10:11:12', levelAt:'2026/12/15 10:11:13',
@@ -112,7 +113,7 @@ async function run(browser) {
         const build = body.previous === digest ? '' : xml(level)
         if(path === '/api/local-character')
           return json({file:'fixture.xml', match:'hash', matches:1, digest, build})
-        return json({name, sourceTime:1700000000 + level, digest, build, mainGroup:1,
+        return json({name, sourceTime, digest, build, mainGroup:1,
           groups:skills.map((skill,i)=>({name:skill, index:i+1, enabled:true})),
           warnings:['Medallion','По оценке PoB сейчас акт 3.']})
       }
@@ -175,8 +176,27 @@ async function run(browser) {
     assert.equal(requests[0].path,'/api/pob-last')
     await page.locator('.lvStages [aria-current="step"][data-stage="1"]').waitFor()
     await page.locator('#lvRoute a[href*="passive"]').first().waitFor()
-    await settings()
+    await settings('#charConnect')
+    await page.click('#charRefreshHelp > summary')
+    assert.match(await page.innerText('#charRefreshHelp'),/pob-refresh\.cmd[\s\S]*Auto-refresh \(3 min\)/)
+    assert.match(await page.innerText('#charSource'),/локальный файл каждые 10 с/)
+    const originalStamp = await page.innerText('#charSourceTime')
+    const beforeRefresh = calculated.length
+    await settings('#mbReplace')
+    await page.fill('#mbCode','draft')
+    sourceTime+=180
+    await tick()
+    assert.equal(await page.inputValue('#mbCode'),'draft')
+    assert.equal(await page.innerText('#charSourceTime'),originalStamp)
+    await page.click('#mbReset')
     await page.selectOption('#charGroup','2')
+    await tick()
+    await page.waitForFunction(t=>document.querySelector('#charSourceTime')?.textContent===
+      new Date(t*1000).toLocaleString('ru-RU'),sourceTime)
+    assert.notEqual(await page.innerText('#charSourceTime'),originalStamp)
+    assert.equal(await page.inputValue('#charGroup'),'2')
+    assert.equal(calculated.length,beforeRefresh)
+    console.log('Fresh PoB timestamp without recalculation, draft loss or resetting a pending skill')
     await page.click('#charSwitch')
     await waitBuild(17,2)
     await page.reload()

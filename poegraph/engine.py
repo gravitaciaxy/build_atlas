@@ -283,6 +283,41 @@ if next(flags) or act then
     config.modFlag = true
 end
 tab:ImportItemsAndSkills(character)
+-- The API can include the same skill that PoB just generated from a node
+-- or item. Some effects lack PoB's fromTree/fromItem flags. Only reconcile
+-- an unambiguous grant with its exact skill ID, never two socketed skills.
+local function unique(map, key, value)
+    if map[key] == nil then map[key] = value else map[key] = false end
+end
+local origins = {}
+for _, skill in ipairs(character.skills) do
+    unique(origins, skill.typeLine, skill.grantSource or false)
+end
+local list = build.skillsTab.socketGroupList
+local main = list[build.mainSocketGroup]
+local grants = {}
+for _, group in ipairs(list) do
+    local gem = group.gemList[1]
+    local origin = group.sourceNode and "tree" or group.sourceItem and "item"
+    if origin and gem and gem.skillId and origins[gem.nameSpec] == origin then
+        unique(grants, gem.skillId, group)
+    end
+end
+for i = #list, 1, -1 do
+    local group = list[i]
+    local gem = group.gemList[1]
+    local grant = gem and not group.source and grants[gem.skillId]
+    if grant and #grant.gemList == 1 then
+        for j = 2, #group.gemList do
+            table.insert(grant.gemList, group.gemList[j])
+        end
+        build.skillsTab:ProcessSocketGroup(grant)
+        if main == group then main = grant end
+        table.remove(list, i)
+        grants[gem.skillId] = nil
+    end
+end
+if main then build.mainSocketGroup = isValueInArray(list, main) end
 wipeGlobalCache()
 build.calcsTab:BuildOutput(true)
 build:RefreshStatList()

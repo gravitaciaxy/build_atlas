@@ -198,7 +198,7 @@
       `Client.txt · ${location||'Уровень из игры, локация не подтверждена'}`
     root.hidden=false
     root.innerHTML=`<div class="mbLocation">${state}</div>
-      ${fromLog&&p.sourceLevel!==p.playerLevel?`<div class="mbStale">Дерево, камни и вещи из PoB · ${levelText(p.sourceLevel)}. Если они изменились, повтори импорт героя в PoB.</div>`:''}
+      ${fromLog&&p.sourceLevel!==p.playerLevel?`<div class="mbStale">Дерево, камни и вещи из PoB · ${levelText(p.sourceLevel)}. Если они изменились, дождись автообновления или повтори импорт.</div>`:''}
       <details id="mbHistory" ${open?'open':''}><summary>Уровень и локация${p?.recent.length?' · история':''}</summary>
       ${fromLog?`<p>Герой · ${levelText(p.playerLevel)} · Client.txt · ${esc(p.levelAt)}</p>
         ${p.name?`<p>Последняя локация · ${esc(p.name)} · ${esc(p.zoneAt)}</p>`:''}

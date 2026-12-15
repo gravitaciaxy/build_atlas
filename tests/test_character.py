@@ -119,6 +119,35 @@ class CharacterSchemaTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "nt" and (ROOT / ".cache/pob/runtime/lua51.dll").is_file(),
                      "requires the pinned PoB2 Windows runtime")
 class PoBImportTests(unittest.TestCase):
+    def test_knight_import_keeps_grants_once_with_supports_and_null_reward(self):
+        hero = fixture()["character"]
+        hero.update({"class": "Duelist2", "level": 31})
+        passive = hero["passives"]
+        passive["hashes"].extend([3731, 36189, 22820])
+        passive["skill_overrides"].update({
+            "36189": {"name": "Bannerlord of the Vaal"}, "22820": None})
+        hero["equipment"].append({
+            "inventoryId": "Belt", "name": "Keelhaul", "typeLine": "Linen Belt",
+            "rarity": "Unique", "grantedSkills": [
+                {"name": "Grants Skill", "values": [["Level 6 Geyser", 25]]}]})
+        hero["skills"][:0] = [
+            {"typeLine": "Vaal Standard", "inventoryId": "AscendancySkills",
+             "properties": [{"name": "Level", "values": [["9", 0]]}],
+             "socketedItems": [{"typeLine": "Magnified Area I", "support": True}]},
+            {"typeLine": "Geyser", "inventoryId": None,
+             "properties": [{"name": "Level", "values": [["6", 0]]}]}]
+        result = import_character(hero)
+        self.assertEqual(result["ascendancy"], "Knight")
+        self.assertIn("Medallion", " ".join(result["warnings"]))
+        self.assertNotIn("Medallion", result["questRewards"])
+        self.assertEqual(result["groups"][result["mainGroup"] - 1]["name"], result["skill"])
+        groups = ET.fromstring(result["build"]).findall("Skills/SkillSet/Skill")
+        for name, origin in [("Vaal Standard", "Tree:36189"), ("Geyser", "Item:")]:
+            matches = [group for group in groups if group.find("Gem").get("nameSpec") == name]
+            self.assertEqual(len(matches), 1)
+            self.assertTrue(matches[0].get("source", "").startswith(origin))
+        self.assertIn(["Vaal Standard", "Magnified Area I"], [g["gems"] for g in result["groups"]])
+
     def test_campaign_hash_rewards_are_applied_once_on_reimport(self):
         hero = fixture()["character"]
         passive = hero["passives"]

@@ -78,7 +78,7 @@
   "В журнале нет повышения уровня этого героя. Использую PoB.": "No level-up found for this character. Using PoB.",
   "Уровень из игры, локация не подтверждена": "Level from the game, location unconfirmed",
   "Дерево, камни и вещи из PoB ·": "Tree, gems and gear from PoB ·",
-  ". Если они изменились, повтори импорт героя в PoB.": ". If they have changed, import your character in PoB again.",
+  ". Если они изменились, дождись автообновления или повтори импорт.": ". If they have changed, wait for the next automatic update or import again.",
   "Уровень и локация": "Level and location",
   "· история": "· history",
   "Герой ·": "Character ·",

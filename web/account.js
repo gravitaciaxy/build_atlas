@@ -53,7 +53,9 @@
     state.busy=false
     clearTimeout(timer)
     if(clear)state.source=null
-    message(clear?'':'Автообновление выключено. Текущий билд сохранён локально.')
+    message(clear?'':state.source?.mode==='last'?
+      'Build Atlas больше не проверяет файл. Чтобы остановить запросы к игре, сними галочку Auto-refresh в PoB.':
+      'Автообновление выключено. Текущий билд сохранён локально.')
     if(!clear)window.savePersonalBuild()
     update()
     notifyFileSync()
@@ -163,6 +165,10 @@
     }
   }
 
+  function showSourceTime(seconds){
+    const stamp=el('charSourceTime')
+    if(stamp)stamp.textContent=new Date(seconds*1000).toLocaleString('ru-RU')
+  }
   function sourceView(){
     const node=el('charSource')
     if(!node)return
@@ -175,13 +181,14 @@
     const interval=local||last?'10 с':'125 с'
     node.innerHTML=`<div class="charSummary">
       <div><b>${title}${src.name?' · '+esc(src.name):''}</b>
-        <span class="small"> · загружено ${esc(src.updated)}</span>
-        ${last?`<p class="small">Получено в PoB · ${esc(new Date(src.sourceTime*1000).toLocaleString('ru-RU'))}. Для обновления из игры повтори импорт героя в PoB. Для правок через Ctrl+S выбери «Найти в PoB» по нику или свяжи XML.</p>`:''}
+        ${last?'<p class="small">Получено в PoB · <span id="charSourceTime"></span></p>':
+          `<span class="small"> · загружено ${esc(src.updated)}</span>`}
         ${local?`<p class="small">${esc(src.file)} · ${src.match==='hash'?'совпал хеш ника':'совпало только имя файла, проверь персонажа'}${src.matches>1?' · найдено файлов '+esc(src.matches):''}</p>`:''}
       </div>
       ${src.mode!=='json'?`<button type="button" id="charAuto" class="btn">${state.auto?'Остановить автообновление':'Автообновление · каждые '+interval}</button>`:''}
     </div>
-    ${state.auto?`<p class="small">Проверяем ${local?'сохранённый XML':last?'последний импорт в PoB для этого героя':'данные в GGG'} каждые ${interval} в любом открытом разделе. После перезагрузки проверка продолжится.</p>`:''}
+    ${state.auto&&last?`<p class="small">Пока окно видно, Build Atlas проверяет локальный файл каждые ${interval}. Обновление из игры включается отдельно в PoB.</p>`:
+      state.auto?`<p class="small">Проверяем ${local?'сохранённый XML':'данные в GGG'} каждые ${interval} в любом открытом разделе. После перезагрузки проверка продолжится.</p>`:''}
     ${src.questRewards?.length?`<p class="small">Награды в расчёте PoB · ${src.questRewards.map(esc).join(', ')}</p>`:''}
     ${groups.length?`<div class="flex charGroups">
       <label>Основное умение
@@ -190,6 +197,7 @@
       </label>
       <button type="button" class="btn" id="charSwitch">Пересчитать умение</button>
     </div>`:''}`
+    if(last)showSourceTime(src.sourceTime)
     if(el('charAuto'))el('charAuto').onclick=()=>{
       if(state.auto){stop();return}
       if(window.hasLinkedFile?.())return message('Сначала отключи привязку XML кнопкой «Забыть файл».','warn')
@@ -287,8 +295,14 @@
         row.build=window.personalSourceBuild()
       if(!row.build){
         if(!previous||previous!==row.digest)throw new Error('Нет данных для импорта.')
-        if(mode==='last')old.sourceTime=row.sourceTime
-        message('Проверено в '+time()+'. Изменений нет.','ok')
+        if(mode==='last'&&old.sourceTime!==row.sourceTime){
+          // A fresh PoB response may contain the same build. Keep the pending
+          // skill selection and the last calculation intact.
+          old.sourceTime=row.sourceTime
+          showSourceTime(row.sourceTime)
+          window.savePersonalBuild()
+        }
+        message((mode==='last'?'Файл PoB проверен в ':'Проверено в ')+time()+'. Изменений нет.','ok')
         return
       }
       if((mode==='account'||mode==='last')&&same&&index===null){
@@ -373,9 +387,18 @@
           <li>Выбери PoE2, лигу и героя. Импортируй Passive Tree and Jewels и Items and Skills.</li>
           <li>Вернись сюда и нажми «Последний импорт PoB». Для работы с изменениями в редакторе сохрани сборку через Ctrl+S и выбери «Найти в PoB» по нику или «Связать XML PoB».</li>
         </ol>
-        <p>Чтобы получить новые предметы из игры, повтори импорт в PoB. Новый запрос, например открытие списка героев, может заменить ответ. В таком случае импортируй нужного героя ещё раз.</p>
+        <p>При ручном обновлении снова нажми Items and Skills в PoB. Открытие списка героев может заменить последний ответ.</p>
         <a class="link" href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Classes/ImportTab.lua" target="_blank" rel="noopener noreferrer">Команды импорта PoB 2 ↗</a>
       </details>
+      ${data.pobDesktop?`<details id="charRefreshHelp"><summary>Как обновлять героя через PoB каждые 3 минуты</summary>
+        <ol>
+          <li>Для PoB 2 v0.26.0 доступен дополнительный патч. Закрой PoB и запусти <code>pob-refresh.cmd</code> из папки с исходным кодом Build Atlas.</li>
+          <li>Открой билд в PoB. В Import/Export Build → Character Import при необходимости войди в аккаунт. Нажми Start, выбери героя и включи <b>Auto-refresh (3 min)</b>.</li>
+          <li>PoB сразу запросит данные. Дождись ответа и один раз нажми «Последний импорт PoB» в Build Atlas, если этот источник ещё не подключён.</li>
+        </ol>
+        <p>Пока билд открыт, PoB запрашивает данные каждые 3 минуты. При следующем открытии билда снова поставь галочку. Для остановки запросов сними её.</p>
+        <p>Build Atlas проверяет файл PoB каждые 10 секунд, пока окно видно. Повторять импорт не нужно.</p>
+      </details>`:''}
       <div id="charAuth"></div>
       <details id="charMore"><summary id="charMoreLabel">Разовый импорт JSON персонажа</summary>
         <p id="charAccessHint" hidden>Прямой вход здесь не настроен. <a class="link" href="https://www.pathofexile.com/developer/docs" target="_blank" rel="noopener noreferrer">GGG приостановила приём новых приложений ↗</a>. Импортируй персонажа в PoB 2 и нажми «Последний импорт PoB» или выбери сохранённый XML.</p>

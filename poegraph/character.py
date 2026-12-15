@@ -105,6 +105,13 @@ def _item(source, uid, warnings, *, skill=False, nested=False):
         item["socketedItems"] = [_item(child, f"{uid}-{n}", warnings, skill=skill, nested=True)
                                  for n, child in enumerate(children)]
     if skill:
+        # A skill granted by the tree or gear may also appear in skills[].
+        # Keep the explicit origin separate from a missing inventoryId on
+        # partial exports, which is not evidence that the skill is granted.
+        if not nested and raw.get("inventoryId") == "AscendancySkills":
+            item["grantSource"] = "tree"
+        elif not nested and "inventoryId" in raw and raw["inventoryId"] is None:
+            item["grantSource"] = "item"
         item["weaponRequirements"] = _properties(raw.get("weaponRequirements", []))
         if not any(p["name"] == "Level" for p in item["properties"]) and not item.get("support"):
             warnings.append(f"Для {name} не указан уровень. Проверь значение, выбранное PoB.")
