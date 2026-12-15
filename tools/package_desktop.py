@@ -56,6 +56,27 @@ def freeze(staging):
     return staging / "BuildAtlas"
 
 
+def verified_report(graph):
+    """Verify tests, program inputs and the exact set of exported snapshots."""
+    from contextlib import closing
+    from poegraph.history import releases
+    from poegraph.store import connect
+    from poegraph.verify import source_digest
+    proof = ROOT / "var/verification.json"
+    try:
+        result = json.loads(proof.read_text("utf8"))
+        with closing(connect(graph, readonly=True)) as db:
+            required = {(s["sid"], s["digest"]) for s in releases(db)}
+        if (result.get("version") == __version__ and result.get("source_sha256") == source_digest()
+                and result["failures"] == [] and result["tests"]["successful"] and result["tests"]["run"] > 0
+                and result["tests"]["skipped"] == 0 and result["lua"]
+                and required and required == {(s["sid"], s["digest"]) for s in result["observations"]}):
+            return proof
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        pass
+    return None
+
+
 def populate(app, graph):
     """Allowlist bundled data. Never copy a working var, user profile or cache tree."""
     internal = app / "_internal"
@@ -69,17 +90,10 @@ def populate(app, graph):
     copy(graph, "var/poe.sqlite3")
     # Include the proof only if its exact set of snapshot hashes matches
     # the exported database. Build paths and user files stay outside the ZIP.
-    proof = ROOT / "var/verification.json"
-    if proof.is_file():
-        from contextlib import closing
-        from poegraph.history import releases
-        from poegraph.store import connect
-        result = json.loads(proof.read_text("utf8"))
-        with closing(connect(graph, readonly=True)) as db:
-            required = {(s["sid"], s["digest"]) for s in releases(db)}
-        if (not result["failures"] and result.get("tests", {}).get("successful")
-                and result.get("lua") and required == {(s["sid"], s["digest"]) for s in result["observations"]}):
-            copy(proof, "var/verification.json")
+    proof = verified_report(graph)
+    if not proof:
+        raise RuntimeError("The code or data changed. Run verify.cmd again before packaging.")
+    copy(proof, "var/verification.json")
     for filename in {name for name, mime in STATIC.values()}:
         copy(ROOT / "web" / filename, "web/" + filename)
     translations = sorted((ROOT / "locales/en").glob("*.json"))
@@ -89,7 +103,8 @@ def populate(app, graph):
         copy(path, path.relative_to(ROOT))
     for name in ("art/display.json", "art/passives.json", "art/sources.json",
                  "campaign.json", "hubs.json", "signals.json", "routes12.json", "routes36.json",
-                 "example.xml", "example-sets.json", "market/guides.json", "market/meta.json", "passive_meta.json"):
+                 "example.xml", "example-sets.json", "market/guides.json", "market/meta.json", "passive_meta.json",
+                 "wiki-drops-1.0.json"):
         copy(ROOT / "data" / name, "data/" + name)
     batches = list((ROOT / "data/market").glob("????-??-??T??????-*.json.gz"))
     if not batches:
@@ -153,6 +168,9 @@ def main():
     if not ready():
         raise RuntimeError("Run python -m poegraph.build --ensure first")
     prepare(CURRENT)
+    if not verified_report(DB):
+        subprocess.run([sys.executable, "-u", "-m", "poegraph.verify", "--full", "--report"],
+                       cwd=ROOT, check=True)
     CACHE.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=CACHE) as staging:
         graph = export_graph(DB, Path(staging) / "poe.sqlite3")

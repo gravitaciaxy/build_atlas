@@ -224,3 +224,8 @@ main.wrap:has(#personalBuild){padding-top:24px}
   .lvHeading>.small{width:100%}
   .lvGrid h2{font-size:18px}
 }
+
+.lvVendor{border-top:1px solid var(--line);margin:14px 0;padding-top:12px;min-width:0}
+.lvVendor summary{cursor:pointer;font-size:14px;font-weight:600}
+.lvVendor code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;line-height:1.55;padding:10px 12px;border-radius:6px;background:#0e131b;margin:10px 0}
+.lvVendor .btn{margin-right:8px}

@@ -10,13 +10,19 @@
     return esc(text)
   }
 
+  // Keep the last comparison while following a mod link. Nothing is written to a profile.
+  let draft
   window.nodeTools = n => `<details class="node-tool" id="historyPanel"><summary>История свойств и связей</summary>
       <div id="observations" class="mtop">Сверяю версии…</div></details>
     ${n.kind==='base'?`<details class="node-tool" id="poolPanel"><summary>Крафт · доступные модификаторы</summary>
+      <p class="small mtop">Выбери вариант, чтобы убрать из списка остальные моды той же группы. Нажми на название мода для просмотра его истории.</p>
       <div class="flex mtop"><label>Уровень предмета <input id="craftLevel" type="number" min="1" max="100" value="100"></label>
+      <select id="craftType" aria-label="Тип модификатора"><option value="">Все типы</option><option value="Prefix">Префикс</option><option value="Suffix">Суффикс</option></select>
       <input id="craftSearch" type="search" aria-label="Поиск модификатора" placeholder="Например, maximum Life"></div>
-      <p class="small mtop" id="craftCount"></p><div id="poolRows" class="relations"></div>
-      <p class="small">Теги самой базы и уровень предмета. Учитывается первое совпадение, в том числе с нулевым весом. Вес не равен шансу. Занятые группы, специальные способы крафта и доступность в лиге не проверяются.</p></details>`:''}`
+      <div id="craftChosen"></div><div class="small" role="status" id="craftNotice"></div>
+      <p class="small mtop" id="craftCount" aria-live="polite"></p><div id="poolRows" class="relations"></div>
+      <div id="craftNext" class="flex"></div><div id="craftSources" class="flex small mtop"></div>
+      <p class="small">Первый подходящий тег базы определяет вес, даже если он нулевой. Вес не равен шансу. Сравнение групп не проверяет редкость, число свободных мест, особые способы крафта и доступность в лиге.</p></details>`:''}`
 
   window.setupTools = (n,req) => {
     const historyPanel=$('#historyPanel')
@@ -85,34 +91,84 @@
         fill()
       }catch(e){if(req===view){$('#observations').textContent=e.message;loaded=false}}
     }
-    if(location.hash.includes('?before='))historyPanel.open=true
+    const params=new URLSearchParams(location.hash.split('?')[1])
+    if(params.has('before')||params.has('history'))historyPanel.open=true
     const panel=$('#poolPanel')
     if(!panel)return
+    const level=$('#craftLevel'),search=$('#craftSearch'),type=$('#craftType')
+    if(draft?.sid!==sid||draft?.id!==n.id)draft={sid,id:n.id,level:100,query:'',type:'',picks:new Map()}
+    const state=draft, picks=state.picks
+    level.value=state.level
+    search.value=state.query
+    type.value=state.type
     let count=0,pool
+    const group=m=>m.group||m.id
+    const affix=m=>m.type==='Prefix'?'Префикс':m.type==='Suffix'?'Суффикс':m.type
+    const modLink=m=>`<a class="link" href="${go(m.id,sid)}?history=1">${esc(m.name)}</a>`
     function filter(){
+      state.query=search.value
+      state.type=type.value
       if(!pool)return
-      const q=$('#craftSearch').value.toLowerCase()
-      const rows=pool.mods.filter(m=>[m.name,m.group,m.type,m.id,m.tag].join(' ').toLowerCase().includes(q))
-      $('#craftCount').textContent=`${pool.pool} · ${rows.length} из ${pool.mods.length} · уровень ${pool.level}${pool.hidden?' · скрытая база':''}`
+      const q=search.value.trim().toLowerCase()
+      const match=m=>(!type.value||type.value===m.type)&&[m.name,m.affix,m.group,m.type,affix(m),m.id,m.tag,...m.lines].join(' ').toLowerCase().includes(q)
+      const free=m=>!picks.has(group(m))
+      const matches=pool.mods.filter(match),rows=matches.filter(free)
+      const next=pool.future.find(m=>match(m)&&free(m))
+      $('#craftCount').textContent=`${pool.pool} · ${rows.length} из ${pool.mods.length} · уровень ${pool.level}${pool.hidden?' · скрытая база':''}${matches.length>rows.length?` · занятые группы скрыли ${matches.length-rows.length}`:''}`
       const observed=m=>!pool.gamePool?'':!m.external?' · вне группы RePoE':m.external.conditional?' · условие RePoE':' · RePoE от '+m.external.level+' ур.'
-      $('#poolRows').innerHTML=rows.map(m=>`<a class="adj" href="${go(m.id,sid)}"><span>${esc(m.name)}<br><small>${esc(m.type)} · ${esc(m.group)} · ${esc(m.tag)}${esc(observed(m))}</small></span><small>PoB от ${m.level} ур. · вес ${num(m.weight)}</small></a>`).join('')||'<p class="muted">Подходящих модов нет.</p>'
+      const line=(m,selected)=>`<div class="adj"><div>${modLink(m)}
+        <div class="small">${esc([affix(m),m.affix,m.group,m.tag].filter(Boolean).join(' · '))}</div>
+        <small>PoB от ${m.level} ур. · вес ${num(m.weight)}${esc(observed(m))}</small></div>
+        <button class="btn" data-craft="${esc(m.id)}" aria-label="${selected?'Убрать':'Выбрать'} ${esc(m.name)}">${selected?'Убрать':'Выбрать'}</button></div>`
+      $('#craftChosen').innerHTML=picks.size?`<h3>Выбрано · ${picks.size}</h3>${[...picks.values()].map(m=>line(m,true)).join('')}`:''
+      const empty=matches.length?'Эти группы уже заняты. Убери выбранный вариант, чтобы заменить его.':!pool.mods.length?'На этом уровне нет модов с положительным весом для тегов базы.':'Подходящих модов нет.'
+      $('#poolRows').innerHTML=rows.map(m=>line(m,false)).join('')||`<p class="muted">${empty}</p>`
+      $('#craftNext').innerHTML=(next?`<button class="btn" data-level="${next.level}">Показать с ур. ${next.level}</button><span class="small">${esc(next.name)}</span>`:'')+
+        (!rows.length&&(q||type.value)?'<button class="btn" id="craftClear">Сбросить фильтры</button>':'')
     }
     async function refresh(){
-      const seq=++count,level=$('#craftLevel')
+      const seq=++count
       pool=null
-      $('#poolRows').textContent=''
-      if(!level.value||!level.checkValidity()){$('#craftCount').textContent='Укажи целый уровень от 1 до 100.';return}
+      for(const id of ['poolRows','craftNext','craftChosen','craftNotice','craftSources'])$('#'+id).textContent=''
+      const valid=!!level.value&&level.checkValidity()
+      level.setAttribute('aria-invalid',String(!valid))
+      if(!valid){$('#craftCount').textContent='Укажи целый уровень от 1 до 100.';return}
       $('#craftCount').textContent='Проверяю веса…'
       try{
         const result=await api('craft',{sid,id:n.id,level:level.valueAsNumber})
         if(req!==view||seq!==count)return
         pool=result
+        state.level=pool.level
+        const removed=[]
+        for(const [key,m] of picks)if(!pool.mods.some(x=>x.id===m.id)){picks.delete(key);removed.push(m.name)}
+        if(removed.length)$('#craftNotice').textContent=`Сняты из-за уровня · ${removed.join(', ')}`
+        $('#craftSources').innerHTML=sourceLink(pool.source)+(pool.gamePool?
+          `<a class="link" href="${go(pool.gamePool,sid)}">Группа RePoE ↗</a>`:'<span>Для этой базы и версии нет группы RePoE.</span>')
         filter()
       }catch(e){if(req===view&&seq===count)$('#craftCount').textContent=e.message}
     }
-    panel.ontoggle=()=>{if(panel.open&&!pool)refresh()}
-    $('#craftLevel').oninput=refresh
-    $('#craftSearch').oninput=filter
+    panel.onclick=e=>{
+      const btn=e.target.closest('button')
+      if(!btn||!pool)return
+      if(btn.dataset.level){level.value=btn.dataset.level;refresh();return}
+      if(btn.id==='craftClear'){type.value='';search.value='';filter();search.focus();return}
+      const mod=pool.mods.find(m=>m.id===btn.dataset.craft)
+      if(!mod)return
+      const key=group(mod)
+      if(picks.has(key))picks.delete(key)
+      else picks.set(key,mod)
+      $('#craftNotice').textContent=''
+      filter()
+      const target=[...panel.querySelectorAll('button[data-craft]')].find(x=>x.dataset.craft===mod.id)
+      ;(target||search).focus({preventScroll:true})
+    }
+    panel.ontoggle=()=>{state.open=panel.open;if(panel.open&&!pool)refresh()}
+    level.oninput=refresh
+    search.oninput=type.onchange=filter
+    if(params.get('craft')==='1'||state.open){
+      panel.open=true
+      requestAnimationFrame(()=>{if(req===view)panel.scrollIntoView({block:'start'})})
+    }
   }
 
   window.versionChanges = async (parts,req) => {

@@ -494,7 +494,7 @@ def plan_build(db, payload, *, ascendancy=False):
     if (type(points) is not int or not 2 <= points <= 6 or type(refund) is not bool
             or type(attribute) is not bool or not isinstance(guide, str)
             or (guide == "own" and not payload.get("target"))
-            or guide not in (*_GUIDES, "adaptive", "free", "own", "meta")
+            or guide not in (*_GUIDES, "adaptive", "free", "own", "meta", "campaign")
             or not isinstance(focus, str) or focus not in _FOCUS
             or not isinstance(stats, dict) or type(weapon) is not int or weapon not in (1, 2, 3)):
         raise ValueError(_BAD)
@@ -549,6 +549,11 @@ def plan_build(db, payload, *, ascendancy=False):
         "Cyclone" if guide in _GUIDES else active)
     if guide == "meta":
         skill = payload["goalSkill"]
+    if guide == "campaign":
+        from .campaign_plans import ROUTES
+        if target or hero not in ROUTES:
+            raise ValueError(_BAD)
+        skill = next(groups[0][0] for start, *groups in reversed(ROUTES[hero][1]) if start <= level)
     req, tags = _gem_goal(db, sid, skill, level)
     meta = None if target else passive_meta(hero, current or preferred, skill)
     if guide == "meta" and not meta:

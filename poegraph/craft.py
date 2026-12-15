@@ -131,15 +131,21 @@ def craft_pool(db, sid, base_id, level, exclude=()):
             "Prospero's Coin": "AssassinCoin"}.get(base["type"], "Item")
     rows = db.execute("SELECT id,name,props FROM nodes WHERE sid=? AND kind='mod' "
                       "AND source=? ORDER BY name,id", (sid, f"Data/Mod{pool}.lua"))
-    candidates = []
+    candidates, future = [], []
     for key, name, raw in rows:
         mod = json.loads(raw)
-        if mod.get("level", 0) > level or mod.get("group") in exclude:
+        if mod.get("group") in exclude:
             continue
         tag, weight = spawn_weight(mod, base["tags"])
         if weight > 0:
-            candidates.append({"id": key, "name": name, "tag": tag, "weight": weight,
-                               "type": mod["type"], "group": mod.get("group"), "level": mod.get("level", 0),
-                               "external": members.get(mod["modId"])})
+            required = mod.get("level", 0)
+            if required > 100:
+                continue
+            bucket = candidates if required <= level else future
+            bucket.append({"id": key, "name": name, "tag": tag, "weight": weight,
+                           "type": mod["type"], "group": mod.get("group"), "level": required,
+                           "affix": mod.get("affix"), "lines": mod.get("lines", []),
+                           "external": members.get(mod["modId"])})
     return {"level": level, "pool": pool, "mods": candidates, "hidden": bool(base.get("hidden")),
+            "future": sorted(future, key=lambda row: row["level"]), "source": f"Data/Mod{pool}.lua",
             "gamePool": game_pool[0] if game_pool else None}

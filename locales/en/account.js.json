@@ -1,4 +1,9 @@
 {
+  "Ник в XML больше не подтверждён. Совпало только имя файла. Сохранён прежний билд. Повторю проверку.": "Only the file name matches now. The XML no longer confirms your character’s name. Keeping your previous build and checking again soon.",
+  "Ник в XML больше не подтверждён. Заменить билд по одному имени файла?": "The XML no longer confirms your character’s name. Replace the build based on the file name alone?",
+  "В новом ответе уровень ниже предыдущего. Сохранён прежний билд. Повторю проверку.": "The latest response shows a lower level. Keeping your previous build and checking again soon.",
+  "В новом ответе уровень ниже предыдущего. Заменить сохранённый билд?": "The latest response shows a lower level. Replace the saved build?",
+  "В Client.txt уровень выше, чем в последнем ответе PoB. Для обновления дерева и вещей нажми Sync в PoB или дождись следующего автообновления.": "Client.txt shows a higher level than the last PoB response. Press Sync in PoB or wait for the next automatic update to refresh your tree and gear.",
   "Автообновление на паузе. Заверши расчёт или очисти ручной ввод.": "Auto-refresh paused. Finish the calculation or clear your manual entries.",
   "Build Atlas больше не проверяет файл. Чтобы остановить запросы к игре, сними галочку Auto-refresh в PoB.": "Build Atlas has stopped checking the file. To stop game data requests, uncheck Auto-refresh in PoB.",
   "Автообновление выключено. Текущий билд сохранён локально.": "Auto-refresh is off. Your current build is saved locally.",

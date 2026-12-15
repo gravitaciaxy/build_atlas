@@ -21,11 +21,19 @@ def _info(path, mtime, size):
     return {k: s[k] for k in ("key", "league", "observed")}
 
 
-def _catalogue():
+def _catalogue(folder=None):
     out = {}
-    for path in sorted(MARKET.glob("*.json.gz"), reverse=True):
-        stat = path.stat()
-        info = _info(path, stat.st_mtime_ns, stat.st_size)
+    paths = list(MARKET.glob("*.json.gz"))
+    if folder:
+        paths.extend(folder.glob("????-??-??T??????-*.json.gz"))
+    for path in sorted(paths, key=lambda p:p.name, reverse=True):
+        try:
+            stat = path.stat()
+            info = _info(path, stat.st_mtime_ns, stat.st_size)
+        except (ValueError, KeyError, TypeError, OSError):
+            if path.parent == MARKET:
+                raise
+            continue
         out[info["key"]] = (info, path)
     return out
 
@@ -68,11 +76,11 @@ def item_quote(name, base, corrupted=False):
     return _quote(_batch(_catalogue(), None), name, base, corrupted)
 
 
-def quotes(payload):
+def quotes(payload, folder=None):
     items = payload.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= 20:
         raise ValueError("Передай от 1 до 20 предметов.")
-    snapshot = _batch(_catalogue(), payload.get("key"))
+    snapshot = _batch(_catalogue(folder), payload.get("key"))
     result = []
     for item in items:
         if (not isinstance(item, dict) or type(item.get("corrupted", False)) is not bool
@@ -243,14 +251,14 @@ def public_guides(db, sid, index, league):
     return rows
 
 
-def market_report(db, sid, params):
-    catalogue = _catalogue()
+def market_report(db, sid, params, folder=None):
+    catalogue = _catalogue(folder)
     current = _batch(catalogue, params.get("key"))
     if not current:
         raise LookupError("Нет снимка цен")
     if params.get("rates") == "1":
         currency = _currency_rates(current["groups"]["Currency"])
-        return {"key": current["key"], "groups": {"Currency": currency}}
+        return {"key": current["key"], "league": current.get("league"), "groups": {"Currency": currency}}
     previous = _batch(catalogue, params.get("before"), current["league"], current["observed"])
     groups = compare_prices(current, previous)
     index = _graph(db, sid)

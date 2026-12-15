@@ -9,6 +9,10 @@ import json
 import re
 
 from .game_items import VERSION
+from .reconciliation_sources import (
+    ARC, COIN_LEVELS, EXPORT_RULES, OWL, PIERCE, PIN, SOURCES, SPIRIT, STARTS,
+    TREE_STATS, coin_versions_match,
+)
 from .store import encode
 
 
@@ -16,9 +20,11 @@ _COINS = tuple("game_base:Metadata/Items/AssassinCoins/AssassinCoin" + n for n i
 _SNARE_MOD = "game_mod:TrapImplicitSnare1"
 _TEMPLATES = {
     "local_apply_snare_on_hit": "stat_descriptions",
-    "base_chance_to_pierce_%": "stat_descriptions",
-    "critical_strike_multiplier_+_per_enemy_pinned_in_past_8_seconds": "stat_descriptions",
-    "brinerot_conduit_arcs_on_owner_strike": "passive_skill_stat_descriptions",
+    PIERCE: "stat_descriptions",
+    PIN: "stat_descriptions",
+    ARC: "passive_skill_stat_descriptions",
+    OWL: "stat_descriptions",
+    SPIRIT: "stat_descriptions",
 }
 # Different revisions have different definitions even for the same passive
 # hash. Only apply the two historical reviews to the exact observed inputs.
@@ -31,8 +37,8 @@ _HISTORY = {
 
 
 def _descriptions(db, sid):
-    """Look up the affirmative English templates through their exact stat IDs."""
-    descriptions = {}
+    """Keep the operators of the two historical templates separately."""
+    descriptions, transforms = {}, {}
     for key, raw in db.execute("""
         SELECT n.id, n.props FROM edges e JOIN nodes n ON n.sid=e.sid AND n.id=e.src
         WHERE e.sid=? AND e.rel='DESCRIBES_STAT' AND n.kind='stat_description'
@@ -46,9 +52,13 @@ def _descriptions(db, sid):
             continue
         for fmt in desc["formats"]:
             for rule in fmt["rules"]:
-                if rule.get("limit") in ([[1, "#"]], [[1, 1]], [["#", "#"]]):
+                if stat in (OWL, SPIRIT):
+                    operator, limit = ("add_one", [[2, "#"]]) if stat == OWL else ("negate", [["#", -1]])
+                    if rule == {"1": {"k": operator, "v": 1}, "limit": limit, "text": rule.get("text")}:
+                        transforms[stat] = (key, operator, rule["text"])
+                elif rule.get("limit") in ([[1, "#"]], [[1, 1]], [["#", "#"]]):
                     descriptions[stat, rule["text"]] = key
-    return descriptions
+    return descriptions, transforms
 
 
 def _coin_pool(db, sid):
@@ -68,7 +78,7 @@ def _coin_pool(db, sid):
     return pool, members
 
 
-def _coin(row, left, right, pool, members):
+def _coin(row, left, right, pool, members, verified_versions):
     level = row["pob"]
     code = left.get("modId")
     if not (pool and code and row["id"] == "mod:AssassinCoin:" + code
@@ -99,10 +109,14 @@ def _coin(row, left, right, pool, members):
         # every input here. Do not shift any of the positive levels by one.
         return "coin_floor", used, evidence
     if level in (75, 76, 78, 79):
-        # RePoE and the PoB data disagree for a non-empty part of the domain.
-        # The local filter uses PoB. Neither a drop level nor an equip level
-        # can be inferred from that choice.
-        return "coin_threshold", {**used, "disputedRange": [1, level - 1], "gameLevel": None}, evidence
+        # Leave the calculator's filter intact. The proof concerns the two
+        # dated catalogue entries, not eligibility on the live game server.
+        used.update(disputedRange=[1, level - 1], gameLevel=None)
+        if verified_versions and COIN_LEVELS.get(code) == level:
+            used.update(previousLevel=COIN_LEVELS[code], catalogueLevel=right["required_level"],
+                        sourceKeys=["pobCoins", "coinsPrevious", "coinsCurrent"])
+            return "coin_version_change", used, evidence
+        return "coin_threshold", used, evidence
 
 
 def _blade(row, left, right):
@@ -154,13 +168,22 @@ def _passive(row, left, right, descriptions):
             and row["pob"][1:] == left.get("stats") and row["external"][1:] == right.get("stats")
             and row["pob"][2:] == row["external"][2:]):
         return
-    original, corrected = row["pob"][1], row["external"][1]
+    corrected = row["external"][1]
+    change = _passive_change(code, row["pob"][1], corrected)
+    if change:
+        rule, stat, template, values = change
+        proof = descriptions.get((stat, template))
+        if proof:
+            return rule, {"scope": "description", "statId": stat, "text": corrected, **values}, [proof]
+
+
+def _passive_change(code, original, corrected):
     values = {}
     if code == "AscendancyDuelist1Style2Choice3Notable2" and "within the its radius" in original:
-        rule, stat = "brinerot_text", "brinerot_conduit_arcs_on_owner_strike"
+        rule, stat = "brinerot_text", ARC
         template = expected = original.replace("within the its radius", "within its radius")
     elif code == "physical34" and original.startswith("10% increased Critical Damage Bonus "):
-        rule, stat = "pin_cap", "critical_strike_multiplier_+_per_enemy_pinned_in_past_8_seconds"
+        rule, stat = "pin_cap", PIN
         template = "{0}" + original[2:] + ", up to 50%"
         expected = template.format(10)
         values = {"percentPerEnemy": 10, "capPercent": 50}
@@ -168,15 +191,14 @@ def _passive(row, left, right, descriptions):
         match = re.fullmatch(r"([1-9][0-9]*)% chance to Pierce an Enemy", original)
         if not match:
             return
-        rule, stat = "pierce_text", "base_chance_to_pierce_%"
+        rule, stat = "pierce_text", PIERCE
         template = "{0:+d}% Surpassing chance to Pierce a target"
         expected = template.format(int(match[1]))
         values = {"percent": int(match[1])}
     else:
         return
-    proof = descriptions.get((stat, template))
-    if proof and expected == corrected:
-        return rule, {"scope": "description", "statId": stat, "text": corrected, **values}, [proof]
+    if expected == corrected:
+        return rule, stat, template, values
 
 
 def _format_change(code, pob, external):
@@ -206,7 +228,84 @@ def _format_change(code, pob, external):
     return None
 
 
-def _archived_passive(row, left, right, revision):
+def _archive_starts(db, sid):
+    starts = defaultdict(list)
+    for src, dst, raw in db.execute("""
+        SELECT e.src, e.dst, n.props FROM edges e JOIN nodes n ON n.sid=e.sid AND n.id=e.src
+        WHERE e.sid=? AND e.rel='STARTS_AT' AND n.kind='ascendancy'
+    """, (sid,)):
+        starts[dst].append((src, json.loads(raw).get("internalId")))
+    return starts
+
+
+def _archive_05(code, row, left, starts, transforms, used, evidence):
+    before, after = row["pob"], row["external"]
+    if code in STARTS:
+        skill, internal, title, alias = STARTS[code]
+        key = "ascendancy:" + title
+        if (skill == left["skill"] and left.get("isAscendancyStart") is True
+                and left.get("ascendancyName") == title and before == [title] and after == [alias]
+                and starts.get(row["id"]) == [(key, internal)]):
+            return "archive_ascendancy", {
+                **used, "ascendancyId": internal, "ascendancyName": title, "startNodeName": alias,
+                "referenceText": title, "sourceKeys": ["tree05", "ascendancies05"],
+            }, [*evidence, key]
+        return
+    witness = TREE_STATS["tree05"].get(code)
+    if not witness or witness[0] != left["skill"] or before[0] != after[0]:
+        return
+    _, stat, value = witness
+    if stat not in transforms:
+        return
+    key, operator, template = transforms[stat]
+    if stat == OWL and operator == "add_one" and value >= 2:
+        # Compare the complete two-line template, including the condition.
+        original = template.format(value).splitlines()
+        shown = value + 1
+        rule = "archive_owl_feathers"
+    elif stat == SPIRIT and operator == "negate" and value <= -1:
+        original = [f"{value}% increased Spirit Reservation Efficiency"]
+        shown = -value
+        rule = "archive_reservation"
+    else:
+        return
+    text = " ".join(template.format(shown).splitlines())
+    if before[1:] == [*original, *after[2:]] and text == after[1]:
+        return rule, {
+            **used, "statId": stat, "rawValue": value, "operator": operator,
+            "displayValue": shown, "referenceText": text, "sourceKeys": ["tree05"],
+        }, [*evidence, key]
+
+
+def _archive_10(code, row, left, descriptions, used, evidence):
+    """Keep the morning release separate from that evening's first 1.0 export."""
+    before, after = row["pob"], row["external"]
+    witness = TREE_STATS["tree10"].get(code)
+    if (not witness or witness[0] != left["skill"] or before[0] != after[0]
+            or min(len(before), len(after)) < 2 or before[2:] != after[2:]):
+        return
+    change = _passive_change(code, before[1], after[1])
+    if not change:
+        return
+    _, stat, template, values = change
+    _, expected_stat, value = witness
+    source, index, exported = EXPORT_RULES[expected_stat]
+    if stat != expected_stat or exported != template or exported.format(value) != after[1]:
+        return
+    if stat == PIERCE:
+        old = "{0}% chance to Pierce an Enemy"
+        proof = descriptions.get((stat, old))
+        if not proof or old.format(value) != before[1]:
+            return
+        evidence = [*evidence, proof]
+    rule = {PIERCE: "archive_pierce", PIN: "archive_pin_cap", ARC: "archive_brinerot"}[stat]
+    return rule, {
+        **used, **values, "statId": stat, "rawValue": value, "referenceText": after[1],
+        "templateIndex": index, "sourceKeys": ["tree10", source],
+    }, evidence
+
+
+def _archived_passive(row, left, right, revision, starts, descriptions, transforms):
     code = right.get("id")
     if not (code and row["id"] == "passive:" + code and row["other"] == "tree_card:" + code
             and type(left.get("skill")) is int and left["skill"] == right.get("skill")
@@ -220,9 +319,12 @@ def _archived_passive(row, left, right, revision):
         return
     change = _format_change(code, row["pob"], row["external"])
     used = {"scope": "archivedText", "revision": revision, "source": "pob", "skill": left["skill"]}
+    evidence = [row["id"], row["other"]]
     if change:
-        return "archive_format", {**used, "format": change}, [row["id"], row["other"]]
-    return "archive_difference", {**used, "gameValue": None}, [row["id"], row["other"]]
+        return "archive_format", {**used, "format": change}, evidence
+    result = (_archive_05(code, row, left, starts, transforms, used, evidence) if revision == "v0.24.0"
+              else _archive_10(code, row, left, descriptions, used, evidence))
+    return result or ("archive_difference", {**used, "gameValue": None}, evidence)
 
 
 def _boss(row, left, right, nodes):
@@ -264,19 +366,21 @@ def reconcile(db, sid, names, conflicts, discrepancies):
         nodes = {key: json.loads(raw) for key, raw in db.execute(
             "SELECT id, props FROM nodes WHERE sid=? AND id IN (SELECT value FROM json_each(?))",
             (sid, encode(sorted(keys))))}
-        descriptions = _descriptions(db, sid)
+        descriptions, transforms = _descriptions(db, sid)
+        starts = _archive_starts(db, sid) if historical == "v0.24.0" else {}
+        verified_versions = coin_versions_match(nodes)
         pool, members = _coin_pool(db, sid)
     for row in records:
         left, right = nodes.get(row["id"], {}), nodes.get(row["other"], {})
         result = None
         if row["field"] == "level" and row["pool"] == "AssassinCoin":
-            result = _coin(row, left, right, pool, members)
+            result = _coin(row, left, right, pool, members, verified_versions)
         elif row["field"] == "name":
             result = _blade(row, left, right)
         elif row["field"] == "implicit":
             result = _snare(row, left, right, nodes, descriptions)
         elif row["field"] == "stats":
-            result = (_archived_passive(row, left, right, historical) if historical
+            result = (_archived_passive(row, left, right, historical, starts, descriptions, transforms) if historical
                       else _passive(row, left, right, descriptions))
         elif row["field"] == "bosses":
             result = _boss(row, left, right, nodes)
@@ -289,4 +393,7 @@ def reconcile(db, sid, names, conflicts, discrepancies):
     summaries = [dict(rule=rule, status=status, count=len(rows),
                       examples=[{k: row[k] for k in ("id", "other", "name")} for row in rows[:4]])
                  for (rule, status), rows in sorted(groups.items())]
-    return dict(total=len(records), **counts, rawDigest=digest, groups=summaries, records=records)
+    source_keys = {k for row in records for k in (row["used"] or {}).get("sourceKeys", [])}
+    sources = {key: SOURCES[key].copy() for key in sorted(source_keys)}
+    return dict(total=len(records), **counts, rawDigest=digest, groups=summaries, sources=sources,
+                records=records)

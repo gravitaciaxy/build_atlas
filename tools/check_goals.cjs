@@ -40,6 +40,26 @@ const base='http://127.0.0.1:'+port
       }
       const goals=data.passiveMeta.goals.filter(g=>g.className===hero)
       assert(goals.length>0,hero)
+      const campaign=data.campaignPlans.routes[hero]
+      const saved=await p.evaluate(()=>window.personalExport().build)
+      await p.click('#lvChoose')
+      await p.click('#lvGoal [data-plan=campaign]')
+      await p.waitForSelector('#lvGoal [data-plan=campaign][aria-pressed=true]',{state:'attached'})
+      await p.waitForSelector('#lvPath .lvMap')
+      const buttons=p.locator('.lvStages button')
+      assert.equal(await buttons.count(),4)
+      const current=campaign.stages.findLastIndex(stage=>stage.level<=17)
+      assert.equal(await buttons.nth(current).getAttribute('aria-current'),'step',hero)
+      if(process.env.ATLAS_SHOTS&&hero==='Witch')await p.screenshot({path:process.env.ATLAS_SHOTS+'/campaign.png',fullPage:true})
+      await p.setViewportSize({width:375,height:840})
+      for(const [i,step] of campaign.stages.entries()){
+        await buttons.nth(i).click()
+        const links=await p.locator('#lvLinks').innerText()
+        for(const group of step.groups)for(const name of group)assert(links.includes(name),hero+' / '+name)
+        await check(hero+' campaign '+i)
+      }
+      assert.equal(await p.evaluate(()=>window.personalExport().build),saved)
+      await p.setViewportSize({width:1366,height:930})
       await p.click('#lvChoose')
       const options=p.locator('#lvGoal [data-plan=meta]')
       assert.equal(await options.count(),goals.length,hero)

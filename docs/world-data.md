@@ -1,5 +1,11 @@
 # Зоны, монстры и переходы
 
+## Архив 0.1
+
+Для 0.1, где в PoB ещё нет WorldAreas.lua, сохранены сведения о 354 зонах и 500 группах монстров. Названия и уровни зон взяты из [выгрузки LocalIdentity](https://github.com/LocalIdentity/poe2-data/blob/6a49dbd72e745d338958525c4c570b4891719c72/data/worldareas.json), переходы и группы из [февральской выгрузки RePoE](https://github.com/repoe-fork/poe2/blob/a67420a846adfb950d96e7c384e38b874eeb8e61/world_areas.json). [Загрузчик](../poegraph/archive_world_01.py) сохраняет ревизии и проверяет хеши. Данные разных дат внутри 0.1 не позволяют установить день каждого изменения. Список призраков в этой версии отсутствует.
+
+## Снимок 1.0
+
 В текущем снимке графа PoE 2 используются две таблицы. [PoB WorldAreas.lua](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.26.0/src/Data/WorldAreas.lua) содержит имена, [world_areas.json из RePoE](https://raw.githubusercontent.com/repoe-fork/poe2/70f3cab9de23ffec9f1f514741074f02380405ab/data/world_areas.json) содержит идентификаторы. Вторая таблица закреплена на [выгрузке 1.0.0.4](https://github.com/repoe-fork/poe2/commit/70f3cab9de23ffec9f1f514741074f02380405ab) и получена 15 декабря 2026 года. Оба проекта могут опираться на одни клиентские данные. Совпадение таблиц не подтверждает доступность контента в конкретной лиге.
 
 Из 558 записей RePoE в граф вошли 544. Служебная строка NULL, тестовые зоны и записи DNT сохранены только в исходном архиве. Список из 14 исключений приведён в `poegraph/world_data.py`. У всех 543 зон PoB нашлась запись RePoE по тому же ID. Во всех парах совпадают исходное имя, акт и уровень. У записи `Conquerors_Village_Defence2` пустое имя сохранено в свойствах, на карточке показан ID.

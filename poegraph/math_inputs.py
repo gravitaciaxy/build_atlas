@@ -5,6 +5,49 @@ Do not pass player input as source code, or recompute Lua's answers here.
 """
 
 MATH_INPUTS = b"""
+-- MAIN caches one calculation per group, including skills other than the
+-- selected one. Never read FullDPS (or the final SkillDPS list) as an input.
+local function groupInputs(env)
+    local groups = {}
+    local calcs = build.calcsTab.calcs
+    local function parts(out)
+        if not out then return nil end
+        local row = {}
+        for _, name in ipairs({'TotalDPS', 'BleedDPS', 'CorruptingBloodDPS', 'IgniteDPS',
+            'BurningGroundDPS', 'PoisonDPS', 'CausticGroundDPS', 'ImpaleDPS', 'DecayDPS',
+            'TotalDot', 'CullMultiplier'}) do
+            row[name] = out[name] or 0
+        end
+        return row
+    end
+    for _, skill in ipairs(env.player.activeSkillList) do
+        local group = skill.socketGroup
+        if group and group.includeInFullDPS then
+            local count, enabled = calcs.getActiveSkillCount(skill)
+            if enabled then
+                local uuid = cacheSkillUUID(skill, env)
+                local cached = GlobalCache.cachedData.MAIN[uuid]
+                local pass = skill == env.player.mainSkill and env or cached and cached.Env
+                if not pass or pass.weaponSet ~= group.usingSkillSet or
+                   cacheSkillUUID(pass.player.mainSkill, pass) ~= uuid then return nil end
+                local active = pass.player.mainSkill
+                if active.triggeredBy or active.skillData.triggered or calcs.hasTriggerConfig(active) then
+                    return nil
+                end
+                if active.minion and not pass.minion then return nil end
+                table.insert(groups, {
+                    count=count, player=parts(pass.player.output),
+                    minion=pass.minion and parts(pass.minion.output),
+                    once=active.activeEffect.grantedEffect.name == 'Absolution' and
+                         pass.modDB:Flag(false, 'Condition:AbsolutionSkillDamageCountedOnce'),
+                    stack=active.activeEffect.statSet.skillFlags.DotCanStack,
+                })
+            end
+        end
+    end
+    return {groups=groups, cap=data.misc.DotDpsCap}
+end
+
 local function mathInputs(env)
     local actor, db = env.player, env.player.modDB
     local enemy, out = actor.enemy.modDB, actor.output
@@ -13,7 +56,8 @@ local function mathInputs(env)
         return {base=store:Sum('BASE', cfg, ...), inc=store:Sum('INC', cfg, ...),
                 more=store:More(cfg, ...)}
     end
-    local m = {attributes={}, reserved={}, regen={}, resists={}, armour={}, hitLimit={}}
+    local m = {attributes={}, reserved={}, regen={}, resists={}, armour={}, hitLimit={},
+               full=groupInputs(env), references={FullDotDPS=out.FullDotDPS}}
     for _, key in ipairs({'Str', 'Dex', 'Int'}) do
         m.attributes[key] = mods(db, nil, key)
     end
@@ -131,6 +175,48 @@ local function mathInputs(env)
     -- Inverse hit calculation only for single-type hits. Split hits use a
     -- separate iterative pool simulation in CalcDefence.
     local damages = {'Physical','Lightning','Cold','Fire','Chaos'}
+    if m.ehp.category ~= 'DamageOverTime' then
+        local e = m.ehp
+        local enemyCfg = {keywordFlags=NOT64(KeywordFlag.MatchAll)}
+        local category = e.category
+        local block = (category == 'Melee' or category == 'Untyped') and 'BlockChance' or category..'BlockChance'
+        local sim = {
+            life=out.LifeRecoverable, shield=out.EnergyShieldRecoveryCap, mana=out.ManaUnreserved,
+            ward=db:Sum('BASE',nil,'WardBypass') == 0 and out.Ward or 0,
+            doubleChaos=not db:Flag(nil,'ChaosNotDoubleESDamage'), sharedMana=out.sharedMindOverMatter,
+            block=out['Effective'..block], blockEffect=out.BlockEffect,
+            suppress=out.EffectiveSpellSuppressionChance, suppressEffect=out.SpellSuppressionEffect,
+            deflect=out.DeflectChance, deflectEffect=out.DeflectEffect,
+            maxIterations=misc.ehpCalcMaxIterationsToCalc, speed=misc.ehpCalcSpeedUp,
+            recoup=out.anyRecoup, types={},
+        }
+        local special = out.specificTypeAvoidance or db:Flag(nil,'EternalLife')
+        for _, key in ipairs({'preventedLifeLossTotal','VaalArcticArmourLife','FrostShieldLife','TotalSpectreLife',
+            'TotalTotemLife','TotalVaalRejuvenationTotemLife','TotalRadianceSentinelLife','TotalCompanionLife',
+            'AlliedEnergyShield','sharedAegis','sharedElementalAegis','sharedGuardAbsorb'}) do
+            if (out[key] or 0) ~= 0 then special = true end
+        end
+        if not env.configInput.DisableEHPGainOnBlock then
+            for _, key in ipairs({'LifeOnBlock','ManaOnBlock','EnergyShieldOnBlock','WardOnBlock',
+                    'EnergyShieldOnSpellBlock','EnergyShieldOnSuppress','LifeOnSuppress'}) do
+                if (out[key] or 0) ~= 0 then special = true end
+            end
+        end
+        e.raw = {}
+        for _, key in ipairs(damages) do
+            local field = 'enemy'..key..'Damage'
+            table.insert(e.raw, {
+                damage=tonumber(env.configInput[field]) or tonumber(env.configPlaceholder[field]) or 0,
+                low=enemy:Sum('BASE',enemyCfg,key..'Min'), high=enemy:Sum('BASE',enemyCfg,key..'Max'),
+            })
+            if (out[key..'Aegis'] or 0) ~= 0 or (out[key..'GuardAbsorb'] or 0) ~= 0 then special = true end
+            sim.types[key] = {taken=out[key..'TakenHit'], bypass=out[key..'EnergyShieldBypass'],
+                              mana=out[key..'MindOverMatter']}
+        end
+        if not special then e.sim = sim end
+        m.references.totalEnemyDamageIn = e.incoming
+        m.references.NumberOfMitigatedDamagingHits = e.hits
+    end
     for _, key in ipairs(damages) do
         local shift = actor.damageShiftTable and actor.damageShiftTable[key]
         local single = shift and shift[key] == 100
@@ -173,26 +259,117 @@ local function mathInputs(env)
                     out.TotalIgniteDPS or out.IgniteDPS or 0, out.BurningGroundDPS or 0,
                     out.TotalBleedDPS or out.BleedDPS or 0, out.CorruptingBloodDPS or 0, out.DecayDPS or 0},
     }
-    -- Only model direct, non-stacking DoT from the active skill. Triggered
-    -- ground effects, pre-existing DoT from a callback and decay are excluded.
-    if flags.dot and not (sm:Flag(nil,'DotCanStack') or sm:Flag(nil,'dotIsBurningGround')
+    m.references.TotalDotDPS = out.TotalDotDPS
+    -- For two simultaneous weapon passes the global duration and resistance
+    -- fields are overwritten. Restrict the per-ailment formula to one pass.
+    if not flags.bothWeaponAttack and not flags.totem and not sd.triggeredOnDeath then
+        local hit, hitCfg = out, cfg
+        if flags.attack then
+            hit = flags.weapon1Attack and out.MainHand or out.OffHand
+            hitCfg = flags.weapon1Attack and skill.weapon1Cfg or skill.weapon2Cfg
+        end
+        m.ailments = {}
+        for _, name in ipairs({'Poison','Ignite','Bleed'}) do
+            local dot = skill[(flags.attack and not flags.weapon1Attack and 'OH' or '')..name:lower()..'Cfg']
+            local key = name..'DPS'
+            if dot and hit and hit[key] and out[key] then
+                local a = {
+                    onHit=hit[name..'ChanceOnHit'], onCrit=hit[name..'ChanceOnCrit'],
+                    hit=hit.HitChance, crit=hit.CritChance, mult=hit.DpsMultiplier,
+                    speed=out.HitSpeed or out.Speed, cooldown=hit.Cooldown, time=hit.HitTime or hit.Time,
+                    duration=out[name..'Duration'], maximum=out[name..'StacksMax'],
+                    stacks=enemy:Sum('BASE',nil,'Multiplier:'..name..'Stacks'),
+                    magnitude=mods(sm,dot,'AilmentMagnitude'), effect=mods(sm,dot,'AilmentEffect'),
+                    faster=mods(sm,hitCfg,name..'Faster'), slower=mods(sm,hitCfg,name..'Slower'),
+                    enemySpeed=enemy:Sum('INC',nil,'Self'..name..'Faster'),
+                    noCrit=sm:Flag(hitCfg,'AilmentsAreNeverFromCrit'), fraction=misc[name..'PercentBase'],
+                    effective=out[name..'EffMult'] or 1, parts={},
+                }
+                for _, t in ipairs(damages) do
+                    if hit[name..t..'Min'] then
+                        local ordinary = sm:Override(hitCfg,name..t..'HitDamage')
+                        local critical = sm:Override(hitCfg,name..t..'CritDamage')
+                        table.insert(a.parts, {
+                            more=sm:More(hitCfg,t..name..'Buildup'),
+                            low=ordinary or hit[t..'StoredHitMin'] or 0, high=ordinary or hit[t..'StoredHitMax'] or 0,
+                            critLow=critical or hit[t..'StoredCritMin'] or 0, critHigh=critical or hit[t..'StoredCritMax'] or 0,
+                        })
+                    end
+                end
+                if #a.parts > 0 then
+                    m.references[key] = out[key]
+                    m.ailments[key] = a
+                end
+            end
+        end
+    end
+    -- Ground effects use their own buckets. Do not mix them with TotalDot.
+    if skill.dotCfg and not (sm:Flag(nil,'dotIsBurningGround')
         or sm:Flag(nil,'dotIsCausticGround') or sm:Flag(nil,'dotIsCorruptingBlood')
         or sm:Flag(nil,'dotIsHeraldOfAsh') or skill.skillTypes[SkillType.Aura]) then
         local dots = {}
         for _, name in ipairs(damages) do
             local dotCfg, base = skill['dot'..name..'Cfg'], sd[name..'Dot'] or 0
-            if sd[name..'DotIfDecay'] or ((out[name..'Dot'] or 0) > 0) ~= (base > 0) then
-                dots = {}
+            local decay = sd[name..'DotIfDecay'] or 0
+            if sm:Flag(cfg,'DealNoDamageOverTime') or sm:Flag(cfg,'DealNo'..name,'DealNoDamage') then
+                base, decay = 0, 0
+            end
+            if (out[name..'Dot'] or 0) > 0 and base == 0 and decay == 0 then
+                -- A callback provided an additional component before preDotFunc.
+                dots = nil
                 break
-            elseif base > 0 and dotCfg then
+            elseif base > 0 or decay > 0 then
+                if not dotCfg then dots = nil break end
                 local elemental = name ~= 'Physical' and name ~= 'Chaos'
-                table.insert(dots, {base=base, mods=mods(sm,dotCfg,'Damage',name..'Damage',elemental and 'ElementalDamage' or nil),
+                table.insert(dots, {base=base, decay=decay, uptime=out.DecayUptimeRatio or 0,
+                    mods=mods(sm,dotCfg,'Damage',name..'Damage',elemental and 'ElementalDamage' or nil),
                     multiplier=sm:Override(dotCfg,'DotMultiplier') or
                         (sm:Sum('BASE',dotCfg,'DotMultiplier') + sm:Sum('BASE',dotCfg,name..'DotMultiplier')),
                     effective=out[name..'DotEffMult'] or 1})
             end
         end
-        if #dots > 0 then m.dots = dots end
+        if dots and sm:Flag(nil,'DotCanStack') then
+            local speed = out.Speed
+            if AND64(skill.dotCfg.keywordFlags, KeywordFlag.Mine) ~= 0 then speed = out.MineLayingSpeed
+            elseif AND64(skill.dotCfg.keywordFlags, KeywordFlag.Trap) ~= 0 then speed = out.TrapThrowingSpeed end
+            m.stack = {speed=speed, duration=out.Duration, mult=out.DpsMultiplier,
+                       quantity=sm:Sum('BASE', cfg,'QuantityMultiplier')}
+        end
+        m.dots = dots
+    end
+    -- Collect modifiers before normalization or final percent rounding.
+    -- The base values at this boundary already include flat damage and gem scaling.
+    if skill.conversionTable and skill.conversionTable.Physical then
+        local r = {skill={}, global={}, gain={}, skillGain={}, hands={}, cold=sm:Flag(cfg,'DamageGainIsOnlyCold')}
+        for _, src in ipairs(damages) do
+            local elem, nc = src ~= 'Physical' and src ~= 'Chaos', src ~= 'Chaos'
+            r.skill[src], r.global[src], r.gain[src], r.skillGain[src] = {}, {}, {}, {}
+            for _, dst in ipairs(damages) do
+                local conv, gain, extra = 'DamageConvertTo'..dst, 'DamageGainAs'..dst, 'DamageAs'..dst
+                r.skill[src][dst] = sm:Sum('BASE',cfg,'Skill'..conv,'Skill'..src..conv)
+                r.global[src][dst] = sm:Sum('BASE',cfg,conv,src..conv,elem and 'Elemental'..conv or nil,
+                                            nc and 'NonChaos'..conv or nil)
+                r.gain[src][dst] = sm:Sum('BASE',cfg,extra,gain,src..extra,src..gain,
+                    elem and 'Elemental'..extra or nil,elem and 'Elemental'..gain or nil,
+                    nc and 'NonChaos'..extra or nil,nc and 'NonChaos'..gain or nil)
+                r.skillGain[src][dst] = sm:Sum('BASE',cfg,'Skill'..gain,'Skill'..src..gain,
+                    elem and 'SkillElemental'..gain or nil,nc and 'SkillNonChaos'..gain or nil)
+            end
+        end
+        local function bounds(hand)
+            if not hand or not hand.PhysicalSummedMinBase then return end
+            local base = {Min={}, Max={}}
+            table.insert(r.hands,base)
+            for _, suffix in ipairs({'Min','Max'}) do
+                for _, key in ipairs(damages) do
+                    base[suffix][key] = hand[key..suffix..'Base']
+                    local name = key..'Summed'..suffix..'Base'
+                    m.references[name..'.'..#r.hands] = hand[name]
+                end
+            end
+        end
+        if flags.attack then bounds(out.MainHand) bounds(out.OffHand) else bounds(out) end
+        if #r.hands > 0 then m.damage = r end
     end
     local function hand(row, cfg, weapon, offhand)
         if not row or not row.AverageDamage then return end

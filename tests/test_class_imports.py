@@ -85,7 +85,13 @@ class ClassImportTests(unittest.TestCase):
                     for field in ("Resist", "ResistOverCap", "MaximumHitTaken"):
                         self.assertIn(element + field, verified)
                 self.assertTrue({"ReqStr", "ReqDex", "ReqInt"} & verified)
-                self.assertIn("FullDPS", audit["unverified"])
+                self.assertTrue({"FullDPS", "FullDotDPS", "TotalDotDPS", "TotalDot",
+                                 "NumberOfMitigatedDamagingHits", "totalEnemyDamageIn"} <= verified)
+                if hero == "Ranger":
+                    self.assertTrue({"PhysicalSummedMinBase.1", "LightningSummedMaxBase.1"} <= verified)
+                ailment = {"Huntress": "BleedDPS", "Shadow": "PoisonDPS", "Sorceress": "IgniteDPS"}.get(hero)
+                if ailment:
+                    self.assertIn(ailment, verified)
                 self.assertFalse(verified.intersection(audit["unverified"]))
                 self.assertNotIn("operands", base)
                 self.assertEqual((base["className"], base["level"]), (hero, 17))

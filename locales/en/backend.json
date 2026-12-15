@@ -1,4 +1,5 @@
 {
+  "Укажи одну цель, например «выживаемость», «урон», «здоровье», «энергощит» или «скорость бега».": "Enter a single goal such as survivability, damage, life, energy shield or movement speed.",
   "Цель больше не входит в выборку. Выбери другой билд.": "This build is no longer in the sample. Choose another goal.",
   "Не удалось определить восхождение активного дерева.": "The active tree's Ascendancy could not be identified.",
   "Восхождение цели не совпадает с текущим.": "The target has a different Ascendancy from the current character.",
@@ -337,5 +338,15 @@
   "Превышен лимит запроса {} МиБ.": "Request exceeds the {0} MiB limit.",
   "Соседний узел общего дерева за одно очко.": "Adjacent shared passive for one point.",
   "{} · уровни 1–100": "{0} · levels 1–100",
-  "Расчёт не найден. Запусти подбор заново.": "Search not found. Start a new search."
+  "Расчёт не найден. Запусти подбор заново.": "Search not found. Start a new search.",
+  "В этом слоте нет предмета. Выбери занятый слот, чтобы PoB определил тип вещи.": "This slot is empty. Choose an equipped slot so PoB can determine the item type.",
+  "PoB не поддерживает поиск для этого типа предмета.": "PoB does not support trade searches for this item type.",
+  "PoB не нашёл полезных свойств для этой цели. Выбери другую цель или слот.": "PoB found no beneficial modifiers for this goal. Choose another goal or slot.",
+  "PoB не смог подготовить поиск на трейде. Проверь билд и локальный движок.": "PoB could not generate a trade search. Check the build and the local engine.",
+  "Проверь слот и цель поиска на трейде.": "Check the slot and the trade search goal.",
+  "Укажи название лиги как на сайте торговли.": "Enter the league name as shown on the trade site.",
+  "Для поиска на трейде выбери валюту PoB, например ex, chaos, div или vaal.": "Select a PoB trade currency such as ex, chaos, div or vaal.",
+  "Для поиска на трейде укажи бюджет больше нуля.": "Enter a budget greater than zero for trade searches.",
+  "Проверь общий бюджет очков и глубину перебора.": "Check the total point budget and search depth.",
+  "Больше 65 536 вариантов дерева. Сократи глубину или выбери первый узел.": "Over 65,536 tree variations. Reduce the depth or choose the first passive."
 }

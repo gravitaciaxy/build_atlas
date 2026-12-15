@@ -1,0 +1,525 @@
+{
+  "patch": "1.0",
+  "pobRevision": "3d6df1a6600976d50131baa5698e606f31e51db5",
+  "observedUtc": "2026-12-15T20:17:12+00:00",
+  "source": "https://www.poe2wiki.net/wiki/Special:CargoTables/items",
+  "items": {
+    "unique:Adonia's Ego": {
+      "name": "Adonia's Ego",
+      "base": "Siphoning Wand",
+      "revision": 140369,
+      "revisedUtc": "2026-12-15T15:36:30Z",
+      "dropLevel": 65
+    },
+    "unique:Bursting Decay": {
+      "name": "Bursting Decay",
+      "base": "Unset Ring",
+      "revision": 77825,
+      "revisedUtc": "2025-12-08T18:26:36Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Pale Angel",
+      "area": "Corrupted Nexus"
+    },
+    "unique:Cursecarver": {
+      "name": "Cursecarver",
+      "base": "Acrid Wand",
+      "revision": 135034,
+      "revisedUtc": "2026-10-08T10:27:38Z",
+      "dropLevel": 33
+    },
+    "unique:Darkness Enthroned": {
+      "name": "Darkness Enthroned",
+      "base": "Fine Belt",
+      "revision": 137789,
+      "revisedUtc": "2026-12-10T00:28:41Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "Vessel of Kulemak"
+    },
+    "unique:Death Articulated": {
+      "name": "Death Articulated",
+      "base": "Ornate Gauntlets",
+      "revision": 138856,
+      "revisedUtc": "2026-12-12T05:26:17Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Skittermind",
+      "area": "Corrupted Nexus"
+    },
+    "unique:Decree of Acuity": {
+      "name": "Decree of Acuity",
+      "base": "Ancient Visor",
+      "revision": 128767,
+      "revisedUtc": "2026-06-06T08:10:59Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Arbiter of Divinity"
+    },
+    "unique:Decree of Flight": {
+      "name": "Decree of Flight",
+      "base": "Ancient Leggings",
+      "revision": 128759,
+      "revisedUtc": "2026-06-06T08:10:02Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Arbiter of Divinity"
+    },
+    "unique:Decree of Loyalty": {
+      "name": "Decree of Loyalty",
+      "base": "Ancient Mail",
+      "revision": 138504,
+      "revisedUtc": "2026-12-11T19:49:33Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Arbiter of Divinity"
+    },
+    "unique:Duality": {
+      "name": "Duality",
+      "base": "Warding Quarterstaff",
+      "revision": 132430,
+      "revisedUtc": "2026-07-15T21:26:21Z",
+      "restricted": true,
+      "method": "runeforging",
+      "inputs": [
+        "Warding Starlit Ore"
+      ]
+    },
+    "unique:Earthbound": {
+      "name": "Earthbound",
+      "base": "Voltaic Staff",
+      "revision": 130988,
+      "revisedUtc": "2026-06-21T04:03:58Z",
+      "dropLevel": 2
+    },
+    "unique:Enezun's Charge": {
+      "name": "Enezun's Charge",
+      "base": "Volatile Wand",
+      "revision": 135036,
+      "revisedUtc": "2026-10-08T10:33:03Z",
+      "dropLevel": 16
+    },
+    "unique:Eventide Petals": {
+      "name": "Eventide Petals",
+      "base": "Veridical Chain",
+      "revision": 134780,
+      "revisedUtc": "2026-09-26T02:59:04Z",
+      "restricted": true,
+      "method": "runeforging",
+      "inputs": [
+        "Veridical Starlit Ore"
+      ]
+    },
+    "unique:Eyes of the Runefather": {
+      "name": "Eyes of the Runefather",
+      "base": "Venerable Defender",
+      "revision": 139041,
+      "revisedUtc": "2026-12-12T07:39:40Z",
+      "restricted": true,
+      "method": "runeforging",
+      "inputs": [
+        "Revered Starlit Ore"
+      ]
+    },
+    "unique:Font of Power": {
+      "name": "Font of Power",
+      "base": "Omen Sceptre",
+      "revision": 135077,
+      "revisedUtc": "2026-10-08T11:24:24Z",
+      "dropLevel": 16
+    },
+    "unique:Forgotten Warden": {
+      "name": "Forgotten Warden",
+      "base": "Primal Markings",
+      "revision": 137929,
+      "revisedUtc": "2026-12-10T11:41:59Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Bodach"
+    },
+    "unique:Grand Spectrum:Emerald": {
+      "name": "Grand Spectrum",
+      "base": "Emerald",
+      "revision": 109699,
+      "revisedUtc": "2025-12-20T14:58:10Z",
+      "restricted": true,
+      "method": "chest",
+      "source": "Gold Spectrum Cache",
+      "area": "Trial of the Sekhemas"
+    },
+    "unique:Grand Spectrum:Ruby": {
+      "name": "Grand Spectrum",
+      "base": "Ruby",
+      "revision": 109700,
+      "revisedUtc": "2025-12-20T14:58:17Z",
+      "restricted": true,
+      "method": "chest",
+      "source": "Gold Spectrum Cache",
+      "area": "Trial of the Sekhemas"
+    },
+    "unique:Grand Spectrum:Sapphire": {
+      "name": "Grand Spectrum",
+      "base": "Sapphire",
+      "revision": 109701,
+      "revisedUtc": "2025-12-20T14:58:20Z",
+      "restricted": true,
+      "method": "chest",
+      "source": "Gold Spectrum Cache",
+      "area": "Trial of the Sekhemas"
+    },
+    "unique:Grip of Kulemak": {
+      "name": "Grip of Kulemak",
+      "base": "Abyssal Signet",
+      "revision": 136691,
+      "revisedUtc": "2026-12-08T19:33:04Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "Vessel of Kulemak"
+    },
+    "unique:Guiding Palm of the Eye": {
+      "name": "Guiding Palm of the Eye",
+      "base": "Shrine Sceptre",
+      "revision": 138554,
+      "revisedUtc": "2026-12-11T20:50:36Z",
+      "dropLevel": 65
+    },
+    "unique:Guiding Palm of the Heart": {
+      "name": "Guiding Palm of the Heart",
+      "base": "Shrine Sceptre",
+      "revision": 138553,
+      "revisedUtc": "2026-12-11T20:50:27Z",
+      "dropLevel": 65
+    },
+    "unique:Guiding Palm of the Mind": {
+      "name": "Guiding Palm of the Mind",
+      "base": "Shrine Sceptre",
+      "revision": 138552,
+      "revisedUtc": "2026-12-11T20:50:18Z",
+      "dropLevel": 65
+    },
+    "unique:Heart of the Well": {
+      "name": "Heart of the Well",
+      "base": "Diamond",
+      "revision": 127431,
+      "revisedUtc": "2026-06-01T17:40:02Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "Lichborn exiles",
+      "area": "Abyss"
+    },
+    "unique:Hinekora's Sight": {
+      "name": "Hinekora's Sight",
+      "base": "Stellar Amulet",
+      "revision": 138093,
+      "revisedUtc": "2026-12-11T05:36:36Z",
+      "dropLevel": 24
+    },
+    "unique:Horror's Flight": {
+      "name": "Horror's Flight",
+      "base": "Engraved Bracers",
+      "revision": 138840,
+      "revisedUtc": "2026-12-12T05:13:36Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Raven Trickster"
+    },
+    "unique:Immaculate Adherence": {
+      "name": "Immaculate Adherence",
+      "base": "Solar Amulet",
+      "revision": 138561,
+      "revisedUtc": "2026-12-11T21:05:56Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Arbiter of Divinity"
+    },
+    "unique:Kaom's Heart": {
+      "name": "Kaom's Heart",
+      "base": "Conqueror Plate",
+      "revision": 139002,
+      "revisedUtc": "2026-12-12T07:12:37Z",
+      "dropLevel": 68
+    },
+    "unique:Lifesprig": {
+      "name": "Lifesprig",
+      "base": "Attuned Wand",
+      "revision": 138083,
+      "revisedUtc": "2026-12-11T03:48:44Z",
+      "dropLevel": 2
+    },
+    "unique:Liminal Coil": {
+      "name": "Liminal Coil",
+      "base": "Twisted Wand",
+      "revision": 138572,
+      "revisedUtc": "2026-12-11T21:31:16Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Bodach"
+    },
+    "unique:Murkshaft": {
+      "name": "Murkshaft",
+      "base": "Toxic Quiver",
+      "revision": 109768,
+      "revisedUtc": "2025-12-20T15:07:23Z",
+      "dropLevel": 39
+    },
+    "unique:Opportunity": {
+      "name": "Opportunity",
+      "base": "Ultimate Life Flask",
+      "revision": 128520,
+      "revisedUtc": "2026-06-05T04:16:25Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Arbiter of Divinity"
+    },
+    "unique:Palm of the Dreamer": {
+      "name": "Palm of the Dreamer",
+      "base": "Shrine Sceptre",
+      "revision": 138588,
+      "revisedUtc": "2026-12-11T22:00:22Z",
+      "dropLevel": 65,
+      "restricted": true,
+      "method": "corruption",
+      "inputs": [
+        "Guiding Palm of the Heart",
+        "Guiding Palm of the Eye",
+        "Guiding Palm of the Mind"
+      ]
+    },
+    "unique:Periphery": {
+      "name": "Periphery",
+      "base": "Heartwood Shortbow",
+      "revision": 138004,
+      "revisedUtc": "2026-12-10T15:56:55Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Bodach"
+    },
+    "unique:Rite of Passage": {
+      "name": "Rite of Passage",
+      "base": "Golden Charm",
+      "revision": 137934,
+      "revisedUtc": "2026-12-10T12:35:03Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "Monsters possessed by an Azmeri spirit"
+    },
+    "unique:Runeseeker's Call": {
+      "name": "Runeseeker's Call",
+      "base": "Runic Fork",
+      "revision": 138600,
+      "revisedUtc": "2026-12-11T22:33:06Z",
+      "restricted": true,
+      "method": "exchange",
+      "source": "Farrow",
+      "inputs": [
+        "Infused Mana Rune"
+      ]
+    },
+    "unique:Sadist's Mercy": {
+      "name": "Sadist's Mercy",
+      "base": "Flanged Mace",
+      "revision": 134678,
+      "revisedUtc": "2026-09-24T10:41:55Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Raven Trickster"
+    },
+    "unique:Sanguine Diviner": {
+      "name": "Sanguine Diviner",
+      "base": "Bone Wand",
+      "revision": 135033,
+      "revisedUtc": "2026-10-08T10:18:26Z",
+      "dropLevel": 2
+    },
+    "unique:Serle's Grit": {
+      "name": "Serle's Grit",
+      "base": "Kalguuran Forgehammer",
+      "revision": 133909,
+      "revisedUtc": "2026-09-17T17:13:30Z",
+      "restricted": true,
+      "method": "runeforging",
+      "inputs": [
+        "Starlit Ore"
+      ]
+    },
+    "unique:Sire of Shards": {
+      "name": "Sire of Shards",
+      "base": "Chiming Staff",
+      "revision": 135054,
+      "revisedUtc": "2026-10-08T10:58:00Z",
+      "dropLevel": 25
+    },
+    "unique:Split Personality": {
+      "name": "Split Personality",
+      "base": "Ruby",
+      "revision": 129822,
+      "revisedUtc": "2026-06-13T00:38:49Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Raven Trickster"
+    },
+    "unique:Strugglescream": {
+      "name": "Strugglescream",
+      "base": "Stellar Amulet",
+      "revision": 138025,
+      "revisedUtc": "2026-12-10T16:52:59Z",
+      "restricted": true,
+      "method": "encounter",
+      "area": "Simulacrum"
+    },
+    "unique:Sylvan's Effigy": {
+      "name": "Sylvan's Effigy",
+      "base": "Stoic Sceptre",
+      "revision": 135073,
+      "revisedUtc": "2026-10-08T11:21:18Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Bodach"
+    },
+    "unique:The Auspex": {
+      "name": "The Auspex",
+      "base": "Exquisite Vest",
+      "revision": 138878,
+      "revisedUtc": "2026-12-12T05:50:06Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Raven Trickster"
+    },
+    "unique:The Gnashing Sash": {
+      "name": "The Gnashing Sash",
+      "base": "Wide Belt",
+      "revision": 137751,
+      "revisedUtc": "2026-12-10T00:01:10Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Eater of Flesh",
+      "area": "Corrupted Nexus"
+    },
+    "unique:The Last Lament": {
+      "name": "The Last Lament",
+      "base": "Desolate Crossbow",
+      "revision": 138971,
+      "revisedUtc": "2026-12-12T06:39:50Z",
+      "dropLevel": 77
+    },
+    "unique:The Ordained": {
+      "name": "The Ordained",
+      "base": "Grand Spear",
+      "revision": 138616,
+      "revisedUtc": "2026-12-11T22:57:32Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Arbiter of Divinity"
+    },
+    "unique:The Raven's Flock": {
+      "name": "The Raven's Flock",
+      "base": "Perching Staff",
+      "revision": 138631,
+      "revisedUtc": "2026-12-11T23:13:53Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Raven Trickster"
+    },
+    "unique:The Taming": {
+      "name": "The Taming",
+      "base": "Prismatic Ring",
+      "revision": 138620,
+      "revisedUtc": "2026-12-11T23:06:11Z",
+      "restricted": true,
+      "method": "sacrifice",
+      "inputs": [
+        "Berek's Pass",
+        "Berek's Grip",
+        "Berek's Respite"
+      ],
+      "area": "Azmerian Ranges",
+      "source": "Hidden cave altar"
+    },
+    "unique:The Unborn Lich": {
+      "name": "The Unborn Lich",
+      "base": "Ravenous Staff",
+      "revision": 138621,
+      "revisedUtc": "2026-12-11T23:07:39Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "Vessel of Kulemak"
+    },
+    "unique:The Unleashed": {
+      "name": "The Unleashed",
+      "base": "Revered Vestments",
+      "revision": 138853,
+      "revisedUtc": "2026-12-12T05:25:07Z",
+      "restricted": true,
+      "method": "runeforging",
+      "inputs": [
+        "Revered Starlit Ore"
+      ]
+    },
+    "unique:The Whispering Ice": {
+      "name": "The Whispering Ice",
+      "base": "Permafrost Staff",
+      "revision": 135059,
+      "revisedUtc": "2026-10-08T11:00:21Z",
+      "dropLevel": 74
+    },
+    "unique:The Wicked Quill": {
+      "name": "The Wicked Quill",
+      "base": "Withered Wand",
+      "revision": 135031,
+      "revisedUtc": "2026-10-08T10:17:17Z",
+      "dropLevel": 1
+    },
+    "unique:Twisted Empyrean": {
+      "name": "Twisted Empyrean",
+      "base": "Aberrant Sledge",
+      "revision": 138625,
+      "revisedUtc": "2026-12-11T23:10:49Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Aberration"
+    },
+    "unique:Uhtred's Chalice": {
+      "name": "Uhtred's Chalice",
+      "base": "Transcendent Mana Flask",
+      "revision": 130609,
+      "revisedUtc": "2026-06-16T19:35:11Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "Uhtred, the Stardrinker"
+    },
+    "unique:Ungil's Harmony": {
+      "name": "Ungil's Harmony",
+      "base": "Azure Amulet",
+      "revision": 109918,
+      "revisedUtc": "2025-12-20T15:28:40Z",
+      "dropLevel": 1
+    },
+    "unique:Veilpiercer": {
+      "name": "Veilpiercer",
+      "base": "Amethyst Ring",
+      "revision": 128537,
+      "revisedUtc": "2026-06-05T04:30:20Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Raven Trickster"
+    },
+    "unique:Vestige of Darkness": {
+      "name": "Vestige of Darkness",
+      "base": "Tenebrous Crown",
+      "revision": 131131,
+      "revisedUtc": "2026-06-22T04:07:29Z",
+      "restricted": true,
+      "method": "drop",
+      "source": "The Bodach"
+    },
+    "unique:Voices": {
+      "name": "Voices",
+      "base": "Sapphire",
+      "revision": 131374,
+      "revisedUtc": "2026-06-25T21:49:34Z",
+      "restricted": true,
+      "method": "encounter",
+      "area": "Simulacrum"
+    }
+  }
+}

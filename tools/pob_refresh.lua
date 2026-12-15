@@ -139,12 +139,22 @@
 			file:close()
 			if not raw or #raw > 262144 then return end
 			local state = dkjson.decode(raw)
-			if type(state) ~= "table" or state.auto ~= true or state.profileAmbiguous then return end
+			if type(state) ~= "table" or state.auto ~= true then return end
 			local profile = require("sha2").sha256(name)
 			local event = state
 			if type(state.levelEvents) == "table" then
-				event = state.levelEvents[#state.levelEvents]
-			elseif state.levelManual ~= false then
+				-- The campaign tracker cannot identify a party member, but the
+				-- selected PoB character gives us an exact, case-sensitive hash.
+				-- Validate only its newest event. Never resurrect an older level.
+				event = nil
+				for i = #state.levelEvents, 1, -1 do
+					local candidate = state.levelEvents[i]
+					if type(candidate) == "table" and candidate.profile == profile then
+						event = candidate
+						break
+					end
+				end
+			elseif state.levelEvents ~= nil or state.profileAmbiguous or state.levelManual ~= false then
 				return
 			end
 			if type(event) ~= "table" or event.profile ~= profile or type(event.levelAt) ~= "string"

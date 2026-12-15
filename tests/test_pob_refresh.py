@@ -198,6 +198,19 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(b"Refresh now", self.tab.read_bytes())
         self.assertEqual(self.backup.read_bytes(), self.original)
 
+    def test_upgrade_last_event_patch_preserves_original_backup(self):
+        self.backup.write_bytes(self.original)
+        old = self.original + b"\n-- previous level check\n"
+        self.tab.write_bytes(old)
+        with patch.object(refresh, "LAST_EVENT_SHA256", refresh._hash(old)):
+            self.assertIn("earlier Sync editor", refresh.configure(self.root, "status"))
+            self.assertEqual(self.tab.read_bytes(), old)
+            self.assertIn("Updated", refresh.configure(self.root, "install"))
+        self.assertIn(b"candidate.profile == profile", self.tab.read_bytes())
+        self.assertEqual(self.backup.read_bytes(), self.original)
+        refresh.configure(self.root, "remove")
+        self.assertEqual(self.tab.read_bytes(), self.original)
+
     @unittest.skipUnless(os.name == "nt" and (POB / "runtime/lua51.dll").is_file(),
                          "requires the pinned PoB2 Windows runtime")
     def test_real_import_tab_without_network_or_profile(self):
@@ -319,10 +332,19 @@ class InstallerTests(unittest.TestCase):
             hero.experience = 2345
             advance()
             assert(received==5 and editor.state and undo==build.spec.undo[1])
-            tracker.levelEvents = {{profile=tracker.profile, levelAt=tracker.levelAt, level=19}}
+            tracker.profileAmbiguous = true
+            tracker.levelEvents = {
+                {profile=tracker.profile, levelAt=tracker.levelAt, level=18},
+                {profile=tracker.profile, levelAt=tracker.levelAt, level=19},
+                {profile=require("sha2").sha256("test"), levelAt=tracker.levelAt, level=60}
+            }
             refreshEditor()
             assert(tab.charImportStatus:match("waiting for lvl 19") and undo==build.spec.undo[1])
+            -- A matching old event is not a lower bound. Neither a different
+            -- name nor its case variant may block the selected character.
+            tracker.profileAmbiguous = false
             tracker.levelEvents[1].profile = "another character"
+            tracker.levelEvents[2].levelAt = os.date("%Y/%m/%d %H:%M:%S",now-7200)
             hero.level = 17
             refreshEditor()
             assert(tab.charImportStatus:match("waiting for lvl 18") and undo==build.spec.undo[1])

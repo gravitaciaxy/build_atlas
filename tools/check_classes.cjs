@@ -13,6 +13,12 @@ const classes=['Druid','Duelist','Huntress','Mercenary','Monk','Ranger','Shadow'
   const p=await browser.newPage({viewport:{width:1366,height:930}})
   p.setDefaultTimeout(75000)
   const errors=[]
+  const weapons={Druid:'Talisman',Duelist:'Sword',Huntress:'Spear',Mercenary:'Crossbow',Monk:'Quarterstaff',
+    Ranger:'Bow',Shadow:'Dagger',Sorceress:'Staff',Warrior:'Mace',Witch:'Wand'}
+  await p.context().grantPermissions(['clipboard-write'],{origin:base})
+  await p.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedVendor=text}}})
+  })
   p.on('pageerror',err=>errors.push(err.message))
   await p.route('**/*',route=>{
     const req=route.request(),url=new URL(req.url())
@@ -77,10 +83,33 @@ const classes=['Druid','Duelist','Huntress','Mercenary','Monk','Ranger','Shadow'
         assert.equal(await p.locator('#lvReady progress').count(),1)
       }
       if(hero==='Ranger'||hero==='Witch')await screenshot(hero)
+      await p.click('.lvVendor summary')
+      const filter=await p.textContent('#lvRegex')
+      assert.match(filter,/^"[a-z ^|]+"$/)
+      const match=new RegExp(filter.slice(1,-1),'i')
+      assert(match.test(weapons[hero]),hero+' '+filter+' '+JSON.stringify(result.before.weaponTypes))
+      if(hero==='Ranger')assert(!match.test('Crossbow'))
+      assert(match.test('12% increased Movement Speed'))
+      assert(!match.test('Socketed Jewel'))
+      await p.click('#lvCopyRegex')
+      assert.equal(await p.evaluate(()=>window.copiedVendor),filter)
+      await layout(375)
+      await layout(1366)
       const current=await p.innerText('#lvReady')
       await p.locator('.lvStages button').last().click()
       assert.notEqual(await p.innerText('#lvReady'),current)
+      const nextFilter=await p.textContent('#lvRegex')
+      if(manual||hero!=='Duelist'){
+        const {ranks}=result.adaptive
+        const currentRank=ranks.filter(r=>r.level<=result.before.level).at(-1)||ranks[0]
+        for(const [key,term] of [['Int','to intelligence'],['Dex','to dexterity'],['Str','to strength']]){
+          const missing=r=>r[key.toLowerCase()]>result.before.stats[key]
+          assert.equal(filter.includes(term),missing(currentRank),hero+' current '+term)
+          assert.equal(nextFilter.includes(term),missing(ranks.at(-1)),hero+' final '+term)
+        }
+      }
       await p.click('.lvBack')
+      assert.equal(await p.textContent('#lvRegex'),filter)
       assert.equal(await p.innerText('#lvReady'),current)
       await layout(375)
       await layout(1366)

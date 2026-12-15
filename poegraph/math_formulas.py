@@ -6,6 +6,8 @@ hit-pool model. No formula takes its own reported value as an operand.
 
 from math import ceil, floor, sqrt, trunc
 
+ELEMENTS = ("Physical", "Lightning", "Cold", "Fire", "Chaos")
+
 
 def rounded(value, digits=0):
     """Common.lua round uses floor(x + .5), including for negative ties."""
@@ -147,8 +149,73 @@ def maximum_hit(row):
     return rounded(limit / row["enemy"])
 
 
+def mitigated_hits(row):
+    """Reproduce CalcDefence.numberOfHitsToDie for life, ES, MoM and Ward."""
+    sim, category = row["sim"], row["category"]
+    block = 1 - sim["block"] * sim["blockEffect"] / 10000
+    suppression = 1
+    if category in ("Spell", "SpellProjectile", "Average") and sim["suppress"] < 100:
+        suppression -= sim["suppress"] * sim["suppressEffect"] / (20000 if category == "Average" else 10000)
+    deflect = 1 if sim["deflect"] >= 100 else 1 - sim["deflect"] * sim["deflectEffect"] / 10000
+    taken = {k: t["taken"] * (block * suppression * deflect) for k, t in sim["types"].items()}
+    if sum(taken.values()) <= 0 or any(v < 0 for v in taken.values()):
+        return None
+    step = 4 if sim["recoup"] else sim["speed"]
+    iterations = 0
+
+    def deplete(scale):
+        nonlocal iterations
+        life, mana, shield = sim["life"], sim["mana"], sim["shield"]
+        ward = sim["ward"] if scale == 1 else 0
+        hits, batch, overkill = 0, 1, 0
+        while life > 0 and iterations < sim["maxIterations"]:
+            iterations += 1
+            overkill = 0
+            for name in reversed(ELEMENTS):
+                damage = taken[name] * scale * batch
+                if not damage:
+                    continue
+                t = sim["types"][name]
+                bypass = t["bypass"] / 100
+                share = min(100, t["mana"] + sim["sharedMana"]) / 100
+                usable = min(mana, life / (1 - share) - life) if share < 1 else mana
+                if shield > 0 and bypass < 1:
+                    cost = 2 if name == "Chaos" and sim["doubleChaos"] else 1
+                    available = min(shield, (life + usable) / bypass * cost - (life + usable)) if bypass > 0 else shield
+                    absorbed = min(damage * (1 - bypass), available / cost)
+                    shield -= absorbed * cost
+                    damage -= absorbed
+                if share > 0 and mana > 0:
+                    absorbed = min(damage * share, usable)
+                    mana -= absorbed
+                    damage -= absorbed
+                if life > 0:
+                    # Runic Ward is only consumed after the last point of life is reached.
+                    absorbed = min(damage, life - 1)
+                    life -= absorbed
+                    damage -= absorbed
+                    absorbed = min(damage, ward)
+                    ward -= absorbed
+                    damage -= absorbed
+                    absorbed = min(damage, life)
+                    life -= absorbed
+                    damage -= absorbed
+                overkill += damage
+            batch = 1
+            if not hits and life > 0 and iterations < sim["maxIterations"]:
+                # PoB estimates the next batch from a fresh pool and larger
+                # hits, sharing the iteration budget across the recursion.
+                batch = max(1, (deplete(scale * step) - 1) * step - 1)
+            hits += batch
+        if not life and scale == 1:
+            hits -= overkill / sum(taken.values())
+        return max(0, hits)
+
+    return deplete(1)
+
+
 def ehp(row):
-    """Final EHP aggregation after PoB's iterative pool depletion simulation."""
+    """Combine the hit simulation with evasion and the raw enemy hit."""
     def avoid(category):
         chance = 1 - row["avoid"] / 100
         if category != "Untyped":
@@ -181,12 +248,107 @@ def mana_cost(row):
     return cost
 
 
-def direct_dot(rows, cap):
+def direct_dot(rows, cap, stack=None):
     damage = 0
     for row in rows:
-        damage += row["base"] * factor(row["mods"]) * (1 + row["multiplier"] / 100) * row["effective"]
+        base = row["base"] + row.get("decay", 0) * row.get("uptime", 0) / 100
+        damage += base * factor(row["mods"]) * (1 + row["multiplier"] / 100) * row["effective"]
         damage = min(damage, cap)
+    if stack:
+        damage = min(cap, damage * stack["speed"] * stack["duration"] * stack["mult"] * max(1, stack["quantity"]))
     return damage
+
+
+def damaging_ailment(row, cap):
+    """Weight ordinary and critical applications and the strongest active rolls."""
+    crit = row["crit"] / 100
+    chance = (row["onHit"] * (1 - crit) + row["onCrit"] * crit) / 100
+    stacks = row["hit"] / 100 * chance * row["mult"]
+    if "cooldown" in row:
+        stacks *= row["duration"] / max(row["cooldown"], row["time"])
+    elif row["speed"] > 0:
+        stacks *= row["duration"] * row["speed"]
+    if row["stacks"] > 0:
+        stacks = row["stacks"]
+    maximum = row["maximum"]
+    potential = stacks / maximum
+    roll = (stacks - (maximum - 1) / 2) / (stacks + 1) if potential > 1 else .5
+    crit = 1 - (1 - crit) ** max(1, potential)
+    ordinary = row["onHit"] * (1 - crit)
+    critical = row["onCrit"] * crit
+
+    def damage(lo, hi):
+        return sum((p[lo] + (p[hi] - p[lo]) * roll) * p["more"] for p in row["parts"])
+
+    hit_damage = damage("low", "high") * ordinary
+    crit_damage = 0 if row.get("noCrit") else damage("critLow", "critHigh") * critical
+    base = (hit_damage + crit_damage) / (ordinary + critical) * row["fraction"] * factor(row["magnitude"])
+    rate = (factor(row["faster"]) + row["enemySpeed"] / 100) / factor(row["slower"])
+    return min(cap, base * factor(row["effect"]) * rate * min(stacks, maximum) * row["effective"])
+
+
+def conversion_matrix(raw):
+    """Apply gem conversion first, then global conversion once to each part."""
+    def fractions(modifiers):
+        shares = {k: max(0, modifiers[k]) / 100 for k in ELEMENTS}
+        total = sum(max(0, modifiers[k]) for k in ELEMENTS)
+        if total > 100:
+            shares = {k: v * (100 / total) for k, v in shares.items()}
+        return shares, 1 - min(1, total / 100)
+
+    global_ = {k: fractions(raw["global"][k]) for k in ELEMENTS}
+    matrix = {}
+    for src in ELEMENTS:
+        skill, unconverted = fractions(raw["skill"][src])
+        converted = {dst: unconverted * global_[src][0][dst] for dst in ELEMENTS}
+        for mid, amount in skill.items():
+            if amount:
+                shares, retained = global_[mid]
+                converted[mid] += amount * retained
+                for dst in ELEMENTS:
+                    converted[dst] += amount * shares[dst]
+        # Whole percentages are rounded separately. The unconverted part
+        # comes from their sum, not from the unrounded intermediate shares.
+        percents = {k: rounded(v * 100) for k, v in converted.items()}
+        result = {k: v / 100 for k, v in percents.items()}
+        result[src] += 1 - min(1, sum(percents.values()) / 100)
+        matrix[src] = result
+    return matrix
+
+
+def converted_base(raw, matrix, base):
+    converted = {dst: sum(base[src] * matrix[src][dst] for src in ELEMENTS) for dst in ELEMENTS}
+    result = dict(converted)
+    for src in ELEMENTS:
+        for dst in ELEMENTS:
+            gain = max(0, raw["gain"][src][dst]) + max(0, raw["skillGain"][src][dst])
+            result["Cold" if raw.get("cold") else dst] += converted[src] * gain / 100
+    return result
+
+
+def full_damage(full):
+    """Merge actor contributions, independently of PoB's final display rows."""
+    strongest = dict.fromkeys(("BleedDPS", "CorruptingBloodDPS", "IgniteDPS", "BurningGroundDPS",
+                               "PoisonDPS", "CausticGroundDPS"), 0)
+    direct = impale = decay = dot = 0
+    cull = 1
+    for group in full["groups"]:
+        for actor in ("minion", "player"):
+            if actor == "minion" and not group.get(actor):
+                continue
+            out = group[actor]
+            count = group["count"]
+            if actor == "player" and group.get("minion") and group.get("once"):
+                count = 1
+            direct += max(0, out["TotalDPS"]) * count
+            impale += max(0, out["ImpaleDPS"]) * count
+            dot += max(0, out["TotalDot"]) * (count if actor == "player" and group.get("stack") else 1)
+            decay += max(0, out["DecayDPS"])
+            cull = max(cull, out["CullMultiplier"])
+            for k in strongest:
+                strongest[k] = max(strongest[k], out[k])
+    total_dot = min(full["cap"], sum(strongest.values()) + decay + dot)
+    return total_dot, (direct + impale + total_dot) * cull
 
 
 def combined_damage(row, calculated, stats):
@@ -359,7 +521,13 @@ def extend(stats, inputs, calculated):
         if element in m.get("hitLimit", {}):
             check(element + "MaximumHitTaken", lambda: maximum_hit(m["hitLimit"][element]))
     if "TotalEHP" in stats and m.get("ehp", {}).get("category") != "DamageOverTime":
-        check("TotalEHP", lambda: ehp(m["ehp"]))
+        e = m.get("ehp", {})
+        if "raw" in e:
+            check("totalEnemyDamageIn", lambda: sum(t["damage"] + (t["low"] + t["high"]) / 2 for t in e["raw"]))
+        if "sim" in e:
+            check("NumberOfMitigatedDamagingHits", lambda: mitigated_hits(e))
+        check("TotalEHP", lambda: ehp(dict(e, hits=calculated.get("NumberOfMitigatedDamagingHits", e["hits"]),
+                                         incoming=calculated.get("totalEnemyDamageIn", e["incoming"]))))
     for key, formula in (("HitChance", hit), ("CritChance", crit), ("CritMultiplier", crit_multiplier)):
         check(key, lambda: aggregate(m["offense"], formula))
     check("Speed", lambda: skill_speed(m["offense"], action_speed(m["movement"])))
@@ -368,7 +536,29 @@ def extend(stats, inputs, calculated):
     if "ManaCostPerSecond" in stats and "ManaCost" in calculated and "Speed" in calculated:
         check("ManaCostPerSecond", lambda: None if m["offense"].get("specialCost") else
               calculated["ManaCost"] * skill_speed(m["offense"], action_speed(m["movement"]), cost=True))
-    if m.get("dots"):
-        check("TotalDot", lambda: direct_dot(m["dots"], m["combined"]["cap"]))
+    if "damage" in m:
+        raw = m["damage"]
+        try:
+            matrix = conversion_matrix(raw)
+            for idx, hand in enumerate(raw["hands"], 1):
+                for suffix in ("Min", "Max"):
+                    bounds = converted_base(raw, matrix, hand[suffix])
+                    for element in ELEMENTS:
+                        key = f"{element}Summed{suffix}Base.{idx}"
+                        if hand[suffix][element] or bounds[element] or m["references"].get(key):
+                            calculated[key] = bounds[element]
+        except (ArithmeticError, KeyError, TypeError, ValueError, IndexError):
+            calculated["DamageConversion"] = None
+    if "dots" in m:
+        check("TotalDot", lambda: direct_dot(m["dots"], m["combined"]["cap"], m.get("stack")))
+    if m.get("ailments"):
+        for key, row in m["ailments"].items():
+            check(key, lambda: damaging_ailment(row, m["combined"]["cap"]))
+    if "TotalDotDPS" in m.get("references", {}):
+        check("TotalDotDPS", lambda: min(m["combined"]["cap"],
+              calculated.get("TotalDot", stats.get("TotalDot", 0)) + sum(m["combined"]["components"])))
     if "CombinedDPS" in stats and "combined" in m:
         check("CombinedDPS", lambda: combined_damage(m["combined"], calculated, stats))
+    if "FullDPS" in stats and "full" in m:
+        check("FullDotDPS", lambda: full_damage(m["full"])[0])
+        check("FullDPS", lambda: full_damage(m["full"])[1])

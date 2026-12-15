@@ -46,8 +46,87 @@ async function startLive(){
   }
   await poll()
 }
+function renderFarming(){
+  const host=$('#live'), atlas=data?.campaignPlans?.atlas
+  if(!host||!atlas)return
+  const profile=window.campaignProfile?.()
+  const heroLevel=profile?.level||live?.level||level
+  const end=live?.name==='The Ziggurat Refuge'||live?.act>6
+  const first=atlas.tiers[0]
+  let box=$('#farmPlan')
+  if(!box){
+    box=document.createElement('details')
+    box.id='farmPlan';box.className='panel'
+    host.after(box)
+  }
+  const prevGoal=$('#farmGoal')?.value||'stones'
+  const prevTarget=$('#farmTarget')?.value
+  const signature=JSON.stringify([profile?.className,profile?.level,profile?.stats?.FireResist,
+    profile?.stats?.ColdResist,profile?.stats?.LightningResist,heroLevel,live?.level,end,live?.online])
+  if(box.dataset.key===signature)return
+  box.dataset.key=signature
+  const expanded=end||heroLevel>=first.level
+  if(expanded&&box.dataset.ready!=='yes')box.open=true
+  box.dataset.ready=expanded?'yes':'no'
+  const gear=profile?.stats
+  const gaps=['Fire','Cold','Lightning'].filter(x=>gear?.[x+'Resist']<0)
+  const below=atlas.tiers.filter(t=>t.level<=heroLevel).at(-1)
+  const link=r=>`<a class="link" href="${go(r.id)}">${esc(r.name)} ↗</a>`
+  const useLevel=profile&&!live?.online&&live?.level!==profile.level&&live
+  box.innerHTML=`<summary>После актов · Атлас и фарм</summary>
+    <div class="farmBody">
+      <div class="bet"><strong>${profile?esc(profile.className):'Трекер кампании'} · ${levelText(heroLevel)}</strong>
+        ${useLevel?'<button class="btn" id="farmUseLevel">Взять уровень из билда для трекера</button>':''}</div>
+      <p>${end?'У Doryani забери книгу и Waystone. Прочитай книгу и вставь камень в Map Device.':
+        'Закончи шестой акт и открой The Ziggurat Refuge. У Doryani забери книгу и первый Waystone.'}</p>
+      <p class="sub">Первый ориентир · ${link({id:'waystone:1',name:'Waystone T1'})} · ${levelText(first.level)}
+        ${below&&below.tier>1?` · По уровню зоны до T${below.tier} (${levelText(below.level)})`:''}</p>
+      <p class="small">Уровень зоны помогает сравнить карты. Доступ и сложность зависят от твоего Атласа и свойств карты.</p>
+      ${gaps.length?`<p class="warm">Перед повышением тира проверь отрицательные сопротивления · ${gaps.map(k=>k+' '+num(gear[k+'Resist'])+'%').join(', ')} · <a class="link" href="#optimizer">Сравнить экипировку →</a></p>`:''}
+      <label>Цель фарма <select id="farmGoal">
+        <option value="stones">Запас Waystone</option>
+        <option value="xp">Опыт</option>
+        <option value="essences">Эссенции</option>
+        ${atlas.targets.length?'<option value="unique">Уникальный предмет</option>':''}
+      </select></label>
+      <label id="farmPick">Предмет <select id="farmTarget">
+        ${atlas.targets.map(t=>`<option value="${esc(t.id)}">${esc(t.item)}</option>`).join('')}
+      </select></label>
+      <div id="farmResult" aria-live="polite"></div>
+    </div>`
+  const goal=$('#farmGoal'),target=$('#farmTarget')
+  goal.value=prevGoal
+  if(prevTarget)target.value=prevTarget
+  function draw(){
+    const key=goal.value, branch=atlas.branches[key]
+    $('#farmPick').hidden=key!=='unique'
+    const t=atlas.targets.find(t=>t.id===target.value)
+    if(key==='unique'&&t){
+      $('#farmResult').innerHTML=`<b>${link(t.map)} → ${esc(t.boss)}</b>
+        <p>${link({id:t.id,name:t.item})} · ${textLink(t.url,t.wikiDate?'PoE2 Wiki · '+t.wikiDate.slice(0,10):'PoB')}</p>
+        ${t.map.noXP?'<p class="warm">На этой карте нельзя получить или потерять опыт.</p>':''}
+        <p class="small">Проверь условия входа. Выпадение с босса не гарантировано.</p>`
+      return
+    }
+    const maps=atlas.goals[key]||[]
+    const tip={stones:'Ищи сундук с Waystone на одной из этих карт.',
+      xp:'Бонус к опыту. Монстры на этой карте не оставляют предметов.',
+      essences:'Здесь редкие монстры заключены в эссенции. Босс поглощает их эссенции.'}
+    $('#farmResult').innerHTML=maps.length?`<p>${tip[key]}</p>
+      <div class="farmMaps">${maps.map(link).join('')}</div>
+      ${branch?.length?`<details><summary>Ветка от старта Атласа</summary>
+        <ol>${branch.map(step=>`<li>${link(step)}<small>${esc(step.stats.find(x=>x.includes('Waystone'))||step.stats[0])}</small></li>`).join('')}</ol>
+        <p class="small">Проверь доступные очки и уже взятые узлы в игре.</p></details>`:''}`:
+      '<p>В этом снимке нет подходящих карт.</p>'
+  }
+  goal.onchange=target.onchange=draw
+  if(useLevel)$('#farmUseLevel').onclick=()=>command('level',profile.level)
+  draw()
+}
+window.addEventListener('personalbuildchange',renderFarming)
 function renderLive(){
   const el=$('#live'),s=live
+  renderFarming()
   if(!s||offline){el.innerHTML='<p class="note">Связь с трекером прервана. Повторяю подключение…</p>';return}
   const expanded=!!$('#live .livefoot details[open]')
   const moreOpen=!!$('#steps details[open]')&&el.dataset.zone===s.zoneId

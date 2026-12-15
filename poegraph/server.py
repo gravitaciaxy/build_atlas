@@ -15,6 +15,7 @@ import webbrowser
 from urllib.parse import urlsplit, parse_qs
 
 from .build import CURRENT, PREVIOUS
+from . import __version__
 from .account import Account
 from . import game_art
 from .local_character import last_import, lookup
@@ -25,15 +26,18 @@ from .calculator import calculate, _prepare
 from .audit import audit
 from .mechanics import inspect_mechanics
 from .market import build_summary, market_report, quotes
+from .market_sync import MarketUpdates
 from .leveling import passive_route
 from .planner import plan_build
 from .meta_sync import MetaUpdates
 from .adaptive import adaptive_plan
+from .campaign_plans import campaign_plans
 from .leveling_examples import examples
 from .leveling_guides import active_links, gem_catalogue, leveling_guides
 from .progress import character_progress, progress_build
 from .optimizer import optimize
 from .gear_search import gear_search
+from .trade_search import trade_search
 from .mechanic_review import mechanic_review
 from .craft import craft_pool
 from .history import changed_nodes, history, releases
@@ -60,8 +64,10 @@ for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild"
 
 
 def rewards(db, sid):
+    # Fresh and portable databases have no ANALYZE statistics. Avoid scanning
+    # the entire snapshot (including large item/skill blobs) for a few rewards.
     return [json.loads(r[0]) for r in db.execute(
-        "SELECT props FROM nodes WHERE sid=? AND kind IN ('boss','quest','event') "
+        "SELECT props FROM nodes INDEXED BY by_kind WHERE sid=? AND kind IN ('boss','quest','event') "
         "ORDER BY json_extract(props,'$.act'), json_extract(props,'$.order'), name", (sid,))]
 
 
@@ -92,7 +98,7 @@ def node(db, sid, key):
          WHERE e.sid=? AND e.src=?
         UNION ALL
         SELECT n.id, n.name, n.kind, e.rel, e.props, e.source, 0 outgoing
-          FROM edges e JOIN nodes n ON n.sid=e.sid AND n.id=e.src
+          FROM edges e INDEXED BY by_target JOIN nodes n ON n.sid=e.sid AND n.id=e.src
          WHERE e.sid=? AND e.dst=?
     """, (sid, key, sid, key))
     return {**dict(row), "props": json.loads(row["props"]),
@@ -118,7 +124,8 @@ def overview(db):
         skills.append({"name": r["name"], "id": r["id"], "tier": tier, **req,
                        "setup": g.get("weaponRequirements"),
                        "spirit": effect.get("spiritReservationFlat", 0)})
-    return {"apiVersion": 8, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
+    return {"apiVersion": 9, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
+            "campaignPlans": campaign_plans(db, sid),
             "exampleClasses": list(examples()),
             "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop()),
             "leveling": leveling_guides(db, sid), "art": game_art.catalogue()}
@@ -131,7 +138,7 @@ def verification(db, sid):
         return None
     try:
         report = json.loads((ROOT / "var/verification.json").read_text("utf8"))
-        if (isinstance(report.get("failures"), list) and report.get("verified_utc")
+        if (report.get("version") == __version__ and isinstance(report.get("failures"), list) and report.get("verified_utc")
                 and any(s["sid"] == sid and s["digest"] == row[0] for s in report["observations"])):
             return report
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -139,7 +146,7 @@ def verification(db, sid):
     return None
 
 
-def query(db, route, params, *, in_english=False):
+def query(db, route, params, *, in_english=False, price_folder=None):
     if in_english and route in ("/api/search", "/api/changes"):
         # Localize only names shown by the interface. Snapshot comparisons
         # still operate on the original node fields.
@@ -161,7 +168,7 @@ def query(db, route, params, *, in_english=False):
                                  int(params.get("offset", 0)), params.get("q",""), in_english=in_english)
         return changes(db, before, after)
     if route == "/api/market":
-        return market_report(db, latest(db, CURRENT.game)["sid"], params)
+        return market_report(db, latest(db, CURRENT.game)["sid"], params, price_folder)
     sid = int(params["sid"])
     if route == "/api/history":
         compare = (int(params["before"]),int(params["after"])) if "before" in params else None
@@ -187,7 +194,11 @@ def query(db, route, params, *, in_english=False):
             raise LookupError("No matching report")
         return report
     if route == "/api/node":
-        return node(db, sid, params["id"])
+        card = node(db, sid, params["id"])
+        if card and card["kind"] in ("unique", "base", "game_base"):
+            from .drop_sources import drop_sources
+            card["acquisition"] = drop_sources(db, sid, params["id"])
+        return card
     if route == "/api/search":
         q = params.get("q", "").strip()[:100]
         kind = params.get("kind", "")
@@ -206,12 +217,17 @@ def query(db, route, params, *, in_english=False):
 
 class LocalServer(ThreadingHTTPServer):
     meta = None
+    prices = None
 
     def enable_meta(self, profile):
+        self.prices = MarketUpdates(profile)
+        self.prices.start()
         self.meta = MetaUpdates(profile)
         self.meta.start()
 
     def server_close(self):
+        if self.prices is not None:
+            self.prices.stop()
         if self.meta is not None:
             self.meta.stop()
         super().server_close()
@@ -320,7 +336,9 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length).decode("utf8"))
             if not isinstance(payload, dict):
                 raise TypeError
-            if self.path == "/api/passive-meta" and self.server.meta is not None:
+            if self.path == "/api/market-sync" and self.server.prices is not None:
+                result = self.server.prices.action(payload)
+            elif self.path == "/api/passive-meta" and self.server.meta is not None:
                 result = self.server.meta.action(payload)
             elif self.path == "/api/meta-supports" and self.server.meta is not None:
                 base = payload.get("base")
@@ -382,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     ENGINE.release()
             elif self.path == "/api/quotes":
-                result = quotes(payload)
+                result = quotes(payload, self.server.prices.folder if self.server.prices else None)
             elif self.path == "/api/build-summary":
                 result = build_summary(payload)
             elif self.path == "/api/passive-route":
@@ -392,7 +410,8 @@ class Handler(BaseHTTPRequestHandler):
                 # The worker acquires the engine per batch. Polls and cancellation
                 # must remain available while PoB is evaluating a batch.
                 result = gear_search(payload, ENGINE)
-            elif self.path in ("/api/calculate", "/api/optimize", "/api/plan", "/api/ascendancy-plan"):
+            elif self.path in ("/api/calculate", "/api/optimize", "/api/trade-search", "/api/trade-advice",
+                               "/api/plan", "/api/ascendancy-plan"):
                 if not ENGINE.acquire(blocking=False):
                     return self.as_json({"error":"PoB уже выполняет расчёт. Повтори через несколько секунд."}, 429)
                 try:
@@ -401,6 +420,12 @@ class Handler(BaseHTTPRequestHandler):
                             result = plan_build(db, payload, ascendancy=self.path == "/api/ascendancy-plan")
                     elif self.path == "/api/optimize":
                         result = optimize(payload)
+                    elif self.path == "/api/trade-search":
+                        result = trade_search(payload)
+                    elif self.path == "/api/trade-advice":
+                        from .trade_advice import trade_advice
+                        with closing(connect(readonly=True)) as db:
+                            result = trade_advice(db, payload, self.server.prices.folder if self.server.prices else None)
                     else:
                         build = payload["build"]
                         progress = None
@@ -496,6 +521,8 @@ class Handler(BaseHTTPRequestHandler):
         if not url.path.startswith("/api/"):
             return self.send_error(404)
         try:
+            if url.path == "/api/market-sync" and self.server.prices is not None:
+                return self.as_json(self.server.prices.snapshot())
             if url.path == "/api/passive-meta" and self.server.meta is not None:
                 revision = parse_qs(url.query, max_num_fields=2).get("revision", [None])[0]
                 return self.as_json(self.server.meta.snapshot(revision))
@@ -515,7 +542,10 @@ class Handler(BaseHTTPRequestHandler):
                                      "sets": json.loads((ROOT/"data/example-sets.json").read_text("utf8"))})
             params = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=12).items()}
             with closing(connect(readonly=True)) as db:
-                obj = query(db, url.path, params, in_english=self.in_english)
+                obj = query(db, url.path, params, in_english=self.in_english,
+                            price_folder=self.server.prices.folder if self.server.prices else None)
+            if url.path == "/api/market" and self.server.prices is not None:
+                obj["sync"] = self.server.prices.snapshot()
             if url.path == "/api/overview" and self.server.meta is not None:
                 obj["passiveMeta"] = self.server.meta.snapshot()
             self.as_json(obj)
@@ -550,7 +580,7 @@ if __name__ == "__main__":
             if not (args.open or args.reuse):
                 raise
             existing = existing_app(port)
-            if existing.get("apiVersion") == 8 and existing.get("leveling"):
+            if existing.get("apiVersion") == 9 and existing.get("leveling"):
                 if args.open:
                     webbrowser.open(address)
                 print(address, flush=True)

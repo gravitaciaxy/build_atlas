@@ -49,7 +49,7 @@ async function run(browser) {
     await stream.close()
   }, xml(lvl))
   let level = 17, otherHero = false, logLevel = null, version=1, reject=false
-  let sourceTime = 1700000000
+  let sourceTime = 1700000000, localMatch='hash', progressUnavailable=false
   function progress(sourceLevel) {
     return {online:true, sourceLevel, playerLevel:logLevel, level:logLevel,
       act:2, name:'Mawdun Quarry', zoneAt:'2026/12/15 10:11:12', levelAt:'2026/12/15 10:11:13',
@@ -75,7 +75,7 @@ async function run(browser) {
     const body = request.method() === 'POST' ? request.postDataJSON() : {}
     switch(path){
       case '/api/overview':
-        return json({apiVersion:4, pobDesktop:true, snapshots:[{sid:21, pob:'v0.26.0'}], rewards:[],leveling})
+        return json({apiVersion:9, pobDesktop:true, snapshots:[{sid:21, pob:'v0.26.0'}], rewards:[],leveling})
       case '/api/passive-route': {
         const from={id:97,name:'Attack Speed',x:0,y:0,owned:true,stats:[]}
         const next={id:7,graphId:'passive:7',name:'Strike',x:100,y:50,notable:true,stats:['10% increased Attack Damage']}
@@ -89,6 +89,7 @@ async function run(browser) {
       case '/api/live': return json({migrated:true, version, level:17, claimed:[]})
       case '/api/character-progress':
         assert.equal(body.source.name,name)
+        if(progressUnavailable)return json({error:'Unavailable'},503)
         return json(progress(body.sourceLevel))
       case '/api/optimize': {
         const target={id:7,name:'Strike',stats:['10% increased Attack Damage']}
@@ -112,8 +113,8 @@ async function run(browser) {
         const digest = createHash('sha256').update(xml(level)).digest('hex')
         const build = body.previous === digest ? '' : xml(level)
         if(path === '/api/local-character')
-          return json({file:'fixture.xml', match:'hash', matches:1, digest, build})
-        return json({name, sourceTime, digest, build, mainGroup:1,
+          return json({file:'fixture.xml', match:localMatch, matches:1, digest, build})
+        return json({name, sourceTime, digest, build, level, mainGroup:1,
           groups:skills.map((skill,i)=>({name:skill, index:i+1, enabled:true})),
           warnings:['Medallion','По оценке PoB сейчас акт 3.']})
       }
@@ -129,7 +130,9 @@ async function run(browser) {
         calculated.push(lvl)
         const original = body.persist ? body.build.replace('<Notes>do-not-keep</Notes>', '') : undefined
         const cleanBuild=original?.replace(/<Build level="\d+"/,'<Build level="'+lvl+'"')
-        return json({warnings:[], cleanBuild,sourceBuild:game?.playerLevel?original:undefined,
+        const adaptive={primary:skills[group-1],linked:group===1?['Rapid Attacks I']:[],supports:[],
+          ranks:[1,17,22,32].map((level,i)=>({level,rank:i+1}))}
+        return json({warnings:[], cleanBuild,adaptive,sourceBuild:game?.playerLevel?original:undefined,
           progress:game,links:[['Charged Slash','Rapid Attacks I'],['Sword Slash']], before:{
           level:lvl, className:'Duelist', mainGroup:group, skill:skills[group-1],
           enemy:'None', enemyLevel:game?.enemyLevel||lvl, weaponSet:1, requiredLevel:1,
@@ -205,11 +208,30 @@ async function run(browser) {
     assert.equal(await page.inputValue('#charGroup'),'2')
     console.log('Selected group and character restored after reload')
 
+    level=16
+    await tick()
+    await page.locator('#charMessage').filter({hasText:'уровень ниже предыдущего'}).waitFor()
+    await waitBuild(17,2)
+    assert.equal(await page.evaluate(()=>window.personalExport().sourceLevel),17)
+    level=17
+    progressUnavailable=true
+    version++
+    await tick()
+    await page.locator('#mbProgressError').waitFor()
+    await waitBuild(17,2)
+    progressUnavailable=false
+    await tick()
+    await page.waitForSelector('#mbProgressError',{state:'detached'})
+    console.log('Older character responses are ignored and interrupted progress checks recover')
+
     logLevel=29
     version++
     await tick()
     await waitBuild(29,2)
     assert.equal(await page.evaluate(()=>window.personalSourceBuild()),xml(17,2))
+    await tick()
+    await page.locator('#charMessage').filter({hasText:'В Client.txt уровень выше'}).waitFor()
+    assert.equal(await page.evaluate(()=>window.campaignProfile().level),29)
     assert.match(await page.innerText('.mbLocation'),/Mawdun Quarry.*30/)
     assert.match(await page.textContent('#mbWarnings'),/Medallion/)
     assert.doesNotMatch(await page.textContent('#mbWarnings'),/акт 3/)
@@ -292,6 +314,20 @@ async function run(browser) {
     assert.equal(requests.at(-1).name,name)
     console.log('Saved XML by nickname, reload and automatic update')
 
+    localMatch='filename'
+    level=20
+    await tick()
+    await page.locator('#mbAlert').filter({hasText:'Совпало только имя файла'}).waitFor()
+    await waitBuild(19)
+    await page.reload()
+    await waitBuild(19)
+    await page.locator('#mbAlert').filter({hasText:'Совпало только имя файла'}).waitFor()
+    assert.equal(await page.evaluate(()=>window.characterSnapshot().source.match),'hash')
+    localMatch='hash'
+    await tick()
+    await waitBuild(20)
+    console.log('A filename fallback cannot displace a confirmed hero, even on reload')
+
     await settings('#mbReplace')
     await page.fill('#mbCode',xml(20).replace('<Tree ', '<Notes>do-not-keep</Notes><Tree '))
     await page.click('#mbForm button[type=submit]')
@@ -301,6 +337,7 @@ async function run(browser) {
     await settings('#mbReplace')
     await page.click('#mbDemo')
     await waitBuild(17)
+    assert.equal(await page.evaluate(()=>window.campaignProfile()),null)
     await checkNoPoll()
     await waitBuild(20)
     console.log('Manual import kept only the clean XML and survived a demo preview')

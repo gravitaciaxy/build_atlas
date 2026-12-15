@@ -8,6 +8,10 @@ from poegraph.engine import _worker_stream
 from poegraph.leveling import passive_route
 from poegraph.leveling_examples import examples
 from poegraph.store import ROOT, connect, latest
+from poegraph.campaign_plans import campaign_plans
+from poegraph.drop_sources import drop_sources
+from poegraph.mechanic_review import mechanic_review
+from poegraph.market import market_report
 
 
 def verify_classes(report):
@@ -16,6 +20,18 @@ def verify_classes(report):
         classes = {row[0] for row in db.execute(
             "SELECT name FROM nodes WHERE sid=? AND kind='class'", (sid,))}
         samples = examples()
+        routes = campaign_plans(db, sid)["routes"]
+        if set(routes) != classes or any(len(r["stages"]) != 4 for r in routes.values()):
+            raise RuntimeError("Incomplete campaign plans")
+        if not drop_sources(db, sid, "unique:Ingenuity")["sources"]:
+            raise RuntimeError("Missing item sources")
+        if drop_sources(db, sid, "unique:Death Articulated")["wiki"]["source"] != "The Skittermind":
+            raise RuntimeError("Missing wiki data")
+        if mechanic_review(db, sid, key="inherited", limit=1)["matched"] < 6:
+            raise RuntimeError("Missing imported mechanic rules")
+        prices = market_report(db, sid, {})
+        if len(prices["catalogue"]) < 4 or len(prices["groups"]) != 24:
+            raise RuntimeError("Missing market snapshots")
         if not classes or classes != set(samples):
             raise RuntimeError("Demo coverage differs from the bundled classes")
         # Preserve the original Act 2 example used by item and optimizer checks.
@@ -25,7 +41,7 @@ def verify_classes(report):
             if base["className"] != hero or base["disabled"] or not base["stats"]["Life"]:
                 raise RuntimeError(f"{hero} could not be calculated in the bundled engine")
             proof = base["crosscheck"]
-            if proof["failed"] or len(proof["checks"]) < 30:
+            if proof["failed"] or len(proof["checks"]) < 45:
                 raise RuntimeError(f"{hero} failed the bundled formula checks")
             plan = adaptive_plan(db, sid, _prepare(xml), base)
             if not plan.get("supports") or len(plan["ranks"]) < 2:

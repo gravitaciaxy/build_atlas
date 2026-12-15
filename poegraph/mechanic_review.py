@@ -6,11 +6,14 @@ import re
 from threading import Lock
 
 from .build import CURRENT
+from .mechanic_inputs import annotate_inputs, categories, value_text
 from .store import REPO
 
 
 _KINDS = ("invalid", "flag", "code", "empty", "missing")
 _CHECKS = ("mapped", "mechanic", "outputs", "rule_args")
+_EVIDENCE = ("values", "corroborated", "conflicts", "described", "inherited", "contextFlags", "implicit",
+             "displayOnly", "handled", "overrides", "reference", "unknown")
 _ROOT = CURRENT.checkout / "src"
 _URL = f"{REPO}/blob/{CURRENT.revision}/src/"
 _DEFECT = "spell_damage_+%_per_10_int"
@@ -35,36 +38,47 @@ def _read(path):
         return []
 
 
-def _source_lines(rules):
+def _source_lines(rules, gaps):
     """Resolve local declarations within their owner AND stat set.
 
     The SQLite source for local rules points to the whole effect. Only accept
     a narrower link if the bundled file has the same owner, set and input ID.
     No part of the HTTP search key is ever used to open a file.
     """
-    anchors = {}
+    anchors, inputs, notes = {}, {}, {}
     paths = {source.partition(":")[0] for rule, source in rules.values()
              if rule["origin"] == "local" and _location(source)}
+    paths.update(source.partition(":")[0] for owner, _, _, _, source in gaps if owner and _location(source))
     for path in sorted(paths):
-        effect, group, in_sets, in_map = None, None, False, False
-        lines = _read(path)
+        effect, group, in_sets, in_map, role = None, None, False, False, None
+        indent, lines = "", _read(path)
         for i, line in enumerate(lines, 1):
             line = line.rstrip()
+            if line.lstrip("\t").startswith(('skills[', '}skills[')):
+                indent = line[:len(line) - len(line.lstrip("\t"))]
+            line = line.removeprefix(indent)
             if line.startswith(('skills[', '}skills[')):
                 found = re.match(r'^\}?skills\["([^"]+)"\]\s*=\s*\{', line)
                 effect = found[1] if found else None
-                group, in_sets, in_map = None, False, False
+                group, in_sets, in_map, role = None, False, False, None
+            elif line in ("\tqualityStats = {", "\taltQualityStats = {"):
+                role = line.split()[0]
             elif line == "\tstatSets = {":
                 in_sets = True
             elif line == "\t},":
-                in_sets = False
+                in_sets, role = False, None
+            elif role and effect and (found := re.match(r'^\t+(?:\{ )?"([^"]+)"', line)):
+                pos = int(group) if in_sets and group else None
+                inputs["skill:" + effect, pos, found[1], role] = _url(path, i)
             elif in_sets and effect:
                 if found := re.fullmatch(r"\t\t\[(\d+)\]\s*=\s*\{", line):
-                    group, in_map = found[1], False
+                    group, in_map, role = found[1], False, None
                 elif line == "\t\t\tstatMap = {":
                     in_map = True
+                elif line in ("\t\t\tstats = {", "\t\t\tconstantStats = {"):
+                    role = "indexed" if "stats =" in line else "constantStats"
                 elif line == "\t\t\t},":
-                    in_map = False
+                    in_map, role = False, None
                 elif group and in_map and (found := re.match(r'^\t{4}\["([^"]+)"\]\s*=\s*\{', line)):
                     key = f"mechanic_rule:local:skill:{effect}:{group}:{found[1]}"
                     if key in rules and rules[key][1].partition(":")[0] == path:
@@ -74,7 +88,16 @@ def _source_lines(rules):
                             if i >= len(lines) or not lines[i].strip().startswith(prefix):
                                 continue
                         anchors[key] = (_url(path, i, i + 1), "skill:" + effect, int(group))
-    return anchors
+                        if not mods and i < len(lines) and lines[i].strip().startswith("--"):
+                            notes[key] = lines[i].strip()
+    lines = _read("Data/SkillStatMap.lua")
+    for key, (rule, source) in rules.items():
+        if rule["origin"] != "shared" or rule["modifiers"] or not _location(source):
+            continue
+        n = int(source.split(":")[1])
+        if n < len(lines) and f'["{rule["stat"]}"]' in lines[n - 1] and lines[n].strip().startswith("--"):
+            notes[key] = lines[n].strip()
+    return anchors, inputs, notes
 
 
 def _verified(path, first, last, fragments):
@@ -115,7 +138,7 @@ def _load(db, sid):
         gaps.append((None, "stat:" + p["stat"] if p.get("stat") else key, key, {}, source))
     checks = dict(mapped=len(missing), mechanic=len(effects - usable),
                   outputs=len(defined - linked), rule_args=len(invalid))
-    anchors = _source_lines(rules)
+    anchors, inputs, notes = _source_lines(rules, gaps)
     alternatives = defaultdict(list)
     for key, (url, owner, group) in sorted(anchors.items()):
         p = rules[key][0]
@@ -147,6 +170,11 @@ def _load(db, sid):
                    statSet=group, label=context.get("label"), roles=context.get("inputs", []),
                    checks=flags, rule=key, source=_location(source), proof=None,
                    kind="missing")
+        for role in row["roles"]:
+            pos = None if role in ("qualityStats", "altQualityStats") else group
+            if anchor := inputs.get((effect, pos, stat, role)):
+                row.setdefault("inputSources", {})[role] = anchor
+                row.setdefault("inputSource", anchor)
         if key:
             p, where = rules[key]
             declaration = p.get("declaration")
@@ -158,6 +186,9 @@ def _load(db, sid):
                     row.update(source=defect, proof=constructor, description=description, proposal=_PROPOSAL)
             elif declaration in ({}, []):
                 row["kind"] = "empty"
+                if key in notes and p["origin"] == "shared":
+                    path, n = where.split(":")
+                    row["proof"] = _url(path, int(n), int(n) + 1)
             elif isinstance(declaration, dict) and declaration.get("skillFlag"):
                 row.update(kind="flag", declaration=row["proof"], proof=flag_code, skillFlag=declaration["skillFlag"])
         elif other_sets := [x for x in alternatives.get(stat, ()) if x[:2] != (effect, group)]:
@@ -166,9 +197,18 @@ def _load(db, sid):
             owner, number, other, url = min(other_sets, key=lambda x: (x[0] != effect, x))
             row.update(kind="code", proof=url, otherRule=other, otherEffect=owner, otherStatSet=number)
         rows.append(row)
+    annotate_inputs(db, sid, rows, rules, defined, notes, _read, _url, _verified)
+    evidence, unresolved = Counter(), Counter()
+    for row in rows:
+        row["evidence"] = categories(row)
+        evidence.update(row["evidence"])
+        if row["kind"] == "missing":
+            unresolved.update(row["evidence"])
     rows.sort(key=lambda r: (_KINDS.index(r["kind"]), r["name"], r["effect"] or "", r["statSet"] or 0))
     counts = Counter(r["kind"] for r in rows)
-    return dict(total=len(rows), counts={k: counts[k] for k in _KINDS}, checks=checks), rows
+    return dict(total=len(rows), counts={k: counts[k] for k in _KINDS}, checks=checks,
+                evidence={k: evidence[k] for k in _EVIDENCE},
+                missingEvidence={k: unresolved[k] for k in _EVIDENCE}), rows
 
 
 def _detail(row, english):
@@ -181,6 +221,25 @@ def _detail(row, english):
         return ("The arguments do not match the PoB constructor." if english else
                 "Аргументы объявления не соответствуют конструктору PoB.")
     if row["kind"] == "empty":
+        if row.get("handler") == "override":
+            return ("This local empty table masks the shared showAverage mapping. "
+                    "The final display mode is unverified." if english else
+                    "Пустая локальная таблица перекрывает общее правило showAverage. "
+                    "Итоговый режим отображения не проверен.")
+        if row.get("handler") == "displayOnly":
+            return ("PoB explicitly marks this empty rule as display only." if english else
+                    "В PoB прямо указано, что пустое правило предназначено только для отображения.")
+        if row.get("handler") == "cooldown":
+            number = row["handlerValue"]
+            return (f"PoB reads level.cooldown ({number:g} s) for the support and adds BASE CooldownRecovery. "
+                    "The display input is in milliseconds." if english else
+                    f"PoB берёт level.cooldown ({number:g} с) поддержки и добавляет BASE CooldownRecovery. "
+                    "Значение для показа задано в миллисекундах.")
+        if row.get("handler") == "barbs":
+            target = row["handlerEffect"]
+            return (f"PoB adds {target} as a separate triggered Thorns effect. The hit limit is unverified."
+                    if english else f"PoB добавляет {target} как отдельный срабатывающий эффект шипов. "
+                    "Расчёт ограничения числа ударов не подтверждён.")
         return ("statMap explicitly declares an empty table {}." if english else
                 "В statMap явно указана пустая таблица {}.")
     if row["kind"] == "flag":
@@ -192,10 +251,22 @@ def _detail(row, english):
             "PoB включает флаг при ненулевом входе." if row["proof"] else "Код применения не проверен.")
     if row["kind"] == "code":
         owner, number = row["otherEffect"], row["otherStatSet"]
+        if extra := row.get("inherited"):
+            field, op, value = extra["field"], extra["operation"], extra["value"]
+            return (f"PoB merges GlobalEffect from set {number}. At the sampled level and quality "
+                    f"the input to {op} {field} is {value:g}." if english else
+                    f"PoB учитывает GlobalEffect из набора {number}. При указанных уровне и качестве "
+                    f"вход для {op} {field} равен {value:g}.")
         return (f"{owner}, stat set {number}, defines a rule for this ID. Its applicability to the "
                 "selected stat set is unverified." if english else
                 f"Правило для этого ID есть в {owner}, набор {number}. "
                 "Применимость к выбранному набору не подтверждена.")
+    if flag := row.get("contextFlag"):
+        return (f"This set also declares baseFlags.{flag}. Its link to the input ID is unverified." if english else
+                f"В этом наборе также указан baseFlags.{flag}. Связь флага с входным ID не подтверждена.")
+    if row.get("meaning"):
+        return ("The text describes the input. Its calculation rule is unverified." if english else
+                "Найдено описание входа. Правило его применения в расчёте не подтверждено.")
     return ("No verified rule for this input and stat set." if english else
             "Для этого входа и набора нет подтверждённого правила.")
 
@@ -225,10 +296,13 @@ def mechanic_review(db, sid, *, key="", offset=0, limit=40, in_english=False):
         rows = [r for r in rows if r["kind"] == key]
     elif key in _CHECKS:
         rows = [r for r in rows if key in r["checks"]]
+    elif key in _EVIDENCE:
+        rows = [r for r in rows if key in r["evidence"]]
     elif key:
         rows = [r for r in rows if key in (r["id"], r["name"], r["effect"], r["rule"])]
     page = deepcopy(rows[offset:offset + limit])
     for row in page:
         row["detail"] = _detail(row, in_english)
+        row["valueText"] = value_text(row, in_english)
     return dict(available=True, **deepcopy(summary), matched=len(rows), offset=offset,
                 more=offset + limit < len(rows), rows=page)

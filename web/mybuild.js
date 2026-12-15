@@ -171,9 +171,11 @@
       notify()
     }finally{status('');render()}
   }
+  window.campaignProfile = () => s.accepted?.demo ? null : s.accepted?.base || null
   window.personalExport = () => {
     const b=s.accepted, a=b?.base
     return {build:b?.build||'', className:a?.className, demo:b?.demo||false,linkedFile:!!b?.linkedFile,fileDigest:b?.fileDigest||'',
+      sourceLevel:b?.progress?.sourceLevel??a?.level,
       label:a?`${a.className} · ${levelText(a.level)} · ${a.skill}`:''}
   }
   window.personalSourceBuild=()=>s.accepted?.sourceBuild||s.accepted?.build||''
@@ -198,6 +200,7 @@
       `Client.txt · ${location||'Уровень из игры, локация не подтверждена'}`
     root.hidden=false
     root.innerHTML=`<div class="mbLocation">${state}</div>
+      ${following&&progressErrors.has(b)?'<p id="mbProgressError" class="warm" role="status">Не удалось проверить уровень и локацию. Показаны последние сохранённые данные. Повторю проверку автоматически.</p>':''}
       ${fromLog&&p.sourceLevel!==p.playerLevel?`<div class="mbStale">Дерево, камни и вещи из PoB · ${levelText(p.sourceLevel)}. Если они изменились, дождись автообновления или повтори импорт.</div>`:''}
       <details id="mbHistory" ${open?'open':''}><summary>Уровень и локация${p?.recent.length?' · история':''}</summary>
       ${fromLog?`<p>Герой · ${levelText(p.playerLevel)} · Client.txt · ${esc(p.levelAt)}</p>
@@ -222,6 +225,7 @@
     return setPersonalBuild(window.personalSourceBuild(),{fromCharacter:true,character,
       refresh:true,follow,shouldApply:()=>s.accepted===b&&!window.characterImportBusy()})
   }
+  const progressErrors=new WeakSet()
   let observed,trackerVersion,checking=false,retryAt=0
   window.refreshGameProgress=async version=>{
     const b=s.accepted,source=gameSource(window.characterSnapshot()?.source)
@@ -235,13 +239,20 @@
       if(['playerLevel','enemyLevel','penalty'].some(k=>p[k]!== (b.progress?.[k]??null))){
         const ok=await window.pollPersonalSource(()=>updateFromGame(b,true),()=>false)
         if(!ok){retryAt=Date.now()+5000;return}
-      }else if(JSON.stringify(p)!==JSON.stringify(b.progress)){
+      }else if(progressErrors.has(b)||JSON.stringify(p)!==JSON.stringify(b.progress)){
+        progressErrors.delete(b)
         b.progress=p
         renderProgress(b)
       }
       observed=s.accepted
       trackerVersion=version
-    }catch{retryAt=Date.now()+10000}
+    }catch{
+      if(s.accepted===b&&b.followGame!==false){
+        progressErrors.add(b)
+        renderProgress(b)
+        retryAt=Date.now()+10000
+      }
+    }
     finally{checking=false}
   }
 

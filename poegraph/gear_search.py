@@ -1,4 +1,4 @@
-"""Batch the entire supplied equipment space while the passive tree stays fixed."""
+"""Batch the full product of submitted equipment and optional passive changes."""
 from decimal import Decimal
 from itertools import chain, islice, product
 import math
@@ -16,14 +16,14 @@ _guard = threading.Lock()
 _jobs = {}
 
 
-def _space(items, budget):
+def _space(items, budget, allow_empty=False):
     """Partition the exact Cartesian product by the text PoB actually receives.
 
     The engine only sees slot and item, never row number or price. Reuse an
     evaluation only within this run, for identical ordered swaps in the same
     build and both identical encounters. Keep each row's own exact price.
     """
-    choices, groups, prices = opt._gear_options(items)
+    choices, groups, prices = opt._gear_options(items, allow_empty=allow_empty)
     slots = {choices[g[1]-1]["slot"]: g for g in groups}
     aliases, canonical = {}, {}
     for i, choice in enumerate(choices, 1):
@@ -43,7 +43,7 @@ def _space(items, budget):
                                  planned=total-over, unique=len(unique))
 
 
-def _review(rows, originals, objective, minima, strict):
+def _review(rows, originals, objective, minima, strict, move=None, limit=None):
     """Separate known constraint violations from missing or unreliable evidence."""
     reasons, warnings = [], []
     uncertain = False
@@ -53,9 +53,12 @@ def _review(rows, originals, objective, minima, strict):
         if row.get("error"):
             # Even a slot error can depend on the order in which PoB applies
             # replacements. Do not claim that all such sets are impossible.
-            uncertain = True
+            # A node that cannot be taken after the requested refund is
+            # a known impossible move, as opposed to a failed gear import.
+            uncertain |= not (move and move.get("refund") and row["error"] == "passive")
         else:
-            fixed = opt.optimizer_tree.verify({}, base, row, base["passives"]["spent"])
+            fixed = opt.optimizer_tree.verify({"tree": move} if move else {}, base, row,
+                                              base["passives"]["spent"] if limit is None else limit)
             if any(row.get(k) != base.get(k) for k in ("mainGroup", "groupSkill", "className", "ascendancy")):
                 fixed.append("Изменилась группа умения или класс.")
             issues.extend(fixed)
@@ -75,8 +78,9 @@ class _Ranking:
         self.counts = dict(evaluated=0, accepted=0, rejectedCount=0, unresolved=0,
                            engineRuns=0, cacheHits=0, warningCount=0)
 
-    def add(self, variants, rows, originals, objective, minima, strict):
-        reasons, warnings, uncertain = _review(rows, originals, objective, minima, strict)
+    def add(self, variants, rows, originals, objective, minima, strict, move=None, limit=None):
+        reasons, warnings, uncertain = _review(rows, originals, objective, minima, strict, move, limit)
+        details = {"tree": move} if move else {}
         n = len(variants)
         counts = self.counts
         counts["evaluated"] += n
@@ -92,7 +96,7 @@ class _Ranking:
             # Show unscored sets first, then a sample of constraint failures.
             for ids, cost in variants[:_LIMIT]:
                 self.rejected.append(dict(ids=list(ids), cost=float(cost), warnings=warnings,
-                                          reasons=reasons, unresolved=unresolved))
+                                          reasons=reasons, unresolved=unresolved, **details))
             self.rejected.sort(key=lambda r: not r["unresolved"])
             del self.rejected[_LIMIT:]
             return
@@ -100,11 +104,13 @@ class _Ranking:
         values = [row["stats"][objective] for row in rows]
         score = min(values)
         for ids, cost in variants:
-            key = (-score, cost, len(ids), ids)
+            path = move.get("path", [move["target"]]) if move else []
+            key = (-score, cost, bool(move and "refund" in move), len(path), len(ids), ids,
+                   tuple(node["id"] for node in path), move.get("refund", {}).get("id", 0) if move else 0)
             if len(self.best) == _LIMIT and key >= self.best[-1][0]:
                 continue
             entry = dict(ids=list(ids), cost=float(cost), warnings=warnings,
-                         values=values, score=score, scenarios=rows)
+                         values=values, score=score, scenarios=rows, **details)
             self.best.append((key, entry))
             self.best.sort(key=lambda pair: pair[0])
             del self.best[_LIMIT:]
@@ -112,7 +118,7 @@ class _Ranking:
     def ranked(self):
         # A lower-ranked candidate cannot dominate any earlier candidate.
         cheapest = Decimal("Infinity")
-        for (_, cost, _, _), row in self.best:
+        for (_, cost, *_), row in self.best:
             row["frontier"] = cost < cheapest
             cheapest = min(cheapest, cost)
             yield row
@@ -148,15 +154,26 @@ class _Job:
         finally:
             self.engine.release()
 
-    def search(self, xml, other, choices, unique, objective, minima, strict, enemy):
+    def search(self, xml, other, choices, unique, objective, minima, strict, enemy, tree=None):
         ranking = _Ranking()
-        batches = iter(unique.values())
+        moves = [None]
+        if tree:
+            snapshot = self.run(xml, b"", [], [{"ids": []}], scan=tree.get("depth", 1))[0][0]
+            moves = opt.optimizer_tree.search_moves(tree, snapshot)
+            with _guard:
+                self._check()
+                self.status["trees"] = len(moves)
+                for key in ("total", "overBudget", "planned", "unique"):
+                    self.status[key] *= len(moves)
+        # Do not materialise the potentially large Cartesian product.
+        batches = ((move, variants) for move in moves for variants in unique.values())
         size = min(_BATCH, opt.MAX_EVALUATIONS) // self.status["scenarios"]
         originals = None
         while batch := list(islice(batches, size)):
             # product() yields all zeroes first. Prepend the saved original
             # logically when scoring subsequent batches, never their first row.
-            plans = [{"ids": list(variants[0][0])} for variants in batch]
+            plans = [{"ids": list(variants[0][0]), **({"tree": move} if move else {})}
+                     for move, variants in batch]
             try:
                 rows = self.run(xml, other, choices, plans)
             except opt._BatchTimeout:
@@ -173,8 +190,9 @@ class _Job:
                 if (plans[0]["ids"] or any(s.get("error") for s in originals)
                         or other and originals[1].get("enemy") != enemy):
                     raise ValueError("Не удалось воспроизвести условия боя в PoB.")
-            for variants, scenarios in zip(batch, rows, strict=True):
-                ranking.add(variants, scenarios, originals, objective, minima, strict)
+            for (move, variants), scenarios in zip(batch, rows, strict=True):
+                ranking.add(variants, scenarios, originals, objective, minima, strict, move,
+                            tree["limit"] if tree else None)
             with _guard:
                 self.status.update(ranking.counts)
                 self._check()
@@ -217,14 +235,24 @@ class _Job:
 
 def _start(request, engine):
     if not isinstance(request, dict) or set(request) - {
-            "build", "items", "budget", "minima", "objective", "enemy", "strict"}:
+            "build", "items", "budget", "minima", "objective", "enemy", "strict", "tree"}:
         raise ValueError(_BAD)
     xml, objective, minima, strict, enemy = opt._settings(request)
     other = opt._alternative(xml, enemy)
-    choices, unique, space = _space(request.get("items"), opt._cost(request.get("budget")))
+    tree = request.get("tree")
+    if tree is not None:
+        if (not isinstance(tree, dict) or set(tree) - {"mode", "limit", "target", "refund", "depth"}
+                or tree.get("mode") not in ("add", "swap") or type(tree.get("limit")) is not int
+                or any(type(tree[k]) is not int for k in ("target", "refund", "depth") if k in tree)
+                or not 1 <= tree.get("depth", 1) <= (6 if tree["mode"] == "add" else 1)
+                or "refund" in tree and tree["mode"] != "swap"):
+            raise ValueError(_BAD)
+    choices, unique, space = _space(request.get("items"), opt._cost(request.get("budget")), bool(tree))
+    if tree:
+        space["trees"] = 0
     job = _Job(engine, space, 1 + bool(other))
     thread = threading.Thread(target=job.worker, daemon=True, name="gear-search",
-                              args=(xml, other, choices, unique, objective, minima, strict, enemy))
+                              args=(xml, other, choices, unique, objective, minima, strict, enemy, tree))
     thread.start()
     return job
 

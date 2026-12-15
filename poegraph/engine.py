@@ -130,17 +130,21 @@ local function operands(player)
         fakeHit=flags.fakeHit, combined=skill.skillData.combinesHitsWhenDualWielding,
     }
 end
-local function snapshot(warnings)
-    local tab = build.itemsTab
-    local env = build.calcsTab.mainEnv
-    local skill = env.player.mainSkill
+local function numericStats(output)
     local stats = {}
     for _, key in ipairs(fields) do
-        local value = env.player.output[key == 'ManaCostPerSecond' and 'ManaPerSecondCost' or key]
+        local value = output[key == 'ManaCostPerSecond' and 'ManaPerSecondCost' or key]
         if type(value) == 'number' and math.abs(value) < math.huge then
             stats[key] = value
         end
     end
+    return stats
+end
+local function snapshot(warnings)
+    local tab = build.itemsTab
+    local env = build.calcsTab.mainEnv
+    local skill = env.player.mainSkill
+    local stats = numericStats(env.player.output)
     local items = setmetatable({}, {__jsontype='object'})
     local weaponTypes = setmetatable({}, {__jsontype='object'})
     local selected, allocated = setmetatable({}, {__jsontype='object'}), {}
@@ -370,6 +374,172 @@ return json.encode({before=before, after=after, warnings=warnings})
 _BATCH = _EQUIPMENT + b"""
 local xml, other, raw = ...
 local job = assert(json.decode(raw))
+if job.trade then
+    if not loadOriginal(xml) then return json.encode({error='load'}) end
+    local trade, warnings = job.trade, {}
+    local before, tab = snapshot(warnings), build.itemsTab
+    local calculate = build.calcsTab:GetMiscCalculator()
+    if trade.preview then
+        -- Rank templates in isolation. Never add them to the item set, and
+        -- leave final eligibility and scores to the full equipment reruns.
+        local minima = trade.minima or {}
+        local fullDPS = trade.objective == 'FullDPS' or minima.FullDPS ~= nil
+        local headers = {str=true, dex=true, int=true, strength=true, dexterity=true, intelligence=true}
+        local function estimate(row)
+            local slot = weaponSetSlotName(row.slot, before.weaponSet)
+            if not tab.slots[slot] then return false end
+            local item = new('Item'):Item(row.item)
+            if not item.base or (item.requirements.level or 0) > before.level
+                or not tab:IsItemValidForSlot(item, slot)
+                or (row.slot:match('^Weapon') and item.base.type ~= before.weaponTypes[row.slot]) then
+                return false
+            end
+            if trade.strict then
+                local unsupported = {}
+                checkMods(item, row.slot, unsupported)
+                for _, mod in ipairs(unsupported) do
+                    -- Match calculator._mod_warnings for clipboard requirements.
+                    if not headers[mod.line:lower():match('^(%a+):%s*%d+$')] then return false end
+                end
+            end
+            local output = calculate({repSlotName=slot, repItem=item}, fullDPS)
+            local function below(key, floor)
+                local have = output[key]
+                return type(have) == 'number' and type(floor) == 'number' and have < floor
+            end
+            for _, attr in ipairs({'Str', 'Dex', 'Int'}) do
+                if below(attr, output['Req'..attr]) then return false end
+            end
+            for key, floor in pairs(minima) do
+                if below(key, floor) then return false end
+            end
+            local value = output[trade.objective]
+            if type(value) == 'number' and math.abs(value) < math.huge then return value end
+            return false
+        end
+        local preview = {}
+        for i, row in ipairs(trade.preview) do
+            local ok, value = pcall(estimate, row)
+            preview[i] = ok and value or false
+        end
+        return json.encode({before=before, preview=preview})
+    end
+    -- Load the pinned stat IDs directly. The desktop InitMods fallback can
+    -- download/write files and must never run inside the local worker.
+    local modData = LoadModule('Data/QueryMods')
+    -- On Windows clock() measures wall time since process startup. Reserve
+    -- the last ten seconds of the worker for removals and JSON serialization.
+    local function expired() return os.clock() >= 50 end
+    local labels = {}
+    if trade.slots then
+        for _, group in ipairs({'Explicit', 'Implicit', 'Corrupted'}) do
+            for _, entry in pairs(modData[group]) do
+                labels[entry.tradeMod.id] = entry.tradeMod.text
+            end
+        end
+    end
+    -- StartQuery defaults to a Diamond jewel when no item is equipped. Give
+    -- only the generator a level-appropriate base, never equip a placeholder.
+    local function emptyBase(category)
+        local stats, defence = before.stats, 'Armour'
+        if trade.objective == 'EnergyShield' or (stats.Int or 0) > math.max(stats.Str or 0, stats.Dex or 0) then
+            defence = 'Energy Shield'
+        elseif (stats.Dex or 0) > (stats.Str or 0) then
+            defence = 'Evasion'
+        end
+        -- Regular armour bases are grouped by defence. Jewellery has no subtype.
+        local bases = data.itemBaseLists[category .. ': ' .. defence] or data.itemBaseLists[category]
+        for _, base in ipairs(bases or {}) do
+            if not base.base.tags.not_for_sale and ((base.base.req or {}).level or 1) <= before.level then
+                return base.name
+            end
+        end
+    end
+    local function search(row)
+        local slot = tab.slots[weaponSetSlotName(row.slot, before.weaponSet)]
+        local item = slot and tab.items[slot.selItemId]
+        row.empty = not item
+        if not item and (not trade.slots or not slot or row.slot:match('^Weapon')) then return 'empty' end
+        row.category = item and item.base.type or row.slot:gsub(' %d$', '')
+        row.rarity = item and item.rarity
+        if trade.slots then
+            -- A nil repItem removes only this slot in PoB's transient pass.
+            row.without = item and numericStats(calculate({repSlotName=slot.slotName})) or before.stats
+            if expired() then return 'timeout' end
+        end
+        local generator = new('TradeQueryGenerator')
+        function generator:InitMods() self.modData = modData end
+        generator:TradeQueryGenerator(tab.tradeQuery)
+        generator.tradeTypeIndex = 1 -- PoB instant buyout (securable)
+        if not item then
+            local base = emptyBase(row.category)
+            if not base then return 'unsupported' end
+            generator.itemsTab = {build=build, items={[slot.selItemId]={baseName=base}}}
+        end
+        generator.requesterCallback = function(_, result, err)
+            if not err then row.query = result end
+        end
+        generator:StartQuery(slot, {
+            statWeights={{stat=trade.objective, weightMult=1}},
+            maxPrice=trade.budget, maxPriceType=trade.currency,
+            maxLevel=before.level, includeMirrored=true, includeCorrupted=true,
+        })
+        generator.itemsTab = tab
+        local ctx = generator.calcContext
+        if not ctx.co then return 'unsupported' end
+        if trade.slots then
+            -- GetTime() is a no-op in headless mode, so PoB's coroutine
+            -- may never yield. Check the deadline between individual mods.
+            ctx.calcFunc = function(override)
+                if expired() then error('timeout', 0) end
+                return calculate(override, trade.objective == 'FullDPS')
+            end
+        end
+        if not item and ctx.baseStatValue >= data.misc.maxStatIncrease * 1000 then
+            -- A blank base can already hit PoB's ratio cap (e.g. first ES
+            -- armour). Compare affixes to that blank base in this case.
+            ctx.baseOutput = ctx.calcFunc({repSlotName=slot.slotName, repItem=ctx.testItem})
+            ctx.baseStatValue = 1000
+        end
+        -- Reject a failed coroutine rather than returning partial weights.
+        while coroutine.status(ctx.co) ~= 'dead' do
+            local ok, err = coroutine.resume(ctx.co, generator)
+            if not ok then error(err, 0) end
+        end
+        generator:FinishQuery()
+        if not row.query then return 'weights' end
+        if not trade.slots then return end
+        if not item then row.query.stats[1].value.min = 0 end
+        local seen = {}
+        for _, filter in ipairs(row.query.stats[1].filters) do
+            local label = labels[filter.id]
+            if label and not seen[label] and filter.value.weight > 0 then
+                row.mods[#row.mods+1], seen[label] = label, true
+                if #row.mods == 5 then break end
+            end
+        end
+    end
+    if not trade.slots then
+        local row = {slot=trade.slot}
+        local err = search(row)
+        if err then return json.encode({error=err}) end
+        return json.encode({query=row.query, category=row.category, before=before})
+    end
+    local rows = {}
+    for _, name in ipairs(trade.slots) do
+        local row = {slot=name, mods={}}
+        local depth = #main.popups
+        local ok, err = pcall(search, row)
+        if ok then
+            row.error = err
+        else
+            while #main.popups > depth do main:ClosePopup() end
+            row.error, row.query = err == 'timeout' and 'timeout' or 'failed', nil
+        end
+        rows[#rows+1] = row
+    end
+    return json.encode({before=before, warnings=warnings, slots=rows})
+end
 -- Restrict one-step search to standard, shared, single-choice nodes.
 local function ordinary(node, allowAttribute, ascendancy)
     return node and (node.type == 'Normal' or node.type == 'Notable')
@@ -414,6 +584,33 @@ local function passives(scan)
         local function byId(a,b) return a.id < b.id end
         table.sort(result.targets, byId)
         table.sort(result.refunds, byId)
+        -- Build the neighbourhood once. Only PoB can tell us which regular
+        -- nodes are available in this particular export, including jewels.
+        if type(scan) == 'number' and scan > 1 then
+            local frontier, seen = {}, {}
+            result.neighbours = {}
+            for _, item in ipairs(result.targets) do
+                frontier[#frontier+1] = spec.nodes[item.id]
+                seen[item.id] = true
+            end
+            for distance=2,scan do
+                local nextNodes = {}
+                for _, node in ipairs(frontier) do
+                    local children = {}
+                    for _, linked in ipairs(node.linked) do
+                        if ordinary(linked) and not linked.alloc then
+                            children[#children+1] = describe(linked)
+                            if not seen[linked.id] then
+                                nextNodes[#nextNodes+1] = linked
+                                seen[linked.id] = true
+                            end
+                        end
+                    end
+                    result.neighbours[tostring(node.id)] = children
+                end
+                frontier = nextNodes
+            end
+        end
     end
     return result
 end
@@ -425,10 +622,13 @@ local function changeTree(move)
         if not refundable(node) then return false end
         spec:DeallocNode(node)
     end
-    local node = spec.nodes[move.target]
-    if not accessible(node) then return false end
-    spec:AllocNode(node)
-    return node.alloc and node.connectedToStart
+    for _, id in ipairs(move.path or {move.target}) do
+        local node = spec.nodes[id]
+        if not accessible(node) then return false end
+        spec:AllocNode(node)
+        if not (node.alloc and node.connectedToStart) then return false end
+    end
+    return true
 end
 local function evaluate(source, ids, move, layout)
     -- Reload for each proposal, including its original equipment and config.

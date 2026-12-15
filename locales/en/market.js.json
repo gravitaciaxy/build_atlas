@@ -1,4 +1,5 @@
 {
+  "Найти замены для билда →": "Find gear upgrades →",
   "Фрагменты": "Fragments",
   "Кости Бездны": "Abyssal Bones",
   "Неогранённые камни": "Uncut Gems",
@@ -171,5 +172,13 @@
   "Ещё не взяты значимые и ключевые узлы ·": "Unallocated notables and keystones ·",
   "Камни из гайда вне активных групп ·": "Guide gems outside enabled groups ·",
   "Сравнение с конечным деревом. Порядок прокачки и совместимость камней проверяй в": "This is an endgame tree. Check leveling order and gem compatibility in",
-  "«Моём билде»": "My build"
+  "«Моём билде»": "My build",
+  "Собираю цены ·": "Collecting prices ·",
+  "Не удалось собрать все категории. Предыдущий снимок сохранён.": "Some categories could not be collected. The previous snapshot is still available.",
+  "Следующая проверка доступна с": "Next check available from",
+  "В архив попадает только полный снимок всех категорий.": "The archive only saves complete snapshots across all categories.",
+  "Открыть новый снимок": "Open new snapshot",
+  "Обновить цены": "Update prices",
+  "Собирать цены раз в 6 часов, пока приложение открыто": "Collect prices every 6 hours while the app is open",
+  "poe.ninja · Только общие цены лиги. Снимки хранятся на этом компьютере.": "poe.ninja · Public league prices only. Snapshots stay on this computer."
 }

@@ -219,7 +219,7 @@ async function graph(parts,req){
       <a class="btn" href="${go('mechanic:Blood Ground')}">Blood Ground</a>`:''}
       ${sid===cur.sid?`<a class="btn" href="${go('budget:passive_points')}">Очки кампании</a>`:''}
       ${snap.counts.gem?`<a class="btn" href="${go('skill:ArcPlayer',sid)}">Проверить поддержки</a>
-      <a class="btn" href="${go('base:Ruby Ring',sid)}">Крафт</a>`:''}
+      <a class="btn" id="openCraft" href="${go('base:Ruby Ring',sid)}?craft=1">Крафт</a>`:''}
       ${snap.counts.atlas_passive?`<a class="btn" href="${go('catalog:atlas',sid)}">Атлас</a>`:''}
       ${snap.counts.waystone?`<a class="btn" href="${go('catalog:waystones',sid)}">Карты и боссы</a>`:''}</div>
     <div class="graph"><aside class="panel"><input type="search" aria-label="Поиск по названию" id="find" placeholder="Например, Charged Slash" value="${esc(q)}">
@@ -228,7 +228,7 @@ async function graph(parts,req){
     <section class="panel"><div class="eyebrow">${types[n.kind]}</div><h2>${esc(n.name)}</h2>
     <div class="sub">${sourceLink(n.source)}</div>
     ${n.kind==='passive'?'<p class="sub">↔ Соседство в дереве. Доступность пути зависит от класса и условий узла.</p>':''}
-    <div class="mtop">${describe(n)}</div>${nodeTools(n)}${mechanicsPanel(n)}${network(n,links)}
+    <div class="mtop">${describe(n)}</div>${acquisitionPanel(n.acquisition)}${nodeTools(n)}${mechanicsPanel(n)}${network(n,links)}
     <div class="bet"><h3>Все связи · ${num(links.length)}</h3><input type="search" id="filter" aria-label="Фильтр связей" placeholder="Фильтр связей"></div>
     <div class="relations mtop" id="links"></div>
     <details class="mtop"><summary>Исходные данные и параметры</summary><pre>${esc(JSON.stringify({id:n.id,...n.props},null,2))}</pre></details>
@@ -238,6 +238,16 @@ async function graph(parts,req){
   mountMechanics(n,req)
   $('#rawLinks').ontoggle=e=>{if(e.target.open)e.target.querySelector('pre').textContent=JSON.stringify(links,null,2)}
   $('#version').onchange=e=>{location.hash='#graph/'+e.target.value}
+  const craft=$('#openCraft')
+  if(craft)craft.onclick=event=>{
+    const panel=$('#poolPanel')
+    if(panel&&craft.hash===location.hash&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey){
+      event.preventDefault()
+      panel.open=true
+      panel.scrollIntoView({block:'start'})
+      panel.querySelector('summary')?.focus({preventScroll:true})
+    }
+  }
   let timer
   $('#find').oninput=e=>{
     q=e.target.value

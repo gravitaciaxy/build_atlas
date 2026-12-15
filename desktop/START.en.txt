@@ -44,6 +44,12 @@ Build Atlas remembers your choice on this computer.
    and every six hours after that. You can turn off automatic checks
    in Releases. The request excludes game files, builds and local paths.
 
+6. In My Build, change your goal to Campaign to see four Build Atlas
+   stages for your class. In the optimizer, inspect adjacent passives
+   and enter your point budget. Full search compares gear and passives
+   together. Under Market, update prices to collect a league snapshot
+   from poe.ninja. Six-hour updates are optional while the app is open.
+
 Closing the main window stops the tracker, overlay and local server.
 To update, close the app, download the new ZIP and extract it to a
 different folder.

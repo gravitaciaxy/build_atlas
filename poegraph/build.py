@@ -11,6 +11,7 @@ from .atlas import import_atlas
 from .archive_items import import_archive_items
 from .archive_craft import import_archive_craft
 from .archive_world import import_archive_world
+from .archive_world_01 import import_archive_world_01
 from .mechanics import import_mechanics
 from .catalog import import_catalog
 from .craft import import_craft
@@ -99,14 +100,16 @@ def assemble(release):
     src = prepare(release)
     g = Graph()
     if release in EARLY:
-        # Version-matched Lua tables only. The later tree re-exports remain
-        # distinct observations and cannot supply missing early values.
+        # Never backfill from later tree re-exports. The missing 0.1 areas
+        # are taken from dated exports that predate this PoB revision.
         data = src / "Data"
         import_tree(g, src, release.tree, runtime())
         import_skills(g, data, runtime(), archive=True)
         import_archive_items(g, data, runtime())
         link_domains(g)
         import_archive_world(g, data, runtime())
+        if release.game == "0.1":
+            import_archive_world_01(g)
         import_skillstats(g, data, runtime())
         import_archive_craft(g, data, runtime())
         import_mechanics(g)
@@ -167,6 +170,8 @@ def ready():
                             "map_mod","cost"]
             if rel == CURRENT:
                 required.extend(["game_mod","external_effect","world_record","guide","db_card"])
+            if rel.game == "0.1":
+                required.extend(["world_record", "world_area", "monster_pack"])
             for kind in required:
                 if not db.execute("SELECT 1 FROM nodes WHERE sid=? AND kind=? LIMIT 1", (row[0],kind)).fetchone():
                     return False

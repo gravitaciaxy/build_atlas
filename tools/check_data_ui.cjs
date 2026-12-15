@@ -35,6 +35,14 @@ const base='http://127.0.0.1:'+port
     await fits('audit')
     await click('#ruleNext')
     await page.locator('#rulePrev').waitFor()
+    for(const key of ['inherited','conflicts','implicit','unknown']){
+      const filter='#rulePages [data-kind='+key+']'
+      await click(filter)
+      await page.locator(filter+'[aria-pressed=true]').waitFor()
+      await click('#rulePages details summary')
+      assert(await page.locator('#rulePages details').first().locator('a[href^="https:"]').count()>0)
+      await fits(key)
+    }
     console.log('RULES_OK')
     const {snapshots}=await (await page.request.get(base+'/api/overview')).json()
     assert.equal(snapshots.length,11)

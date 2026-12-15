@@ -289,12 +289,32 @@
       else if(mode==='account')row=await apiAccount('pull',{name,previous})
       else row=await importJSON(file)
       if(!valid())return
+      // While PoB rewrites a file the only remaining match can be an
+      // unrelated XML named after the character. Never silently lose identity.
+      if(same&&mode==='local'&&old.match==='hash'&&row.match!=='hash'){
+        if(poll)return message('Ник в XML больше не подтверждён. Совпало только имя файла. Сохранён прежний билд. Повторю проверку.','warn')
+        if(!window.confirm('Ник в XML больше не подтверждён. Заменить билд по одному имени файла?'))return
+      }
+      if(same&&index===null&&(mode==='last'||mode==='account')&&row.build){
+        // Compare two character snapshots. A game level overlaid on the
+        // calculator or a planned level from a saved XML is not a snapshot.
+        const previousLevel=window.personalExport().sourceLevel
+        if(Number.isInteger(row.level)&&row.level<previousLevel){
+          if(poll)return message('В новом ответе уровень ниже предыдущего. Сохранён прежний билд. Повторю проверку.','warn')
+          if(!window.confirm('В новом ответе уровень ниже предыдущего. Заменить сохранённый билд?'))return
+        }
+      }
       // The digest covers clean XML only. Import metadata can change while
       // the actual tree and gear stay identical.
       if(mode==='local'&&previous&&previous===row.digest&&!row.build&&row.match!==old.match)
         row.build=window.personalSourceBuild()
       if(!row.build){
         if(!previous||previous!==row.digest)throw new Error('Нет данных для импорта.')
+        if(mode==='local'&&(old.file!==row.file||old.matches!==row.matches)){
+          Object.assign(old,{file:row.file,matches:row.matches})
+          redraw=true
+          window.savePersonalBuild()
+        }
         if(mode==='last'&&old.sourceTime!==row.sourceTime){
           // A fresh PoB response may contain the same build. Keep the pending
           // skill selection and the last calculation intact.
@@ -302,6 +322,8 @@
           showSourceTime(row.sourceTime)
           window.savePersonalBuild()
         }
+        if(mode==='last'&&window.campaignProfile()?.level>window.personalExport().sourceLevel)
+          return message('В Client.txt уровень выше, чем в последнем ответе PoB. Для обновления дерева и вещей нажми Sync в PoB или дождись следующего автообновления.','warn')
         message((mode==='last'?'Файл PoB проверен в ':'Проверено в ')+time()+'. Изменений нет.','ok')
         return
       }

@@ -66,6 +66,37 @@ function graphVocabulary(){
     SUGGESTS_NEXT_ROUTE:'Переход по гайду',HAS_SIGNAL:'Реплика',HINTS_AT_STEP:'Признак выполнения шага'
   })
 }
+function acquisitionPanel(a){
+  if(!a)return ''
+  const src=(url,name)=>typeof url==='string'&&url.startsWith('https://')?textLink(url,name):esc(name)
+  const methods={drop:'Выпадение',encounter:'Встреча',chest:'Сундук',exchange:'Обмен',
+    runeforging:'Runeforging',corruption:'Осквернение',sacrifice:'Жертвоприношение'}
+  const wiki=a.wiki
+  const wikiLabels={'Hidden cave altar':'Алтарь в скрытой пещере',
+    'Lichborn exiles':'Изгнанники Lichborn',
+    'Monsters possessed by an Azmeri spirit':'Монстры, одержимые духом Азмери'}
+  return `<section class="note mtop" id="acquisition">
+    <h3>Как получить предмет</h3>
+    ${a.status==='unobtainable'?'<p class="warm">PoB помечает предмет как недоступный для получения.</p>':''}
+    ${a.status==='unknown'&&!wiki?.method?'<p>Источник получения в этом снимке не указан.</p>':''}
+    ${wiki?`<div class="mtop" id="wikiDrop">
+      <p>${src(wiki.url,'PoE 2 Wiki')} · ${esc(String(wiki.revisedUtc).slice(0,10))}</p>
+      ${wiki.method?`<p>${esc(methods[wiki.method]||wiki.method)}${wiki.source?' · '+esc(wikiLabels[wiki.source]||wiki.source):''}${wiki.area?' · '+esc(wiki.area):''}</p>`:''}
+      ${wiki.inputs?.length?`<p>${wiki.method==='corruption'?'Один из вариантов · ':'Потребуется · '}${wiki.inputs.map(esc).join(' · ')}</p>`:''}
+      ${wiki.dropLevel!=null?`<p>Уровень выпадения по данным вики · ${num(wiki.dropLevel)}</p>`:''}
+      <p class="small">Версия статьи может отличаться от текущего патча. Проверь условия по ссылке.</p>
+    </div>`:''}
+    ${a.requiredLevel!=null?`<p>Уровень для экипировки · ${num(a.requiredLevel)}</p>`:''}
+    ${a.dropLevel!=null?`<p>Уровень выпадения по таблице · ${num(a.dropLevel)}</p>`:''}
+    ${(a.sources||[]).map(row=>`<p>${row.kind==='transformation'?'Возможное превращение через Verisium из':'Источник'} · ${src(row.url,row.name)}
+      ${row.area?' · '+esc(row.area):''}${row.condition&&row.kind!=='transformation'?' · '+esc(row.condition):''}</p>`).join('')}
+    ${a.leagues?.length?`<p>Лиги · ${a.leagues.map(esc).join(' · ')}</p>`:''}
+    ${(a.bases||[]).map(b=>`<p>${src(b.url,b.name)}${b.condition?' · '+esc(b.condition):''}
+      ${b.dropLevel==null||a.dropLevel===b.dropLevel?'':' · Уровень выпадения базы · '+num(b.dropLevel)}
+      ${b.releaseState?' · '+esc(b.releaseState):''}${b.hidden?' · Скрытая запись':''}</p>`).join('')}
+    <p class="small">Уровень базы не гарантирует выпадение уникального предмета. ${a.url?src(a.url,'Данные предмета'):''}</p>
+  </section>`
+}
 function factSummary(node){
   const p=node.props,escLink=(key,title)=>`<a class="link" href="${go(key,sid)}">${esc(title)} ↗</a>`
   if(node.kind==='external_effect'||node.kind==='external_gem')return `<div class="note">RePoE ${esc(p.externalVersion)} · ${esc(p.effectId||p.gameId)}<br>${esc(p.data.active_skill?.description||p.data.base_item?.release_state||'Значения см. в исходных данных.')}<br>Наличие записи не гарантирует расчёт эффекта в PoB.</div>`
@@ -158,6 +189,13 @@ async function coverage(parts,req){
     if(!r?.total)return ''
     const rules={
       archive_format:'Разметка или перенос строки в архиве',
+      archive_ascendancy:'Описание восхождения в архиве',
+      archive_owl_feathers:'Owl Feathers · прибавление единицы при отображении',
+      archive_reservation:'Смена знака при отображении резерва',
+      archive_pierce:'Пробитие в архивной версии',
+      archive_pin_cap:'Предел Pin в архивной версии',
+      archive_brinerot:'Описание Brinerot в архивной версии',
+      coin_version_change:'Уровни монет изменились между версиями RePoE',
       archive_difference:'Архивные значения требуют подтверждения',
       coin_floor:'Уровни 0 и 1 дают одинаковый отбор предметов',
       coin_disabled:'Нулевой вес в обеих таблицах',
@@ -171,7 +209,13 @@ async function coverage(parts,req){
       <h2>Объяснено ${num(r.resolved)} из ${num(r.total)}</h2>
       <p class="sub">Спорных значений · ${num(r.uncertain)}. Без разбора · ${num(r.unreviewed)}. Исходные значения сохранены в отчёте.</p>
       ${[...r.groups].sort((a,b)=>Number(a.status==='resolved')-Number(b.status==='resolved')).map(g=>
-        `<details class="mismatch"><summary class="${g.status==='resolved'?'':'warm'}">${esc(rules[g.rule]||rules.unknown)} · ${num(g.count)}</summary>${examples(g.examples)}</details>`).join('')}
+        `<details class="mismatch" data-rule="${esc(g.rule)}"><summary class="${g.status==='resolved'?'':'warm'}">${esc(rules[g.rule]||rules.unknown)} · ${num(g.count)}</summary>
+          ${g.rule==='coin_version_change'?'<p>В RePoE 1.0.0.2.8 уровни совпадали с PoB. В версии 1.0.0.4 у этих модификаторов указан уровень 1. Крафт в приложении использует пороги PoB. Реальный порог в игре не подтверждён.</p>':''}
+          ${examples(g.examples)}
+          ${[...new Set((r.records||[]).filter(x=>x.rule===g.rule).flatMap(x=>x.used?.sourceKeys||[]))].map(k=>{
+            const src=r.sources?.[k]
+            return src?`<p>${textLink(src.url,src.version+' · '+k)} · ${esc(src.utc)}</p>`:''
+          }).join('')}</details>`).join('')}
       </section>`
   }
   function renderGroup(group){
@@ -216,6 +260,10 @@ async function coverage(parts,req){
   const review=$('#ruleReview')
   if(!review)return
   const names={invalid:'Ошибка аргументов',flag:'Флаг PoB',code:'Правило в другом наборе',empty:'Пустое объявление',missing:'Нет подтверждения'}
+  const evidenceLabels={values:'Входные числа',corroborated:'Сверено с RePoE',conflicts:'Значения расходятся',
+    described:'С описанием',inherited:'Передача GlobalEffect',contextFlags:'Флаг в наборе',
+    implicit:'Единица по умолчанию',unknown:'Без расшифровки',displayOnly:'Только отображение',
+    handled:'Обработка в коде',overrides:'Заменяет общее правило',reference:'Есть пример в другом наборе'}
   const box=$('#rulePages'), input=review.querySelector('input')
   let page=0
   async function load(key='',offset=0){
@@ -228,9 +276,25 @@ async function coverage(parts,req){
       const filters=Object.entries(result.counts).map(([k,n])=>
         `<button type="button" class="btn" aria-pressed="${key===k}" data-kind="${esc(k)}">${names[k]} · ${num(n)}</button>`).join('')
       box.innerHTML=`<div class="flex mtop">${filters}<button class="btn" data-kind="">Все</button></div>
+        <p class="small">Совпадение чисел не доказывает формулу. Одна строка может иметь несколько подтверждений.</p>
+        <div class="flex mtop">${Object.entries(result.evidence||{}).map(([k,n])=>
+          `<button type="button" class="btn" aria-pressed="${key===k}" data-kind="${esc(k)}">${esc(evidenceLabels[k]||k)} · ${num(n)}</button>`).join('')}</div>
         <p class="small" role="status">Найдено · ${num(result.matched)}${result.matched?` · ${num(offset+1)}–${num(offset+result.rows.length)}`:''}</p>
         ${result.rows.map(r=>`<details class="mismatch"><summary>${esc(r.effectName||names[r.kind])} · ${esc(r.name)}</summary>
           <p>${esc(r.detail)}</p>
+          ${r.referenceText?`<p>Пример из другого набора · ${esc(r.referenceText)}. Применимость к этому эффекту не подтверждена.</p>`:''}
+          ${r.meaning?`<p>${esc(r.meaning)}</p>`:''}
+          ${r.valueText?`<p class="small">${esc(r.valueText)}</p>`:''}
+          <div class="flex">
+            ${r.inputSource?textLink(r.inputSource,'Входные данные'):''}
+            ${r.referenceSource?textLink(r.referenceSource,'Другой набор'):''}
+            ${r.handlerSource?textLink(r.handlerSource,'Обработка в PoB'):''}
+            ${r.meaningSource?textLink(r.meaningSource,'Описание'):''}
+            ${r.mergeSource?textLink(r.mergeSource,'GlobalEffect'):''}
+            ${r.flagSource?textLink(r.flagSource,'Флаг PoB'):''}
+            ${r.formulaSource?textLink(r.formulaSource,'CalcTools'):''}
+            ${r.externalSource?textLink(r.externalSource,'RePoE'):''}
+          </div>
           <div class="flex">${r.effect?`<a class="link" href="${go(r.effect,s.sid)}">${esc(r.effectName)} ↗</a>`:''}
           ${r.statSet?`<span>Набор ${num(r.statSet)} · ${esc(r.label||'')}</span>`:''}
           ${r.rule?`<a class="link" href="${go(r.rule,s.sid)}">Правило ↗</a>`:''}

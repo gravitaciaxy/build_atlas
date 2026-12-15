@@ -1,4 +1,4 @@
-"""Single-point allocation and one-point respec plans for the current PoB tree."""
+"""One-point respecs and connected sets of regular PoB passives."""
 
 import json
 from pathlib import Path
@@ -26,6 +26,53 @@ def _select(nodes, requested):
     if type(requested) is not int or len(available) != 1:
         raise ValueError("Узел недоступен в текущем дереве. Обнови список.")
     return available
+
+
+def encode_move(move):
+    if not move:
+        return False
+    if "path" in move:
+        return {"path": [node["id"] for node in move["path"]]}
+    return {key: entry["id"] for key, entry in move.items()}
+
+
+def search_moves(options, snapshot):
+    """Each paid set once, with a reproducible order of additions.
+
+    After the optional first target, any branch can extend the set. All
+    prefixes are candidates too. No heuristic shortlist or price pruning.
+    """
+    info = describe(snapshot)
+    depth = options.get("depth", 1)
+    rows, _ = expand(options, info, [{}], 65536)
+    if depth == 1:
+        return [row.get("tree") for row in rows]
+    if (type(depth) is not int or not 2 <= depth <= 6 or options["mode"] != "add"
+            or options["limit"] < info["spent"] + depth):
+        raise ValueError("Проверь общий бюджет очков и глубину перебора.")
+    neighbours = snapshot["passives"].get("neighbours") or {}
+    initial = {node["id"]: node for node in info["targets"]}
+    moves = [None]
+    seen = set()
+
+    def extend(path, available):
+        key = frozenset(node["id"] for node in path)
+        if key in seen:
+            return
+        if len(moves) >= 65536:
+            raise ValueError("Больше 65 536 вариантов дерева. Сократи глубину или выбери первый узел.")
+        seen.add(key)
+        last = path[-1]
+        moves.append({"target": last, "path": path})
+        if len(path) < depth:
+            children = {node["id"]: node for node in neighbours.get(str(last["id"]), [])}
+            candidates = available | children
+            for ident in sorted(candidates.keys() - key):
+                extend([*path, candidates[ident]], candidates)
+
+    for row in rows[1:]:
+        extend([row["tree"]["target"]], initial)
+    return moves
 
 
 def expand(options, tree, plans, max_sets):
@@ -63,14 +110,15 @@ def verify(plan, original, result, limit):
     before, after = original["passives"], result["passives"]
     expected = set(before["paid"])
     if move:
-        expected.add(move["target"]["id"])
+        expected.update(n["id"] for n in move.get("path", [move["target"]]))
         if "refund" in move:
             expected.remove(move["refund"]["id"])
     if not after["connected"] or expected != set(after["paid"]):
         return ["Состав или связность дерева изменились сверх заданного шага."]
     if any(before[k] != after[k] for k in ("weapon", "asc", "secondary")):
         return ["Изменились очки наборов или восхождения."]
-    if after["spent"] != before["spent"] + int(bool(move) and "refund" not in move):
+    delta = (len(move.get("path", [move["target"]])) - int("refund" in move)) if move else 0
+    if after["spent"] != before["spent"] + delta:
         return ["PoB списал другое число очков."]
     # A replacement may remove a source of extra points counted in the input.
     available = limit + min(0, after["extra"] - before["extra"])

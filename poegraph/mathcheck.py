@@ -2,10 +2,7 @@
 
 from math import floor, isclose, isfinite
 
-from .math_formulas import extend
-
-
-ELEMENTS = ("Physical", "Lightning", "Cold", "Fire", "Chaos")
+from .math_formulas import ELEMENTS, extend
 
 
 def naked_life(level: int, strength: int) -> int:
@@ -62,6 +59,8 @@ def crosscheck(stats: dict, inputs: dict) -> dict:
     except (KeyError, TypeError, ValueError, OverflowError):
         calculated.update(AverageDamage=None, TotalDPS=None)
     if "extended" in inputs:
+        for key, reference in inputs["extended"].get("references", {}).items():
+            expected.setdefault(key, reference)
         extend(stats, inputs, calculated)
     checks, skipped, failed = [], [], []
     for name, actual in calculated.items():

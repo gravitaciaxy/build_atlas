@@ -6,10 +6,28 @@ import hashlib
 import json
 
 from .audit import audit
+from . import __version__
+from .campaign_plans import campaign_plans
+from .mechanic_review import mechanic_review
 from .build import ARCHIVE, CURRENT, EARLY, INTERIM, PREVIOUS
 from .history import releases, history
 from .market import market_report
 from .store import ROOT, connect, latest, encode
+
+
+def source_digest():
+    """Tie a full test run to the actual packaged code and input files."""
+    out = hashlib.sha256()
+    for folder in ("poegraph", "tools", "web", "locales", "desktop", "tests", "data"):
+        for path in sorted((ROOT / folder).rglob("*")):
+            if (not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo")
+                    or path.is_symlink()):
+                continue
+            data = path.read_bytes()
+            if path.suffix in (".py", ".cs", ".txt", ".json", ".lua", ".js", ".cjs", ".html", ".css"):
+                data = data.replace(b"\r\n", b"\n")
+            out.update(path.relative_to(ROOT).as_posix().encode() + b"\0" + hashlib.sha256(data).digest())
+    return out.hexdigest()
 
 
 def digest(db, stamp):
@@ -56,11 +74,19 @@ def verify(db):
                     "map_mod": (74,74,74,74), "cost": (14,15,15,16), "essence": (0,0,81,81),
                     "skill": (850,809,1125,1248), "mechanic_rule": (967,1147,1396,1482),
                     "monster_level": (100,100,100,100), "spectre": (0,367,470,469),
-                    "world_area": (0,306,350,358), "boss_name": (0,85,142,146)}.items():
+                    "world_area": (354,306,350,358), "boss_name": (74,85,142,146)}.items():
                 check(counts.get(kind, 0) == expected[i], f"#{sid} archive {kind}")
+            if i == 0:
+                check(counts["world_record"] == 354 and counts["monster_pack"] == 500,
+                      f"#{sid} archived world data")
         if rev != CURRENT.revision:
             check(not set(counts)&{"guide","db_card","atlas_map"}, f"#{sid} mixed observations")
         report = audit(db,sid,all_gaps=True)
+        if rev in (PREVIOUS.revision, INTERIM.revision):
+            proof = report["reconciliation"]
+            expected = 72 if rev == PREVIOUS.revision else 8
+            check(proof["resolved"] == proof["total"] == expected and not proof["uncertain"]
+                  and not proof["unreviewed"], f"#{sid} historical source conflicts")
         checks = {r["code"]:r for r in report["checks"]}
         for r in checks.values():
             check(r["gaps"] == len(r["examples"]) == r["externalConfirmed"] + r["unresolved"],
@@ -84,8 +110,8 @@ def verify(db):
             resolved = report["reconciliation"]
             n = len(report["discrepancies"]) + sum(r["count"] for r in report["repoeDifferences"])
             check(n == resolved["total"] == len(resolved["records"]), f"#{sid} incomplete conflict report")
-            check(resolved["unreviewed"] == 0 and resolved["uncertain"] == 17 and
-                  resolved["resolved"] == 296, f"#{sid} unreviewed source changes")
+            check(resolved["unreviewed"] == 0 and resolved["uncertain"] == 0 and
+                  resolved["resolved"] == 313, f"#{sid} unreviewed source changes")
             for code in ("spectre","minion","gem","equipment","craft","verisium","implicit"):
                 check(checks[code]["unresolved"] == 0, f"#{sid} external identity {code}")
             for code, total, linked in (("gem",1243,1235),("unique",443,442),("poe2db",667,667),
@@ -96,14 +122,22 @@ def verify(db):
             check(bool(history(db,sid,"skill:ArcPlayer")["observations"][-1]["fields"]),
                   "Missing Arc history")
             market = market_report(db,sid,{})
-            check(bool(market["before"]) and len(market["catalogue"])>=2,"Market archive")
+            check(bool(market["before"]) and len(market["catalogue"])>=4,"Market archive")
+            book = campaign_plans(db, sid)["routes"]
+            check(len(book) == counts["class"] == 10 and all(len(r["stages"]) == 4 for r in book.values()),
+                  "Missing class campaign steps")
+            review = mechanic_review(db, sid, limit=1)
+            check(review["missingEvidence"]["values"] == review["counts"]["missing"] == 9764,
+                  "Missing mechanic inputs")
+            check(review["evidence"]["corroborated"] >= 10099 and review["evidence"]["inherited"] >= 6,
+                  "Missing mechanic source checks")
         reports.append({**stamp,"counts":counts,"nodes":sum(counts.values()),"edges":edges,
                         "checks":report["checks"],"discrepancies":report["discrepancies"],
                         "repoeDifferences":report["repoeDifferences"],
                         "reconciliation":report["reconciliation"],
                         "missingGemEffects":report["missingGemEffects"],
                         "missingSpectreSkills":report["missingSpectreSkills"]})
-    return {"verified_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    return {"version":__version__, "verified_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "failures":failures, "observations":reports}
 
 
@@ -114,6 +148,7 @@ def main():
     args = parser.parse_args()
     extra = {}
     if args.full:
+        before = source_digest()
         import unittest
         import traceback
         from tests.test_mechanics import exhaustive_checks
@@ -134,6 +169,9 @@ def main():
         report = verify(db)
     if args.full:
         report.update(extra)
+        report["source_sha256"] = before
+        if before != source_digest():
+            report["failures"].append("Source files changed during verification")
         if not (result.wasSuccessful() and result.testsRun and not result.skipped):
             report["failures"].append("Test suite failed, empty or skipped")
         if not extra["lua"]:

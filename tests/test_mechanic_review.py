@@ -142,6 +142,8 @@ class MechanicReviewTests(unittest.TestCase):
                 en = self.review(kind, limit=1, in_english=True)["rows"][0]
                 self.assertTrue(en["detail"].isascii())
                 self.assertNotEqual(ru.pop("detail"), en.pop("detail"))
+                for localized in (ru, en):
+                    localized.pop("valueText")
                 self.assertEqual(ru, en)
             self.assertFalse(self.review("mapped", offset=initial["matched"])["more"])
 

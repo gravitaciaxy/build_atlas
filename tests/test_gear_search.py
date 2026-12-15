@@ -33,6 +33,34 @@ def row(score=10, **changes):
 
 
 class SearchCase(unittest.TestCase):
+    def test_multiple_connected_frontiers_are_deduplicated(self):
+        sample = row()
+        sample["level"] = 20
+        sample["passives"].update(targets=[{"id": 11},{"id": 12}], refunds=[],
+                                  neighbours={"11":[{"id": 13}],"12":[{"id": 13}]})
+        tree = dict(mode="add", limit=3, depth=2)
+        paths = optimizer.optimizer_tree.search_moves(tree, sample)
+        self.assertEqual([tuple(n["id"] for n in p["path"]) if p else () for p in paths],
+                         [(), (11,), (11,12), (11,13), (12,), (12,13)])
+        with self.assertRaises(ValueError):
+            optimizer.optimizer_tree.search_moves(dict(tree, limit=2), sample)
+        for invalid in [dict(tree, depth=True), dict(tree, depth=7), dict(tree, refund=10),
+                        dict(tree, mode="swap"), dict(tree, target=[])]:
+            with self.assertRaises(ValueError):
+                self.start(tree=invalid)
+
+    @unittest.skipUnless(os.name == "nt" and engine._DLL.is_file(), "requires pinned Windows PoB2")
+    def test_real_joint_tree_gear_search_and_fresh_pob_import(self):
+        job = self.finish(self.start(items=[RING], tree=dict(mode="add", depth=2, limit=18)), timeout=360)
+        self.assertEqual(job["state"], "done", job["error"])
+        self.assertEqual((job["trees"],job["total"],job["accepted"]), (21,42,42))
+        self.assertTrue(job["optimal"] and job["result"]["verified"] and job["result"]["code"])
+        best = job["result"]["ranked"][0]
+        self.assertEqual(best["ids"], [1])
+        self.assertEqual([n["id"] for n in best["tree"]["path"]], [13081,44605])
+        self.assertEqual(best["scenarios"][0]["passives"]["spent"], 18)
+        self.assertAlmostEqual(best["score"], 41.862631, places=5)
+
     def setUp(self):
         self.lock = threading.BoundedSemaphore(1)
 

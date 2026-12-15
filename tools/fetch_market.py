@@ -7,10 +7,12 @@ import os
 from pathlib import Path
 import sys
 import time
+import zlib
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from poegraph.market_data import (API, ALL, ROOT, atomic_write, digest, normalise,
                                   overview_url, save_prices, utc)
 
@@ -35,7 +37,24 @@ def fetch(url, contact, offline=False, cache=CACHE, revalidate=False):
     if not url.startswith(API):
         raise ValueError("Unexpected host")
     path = cache / (digest(url.encode()) + ".json.gz")
-    old = json.loads(gzip.decompress(path.read_bytes())) if path.exists() else None
+    old = None
+    if path.exists():
+        try:
+            with gzip.open(path, "rb") as stream:
+                cached = stream.read(2*MAX_BYTES+1)
+            if len(cached) > 2*MAX_BYTES:
+                raise ValueError("Oversized cache entry")
+            value = json.loads(cached)
+            if (not isinstance(value, dict) or value["source"] != url
+                    or datetime.fromisoformat(value["observed"]).tzinfo is None
+                    or not isinstance(value["sha256"], str) or len(value["sha256"]) != 64
+                    or not isinstance(value["data"], (dict, list))
+                    or value["etag"] is not None and not isinstance(value["etag"], str)):
+                raise ValueError("Invalid cache metadata")
+            old = value
+        except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error):
+            if offline:
+                raise ValueError("Invalid cached response: " + url) from None
     now = datetime.fromisoformat(utc())
     lifetime = 600 if revalidate and old and old.get("etag") else 3600
     if offline or (old and (now - datetime.fromisoformat(old["observed"])).total_seconds() < lifetime):

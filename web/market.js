@@ -390,6 +390,44 @@
     }
     draw()
   }
+  function priceSync(a,page){
+    const root=$('#mkSync')
+    if(!root)return
+    const button=$('#mkCheck'), automatic=$('#mkAutomatic'), info=$('#mkInfo')
+    let timer
+    function show(s){
+      clearTimeout(timer)
+      automatic.checked=s.automatic
+      button.disabled=s.running||s.retryAt>Date.now()/1000
+      info.textContent=s.running?`Собираю цены · ${s.count} / ${s.total}`:
+        s.failed?'Не удалось собрать все категории. Предыдущий снимок сохранён.':
+        button.disabled?'Следующая проверка доступна с '+stamp(s.retryAt*1000):
+        'В архив попадает только полный снимок всех категорий.'
+      if(s.key&&s.key!==a.key){
+        const link=document.createElement('a')
+        link.className='link'
+        link.href='#market/'+page+'/'+s.key
+        link.textContent='Открыть новый снимок'
+        info.append(' · ',link)
+      }
+      timer=setTimeout(()=>{if(root.isConnected)update()},s.running?1500:60000)
+    }
+    async function update(data){
+      clearTimeout(timer)
+      button.disabled=automatic.disabled=true
+      try{
+        const result=await (data?post('market-sync',data):api('market-sync'))
+        if(root.isConnected)show(result)
+      }catch(err){
+        info.textContent=err.message
+        automatic.checked=a.sync.automatic
+        button.disabled=false
+      }finally{automatic.disabled=false}
+    }
+    automatic.onchange=()=>update({action:'configure',automatic:automatic.checked})
+    button.onclick=()=>update({action:'check'})
+    show(a.sync)
+  }
   window.market=async function(parts,req){
     const page=Object.hasOwn(tabs,parts[1])?parts[1]:'prices'
     const params=page==='builds'?{builds:'1',guides:'1'}:page==='guides'?{guides:'1'}:{}
@@ -406,9 +444,16 @@
       <div class="market-head"><div class="market-title"><div class="eyebrow">PoE 2 / Локальный архив</div><h1>Рынок и мета</h1></div>
         <div class="market-snap"><label>Снимок цен <select id="mkSnapshot">${options(a.catalogue,a.key)}</select></label>
         ${previous.length&&page==='prices'?`<label>Сравнить с <select id="mkBefore">${previous.map(c=>opt(c.key,stamp(c.observed),c.key===a.before)).join('')}</select></label>`:''}</div>
-        <div class="flex market-tabs">${Object.entries(tabs).map(([id,name])=>`<a href="#market/${id}${suffix}" class="btn ${id===page?'main':''}" ${id===page?'aria-current="page"':''}>${name}</a>`).join('')}</div>
+        <div class="flex market-tabs">${Object.entries(tabs).map(([id,name])=>`<a href="#market/${id}${suffix}" class="btn ${id===page?'main':''}" ${id===page?'aria-current="page"':''}>${name}</a>`).join('')}
+          <a class="btn" href="#optimizer">Найти замены для билда →</a></div>
       </div>
+      ${a.sync&&page==='prices'?`<section class="panel mtop" id="mkSync">
+        <div class="flex"><button type="button" class="btn" id="mkCheck">Обновить цены</button>
+        <label><input id="mkAutomatic" type="checkbox"> Собирать цены раз в 6 часов, пока приложение открыто</label></div>
+        <p class="small">poe.ninja · Только общие цены лиги. Снимки хранятся на этом компьютере.</p>
+        <p role="status" id="mkInfo" class="sub"></p></section>`:''}
       <div id="mkContent"></div></section>`
+    priceSync(a,page)
     $('#mkSnapshot').onchange=e=>{location.hash='#market/'+page+'/'+e.target.value}
     if($('#mkBefore'))$('#mkBefore').onchange=e=>{location.hash='#market/prices/'+a.key+'/'+e.target.value}
     const render={prices:priceTable,meta,guides,builds}

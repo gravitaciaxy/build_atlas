@@ -2,6 +2,18 @@
 nav{gap:clamp(14px,2.4vw,31px)}
 .live{margin-bottom:24px;background:linear-gradient(110deg,#1c2226,#161a20);border-color:#384346}
 .live h2{margin:0}
+#farmPlan{margin-bottom:24px;min-width:0}
+#farmPlan summary{cursor:pointer;color:var(--blue)}
+#farmPlan>summary{font-size:18px;color:var(--ink);font-weight:600}
+.farmBody,#farmResult{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.farmBody{margin-top:16px}
+.farmBody p,.farmBody details{margin:0}
+.farmBody .bet,.farmMaps{display:flex;flex-wrap:wrap;gap:12px}
+.farmBody select{max-width:100%;margin-inline-start:4px}
+.farmBody li{padding:4px 0}
+.farmBody small{display:block;color:var(--muted)}
+.farmBody button{white-space:normal}
+#farmPick[hidden]{display:none}
 .livehead{border-bottom:1px solid var(--line);padding-bottom:14px}
 .livehead .tag{background:#233b30;color:var(--jade)}
 .livehead .tag.gold{background:#403427;color:var(--gold)}

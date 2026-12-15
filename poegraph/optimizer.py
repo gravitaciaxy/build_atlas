@@ -119,8 +119,7 @@ class _BatchTimeout(RuntimeError):
 
 def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, scan=False, passive_advice=False,
          *, cancel=None):
-    changes = [{key: entry["id"] for key, entry in plan["tree"].items()} if plan.get("tree")
-               else False for plan in plans]
+    changes = [optimizer_tree.encode_move(plan.get("tree")) for plan in plans]
     job = {"combinations": [p["ids"] for p in plans], "items": choices, "export": export,
            "moves": changes, "scan": scan, "layouts": [p.get("layout", False) for p in plans]}
     payload = b"\0".join((xml, other, json.dumps(job, ensure_ascii=False).encode()))
