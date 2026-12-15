@@ -5,6 +5,7 @@ from decimal import Decimal
 from itertools import product
 import json
 import math
+import re
 import subprocess
 from xml.etree import ElementTree as ET
 import zlib
@@ -91,7 +92,22 @@ def _alternative(xml: bytes, enemy: str) -> bytes:
     return ET.tostring(root, encoding="utf-8")
 
 
-def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, scan=False):
+def _utility_mods(mods):
+    """Only unmodelled charge recovery and charm triggers, never their actual buffs."""
+    known = []
+    for mod in mods:
+        slot, line = mod["slot"], mod["line"]
+        charm = slot in ("Charm 1", "Charm 2", "Charm 3")
+        trigger = charm and re.fullmatch(r"Used when you take (?:Cold|Fire|Lightning|Chaos) damage from a Hit", line)
+        charge = (charm or slot in ("Flask 1", "Flask 2")) and re.fullmatch(
+            r"[1-9][0-9]?% Chance to gain a charge when you kill an enemy", line)
+        if mod["partial"] or not (trigger or charge):
+            return None
+        known.append((slot, line))
+    return sorted(known)
+
+
+def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, scan=False, passive_advice=False):
     changes = [{key: entry["id"] for key, entry in plan["tree"].items()} if plan.get("tree")
                else False for plan in plans]
     job = {"combinations": [p["ids"] for p in plans], "items": choices, "export": export,
@@ -105,6 +121,9 @@ def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, sca
         raise RuntimeError("PoB не завершил проверку комплектов. Проверь экспорт и локальный движок.") from None
     if len(rows) != len(plans) or any(len(row) != 1 + bool(other) for row in rows):
         raise RuntimeError("PoB вернул неполные данные. Результат отклонён.")
+    # Compare complete modifier records before warning text is truncated or translated.
+    base = rows[0][0]
+    utility = _utility_mods(base.get("unsupported", [])) if passive_advice else None
     for plan, scenarios in zip(plans, rows, strict=True):
         for i, result in enumerate(scenarios):
             if "error" in result:
@@ -114,9 +133,12 @@ def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, sca
             if not plan["ids"] and not plan.get("tree"):
                 _verify_import(other if i else xml, result)
             warnings = result["warnings"]
-            warnings.extend(_mod_warnings(result, "Комплект"))
             warnings.extend(check_snapshot(result))
             _attribute_warnings(result["stats"], "Комплект", warnings)
+            if utility:
+                result["unchangedUtility"] = (not warnings and result["items"] == base["items"]
+                                              and _utility_mods(result["unsupported"]) == utility)
+            warnings.extend(_mod_warnings(result, "Комплект"))
             result["warnings"] = sorted(set(warnings))
     return rows
 
@@ -148,7 +170,8 @@ def _problems(result: dict, original: dict, objective: str, minima: dict, strict
         reasons.append("Расхождение при сверке с PoB.")
     if objective in result["crosscheck"]["skipped"]:
         reasons.append(f"Для {objective} не хватает данных сверки.")
-    if strict and result["warnings"]:
+    stable_utility = original.get("unchangedUtility") and result.get("unchangedUtility")
+    if strict and not stable_utility and (result["warnings"] or original.get("unchangedUtility")):
         reasons.append("Есть предупреждения PoB.")
     if objective not in stats:
         reasons.append(f"PoB не вернул {objective}.")
@@ -313,7 +336,7 @@ def optimize(payload: dict) -> dict:
     if isinstance(payload, dict) and payload.get("mode") == "sets":
         return _compare_sets(payload)
     if not isinstance(payload, dict) or set(payload) - {
-        "build", "items", "budget", "minima", "objective", "enemy", "strict", "tree"
+        "build", "items", "budget", "minima", "objective", "enemy", "strict", "tree", "passiveAdvice"
     }:
         raise ValueError("Проверь поля запроса оптимизации.")
     xml = _prepare(payload.get("build"))
@@ -331,6 +354,10 @@ def optimize(payload: dict) -> dict:
     if tree is not None and (not isinstance(tree, dict) or set(tree) - {"mode", "limit", "refund", "target"}
                              or tree.get("mode") not in ("inspect", "add", "swap")):
         raise ValueError("Неизвестный режим подбора пассивок.")
+    advice = payload.get("passiveAdvice", False)
+    if type(advice) is not bool or advice and (not strict or objective != "TotalDPS" or enemy != ""
+                                              or payload.get("items") != [] or not tree or tree["mode"] != "add"):
+        raise ValueError("Проверь цель и режим проверки.")
     if tree:
         inspected = _run(xml, b"", [], [{"ids": []}], scan=True)[0][0]
         info = optimizer_tree.describe(inspected)
@@ -343,7 +370,7 @@ def optimize(payload: dict) -> dict:
     if tree:
         plans, count = optimizer_tree.expand(tree, info, plans, MAX_EVALUATIONS // scenarios)
         total *= count
-    rows = _run(xml, other, choices, plans)
+    rows = _run(xml, other, choices, plans, passive_advice=advice)
     if any(s.get("error") for s in rows[0]) or other and rows[0][1].get("enemy") != enemy:
         raise ValueError("Не удалось воспроизвести условия боя в PoB.")
     valid, rejected = _rank(plans, rows, objective, minima, strict, tree["limit"] if tree else None)

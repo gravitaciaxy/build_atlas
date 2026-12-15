@@ -38,6 +38,7 @@ async function startLive(){
       let state=await api('live')
       if(!state.migrated)state=await post('live',{action:'migrate',value:[...checked]})
       syncLive(state)
+      window.refreshGameProgress?.(state.version)
     }catch{
       if(!offline){offline=true;if($('#live'))renderLive()}
     }
@@ -72,6 +73,7 @@ function renderLive(){
       ${s.supportsOverlay?`<button class="btn" id="overlay">${s.overlay?'Скрыть оверлей':'Показать оверлей'}</button>`:''}
       ${s.clickthrough?'<button class="btn main" id="unlock">Вернуть клики</button>':''}
     </div></div>
+    ${s.profileAmbiguous?'<p class="warm">В журнале несколько персонажей. Укажи уровень кампании вручную. В «Моём билде» уровень отслеживается по нику.</p>':''}
     <div id="steps">${missingLog?'<p class="sub">Открой «Файлы» и выбери Client.txt в папке logs игры. Пока журнал недоступен, зону можно выбрать вручную.</p>':''}
       ${s.steps.slice(0,first).map(task).join('')||
       (missingLog?'':'<p class="sub">Нет маршрута для этой зоны. Можно выбрать другую в настройках.</p>')}
@@ -83,7 +85,7 @@ function renderLive(){
       <button id="autotrack" class="btn">${s.auto?'Остановить чтение':'Включить чтение'}</button>
       ${s.supportsOverlay?`<label class="flex"><input type="checkbox" class="tick" id="pass" ${s.clickthrough?'checked':''}>Пропускать клики в игру</label>
       <button class="btn" id="resetPos">Вернуть окно вправо</button>`:''}</div>
-      <p class="sub">Трекер читает зоны, уровни Duelist / Knight и отдельные реплики NPC в локальном Client.txt. Чат не сохраняется. Переходы и распознанные события отмечаются автоматически. Подтверди награды вручную. В режиме просмотра отметки тоже сохраняются.</p>
+      <p class="sub">Трекер читает зоны, уровни всех классов и отдельные реплики NPC в локальном Client.txt. Чат не сохраняется. Переходы и распознанные события отмечаются автоматически. Подтверди награды вручную. В режиме просмотра отметки тоже сохраняются.</p>
       <p class="small">Уровень ${s.levelManual?'задан вручную':'из журнала · '+esc(s.levelAt)}. ${s.supportsOverlay?'Тяни окно за заголовок. Ромб фиксирует его положение. Для игры подойдёт оконный режим без рамки.':''}</p>
       ${s.source?textLink(s.source,'Источник маршрута'):''}
       </details><span class="small">${s.manual?'Показана выбранная зона':stamp?(s.fromZone?'Из '+esc(s.fromZone):'Последний вход')+' · '+esc(stamp):'Жду событие зоны'}</span></div>`

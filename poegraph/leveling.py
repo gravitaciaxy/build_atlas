@@ -22,6 +22,10 @@ _FOCUS = {
                          r"Melee Damage)|Attack Skills deal .*increased Damage"),
     "spell": ("заклинаний", r"increased (?:Spell Damage|Cast Speed|Spell Critical Hit Chance)|"
                              r"increased Damage with Spells"),
+    "projectile": ("снарядов", r"increased Projectile (?:Damage|Speed|Critical Hit Chance)|"
+                                  r"Projectile (?:Attacks|Skills) deal .*increased Damage"),
+    "minion": ("приспешников", r"\bMinions? (?:have|deal|gain) .*increased (?:Damage|Attack|Cast|"
+                                r"maximum Life|Critical Hit Chance)|increased Minion Damage"),
     "defense": ("защиты", r"increased (?:Armour(?! Break)|Evasion|maximum (?:Life|Energy Shield)|Block chance|"
                           r"Life Regeneration)|Regenerate .*Life per second|\+.* (?:Armour|Evasion Rating|"
                           r"maximum Life|Resistance[s]?)\b"),
@@ -131,7 +135,8 @@ def _search(nodes, links, owned, available, focus, guided):
         for i, (priority, path) in frontier.items():
             for j in links[i] & available:
                 node = nodes[j]
-                matches = any(pattern.search(line) and not re.search(r"\b(?:minions?|allies|break)\b", line, re.I)
+                matches = any(pattern.search(line) and (focus == "minion" or
+                              not re.search(r"\b(?:minions?|allies|break)\b", line, re.I))
                               for line in node["stats"])
                 candidate = priority - int(matches), path + (j,)
                 if j not in following or candidate < following[j]:
@@ -171,7 +176,7 @@ def _route_map(route, nodes, links, owned, eligible, positions):
 
 
 def passive_route(db, payload):
-    """Return one route from the current allocation, optionally limited to a target export."""
+    """Map an exact adjacent passive or find a route to a notable on the shared tree."""
     focus = ""
     try:
         if not isinstance(payload, dict):
@@ -186,7 +191,10 @@ def passive_route(db, payload):
             "SELECT name,props FROM nodes WHERE sid=? AND id GLOB 'class:*' AND kind='class'", (sid,))}
         legacy, options, positions = _tree_data()
         hero, allocated, weapons = _allocation(spec, classes, legacy)
-        focus = payload.get("focus") or ("melee" if hero == "Duelist" else "attack")
+        focus = payload.get("focus") or {
+            "Witch": "spell", "Sorceress": "spell", "Ranger": "projectile",
+            "Duelist": "melee", "Monk": "melee", "Warrior": "melee",
+        }.get(hero, "attack")
         if not isinstance(focus, str) or focus not in _FOCUS:
             focus = ""
             raise ValueError("Выбери приоритет прокачки.")
@@ -211,11 +219,21 @@ def passive_route(db, payload):
             _connected(start, (wanted - specialized) & shared, links)
             available &= wanted - specialized
             _attribute_choices(goal, nodes, options, available)
-        route = _search(nodes, links, owned, available, focus, goal is not None)
+        if "nodeId" in payload:
+            # The optimizer picked this exact hash. A same-name node or the nearest
+            # notable could send the player to a different branch of the tree.
+            node_id = payload["nodeId"]
+            if (type(node_id) is not int or node_id not in available or nodes[node_id].get("isAttribute")
+                    or not (adjacent := links[node_id] & owned)):
+                raise ValueError("Узел недоступен в текущем дереве. Обнови список.")
+            route = (min(adjacent), node_id)
+            reason = "Соседний узел общего дерева за одно очко."
+        else:
+            route = _search(nodes, links, owned, available, focus, goal is not None)
+            kind = "из целевого дерева" if goal is not None else "для " + _FOCUS[focus][0]
+            reason = f"Ближайший значимый узел {kind}. Маршрут по связям дерева, без расчёта эффекта в PoB."
         path = [{"id": i, "graphId": nodes[i]["graphId"], "name": nodes[i]["name"],
                  "stats": nodes[i]["stats"]} for i in route[1:]]
-        kind = "из целевого дерева" if goal is not None else "для " + _FOCUS[focus][0]
-        reason = f"Ближайший значимый узел {kind}. Маршрут по связям дерева, без расчёта эффекта в PoB."
         if any(step["name"] == "Attribute" for step in path):
             reason += " В узлах Attribute выбери нужную характеристику."
         return {"path": path, "goal": path[-1]["name"], "reason": reason, "focus": focus,

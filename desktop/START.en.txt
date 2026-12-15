@@ -14,14 +14,13 @@ Build Atlas remembers your choice on this computer.
    in your Path of Exile 2 folder. To find builds by character name,
    select your local Path of Building 2 Builds folder.
 
-   For in-game icons and portraits, click Download artwork · 8 MB.
-   Build Atlas saves the images from GGG and PoE2DB on your computer.
-   Reopen My Build after downloading. The images also work offline.
-
 3. Open Campaign and enable the overlay to see tips while you play.
    The overlay works best in borderless windowed mode.
 
-4. Open My Build to see your leveling plan. Click any stage to preview
+4. In My Build, choose one of the 10 classes and click View example.
+   Import a PoB build for your own skill progression, support suggestions,
+   attributes and passive path. Item skills and default attacks may have
+   no gem progression. Click any stage to preview
    later skills. Use Change goal to compare with a target build from PoB.
    To import your character, choose an XML file or paste a code under
    the other import options. To refresh your character's data,
@@ -29,6 +28,11 @@ Build Atlas remembers your choice on this computer.
    of PoB 2, then click Latest PoB import in Build Atlas. To search by
    character name, first save the build in PoB with Ctrl+S. You can try
    the example build without installing the game or creating an account.
+
+   Build Atlas matches your character name to level-ups in Client.txt.
+   Open Level and location to see recent levels or restore PoB settings.
+   Import the character again in PoB after changing passives, gear or gems.
+   For a free point, expand the damage comparison under Passives.
 
 5. Open Releases to check your version and visit the download page
    https://github.com/gravitaciaxy/build_atlas/releases

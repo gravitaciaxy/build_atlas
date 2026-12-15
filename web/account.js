@@ -13,6 +13,7 @@
   let timer, accountRequest=0, started=false
   const active=()=>state.busy||state.auto
   window.characterSyncActive=active
+  window.characterImportBusy=()=>state.busy
   function notifyFileSync(){
     window.dispatchEvent(new Event(active()?'charactersyncactive':'charactersyncidle'))
   }
@@ -64,7 +65,7 @@
     const src=state.source
     if(!src)return null
     const fields=['mode','name','digest','file','match','matches','sourceTime','mainGroup','groups',
-      'questRewards','warnings','updated']
+      'questRewards','warnings','importWarnings','updated']
     return {auto:state.auto,source:Object.fromEntries(fields.map(k=>[k,src[k]]))}
   }
   window.restoreCharacterLink=link=>{
@@ -269,7 +270,7 @@
     try{
       let row
       if(index!==null){
-        row=await changeGroup({...old,build:window.personalExport().build},index)
+        row=await changeGroup({...old,build:window.personalSourceBuild()},index)
       }else if(mode==='local')row=await post('local-character',{name,previous})
       else if(mode==='last'){
         row=await post('pob-last',{name,previous})
@@ -280,6 +281,10 @@
       else if(mode==='account')row=await apiAccount('pull',{name,previous})
       else row=await importJSON(file)
       if(!valid())return
+      // The digest covers clean XML only. Import metadata can change while
+      // the actual tree and gear stay identical.
+      if(mode==='local'&&previous&&previous===row.digest&&!row.build&&row.match!==old.match)
+        row.build=window.personalSourceBuild()
       if(!row.build){
         if(!previous||previous!==row.digest)throw new Error('Нет данных для импорта.')
         if(mode==='last')old.sourceTime=row.sourceTime
@@ -290,7 +295,11 @@
         const selected=old.groups?.find(g=>g.index===old.mainGroup)
         const options=selected?row.groups?.filter(g=>g.name===selected.name&&g.enabled!==false)||[]:[]
         const found=options.find(g=>g.index===selected.index)||(options.length===1?options[0]:null)
-        if(selected&&!found)row.warnings=[...(row.warnings||[]),'Прежнее умение недоступно. Проверь выбор основного умения в новом импорте.']
+        if(selected&&!found){
+          const warning='Прежнее умение недоступно. Проверь выбор основного умения в новом импорте.'
+          row.warnings=[...(row.warnings||[]),warning]
+          row.importWarnings=[...(row.importWarnings||[]),warning]
+        }
         if(found&&found.index!==row.mainGroup){
           row=await changeGroup(row,found.index)
           if(!valid())return
@@ -304,7 +313,8 @@
         state.auto=auto
         redraw=true
       }
-      const ok=await window.setPersonalBuild(build,{fromCharacter:true,shouldApply:valid,importWarnings:row.warnings,commit})
+      const ok=await window.setPersonalBuild(build,{fromCharacter:true,shouldApply:valid,
+        character:{...source,mode,name},commit})
       if(!active())return
       if(!ok){
         if(!valid())return

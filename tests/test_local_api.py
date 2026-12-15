@@ -33,6 +33,9 @@ class LocalApiTests(unittest.TestCase):
     def test_tracker_and_calculator_errors(self):
         live = self.visit("live")
         self.assertNotIn("profile",live)
+        self.assertNotIn("profileClass",live)
+        self.assertFalse(live["profileAmbiguous"])
+        self.assertEqual(live["level"],1)
         self.assertFalse(live["supportsOverlay"])
         self.assertFalse(live["online"])
         zone = self.visit("live",{"action":"manual","value":"G2_10_1"})
@@ -42,7 +45,7 @@ class LocalApiTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as err:
             self.visit("live",{"action":"level","value":33},origin="https://example.org")
         self.assertEqual(err.exception.code,403)
-        self.assertEqual(self.visit("live")["level"],17)
+        self.assertEqual(self.visit("live")["level"],live["level"])
         with self.assertRaises(HTTPError) as err:
             self.visit("calculate",{"build":"bad export!"})
         self.assertEqual(err.exception.code,400)
@@ -52,7 +55,7 @@ class LocalApiTests(unittest.TestCase):
         self.assertIn("PathOfBuilding2",xml)
         def fake(build,item,slot):
             self.assertEqual(build,xml)
-            self.assertEqual(self.visit("live")["level"],17)
+            self.assertEqual(self.visit("live")["level"],1)
             with self.assertRaises(HTTPError) as err:
                 self.visit("calculate",{"build":xml})
             self.assertEqual(err.exception.code,429)
@@ -69,6 +72,31 @@ class LocalApiTests(unittest.TestCase):
             self.assertIn("<Tree", res["cleanBuild"])
             self.assertNotIn("private", res["cleanBuild"])
             self.assertNotIn("<Import", res["cleanBuild"])
+
+    def test_log_binding_recalculates_a_clean_copy_only(self):
+        source = {"mode": "last", "name": "Hero"}
+        self.tracker.tail.path.write_bytes(
+            b'2026/12/15 21:00:00 [DEBUG Client 42] Generating level 30 area "G2_9_2"\n'
+            b'2026/12/15 21:00:10 [INFO Client 42] : Hero (Duelist) is now level 29\n')
+        self.tracker.poll()
+        context = self.visit("character-progress", dict(source=source, sourceLevel=17))
+        self.assertEqual((context["playerLevel"], context["enemyLevel"], context["penalty"]), (29, 30, -10))
+        self.assertNotIn("Hero", str(context))
+        xml = self.visit("example")["build"].replace("</PathOfBuilding2>",
+            '<Import lastCharacterHash="private"/><Notes>private</Notes></PathOfBuilding2>')
+        request = dict(build=xml, persist=True, game=source)
+        with patch("poegraph.server.calculate", return_value={"before": dict(level=29, enemy="None", enemyLevel=30)}) as run:
+            response = self.visit("calculate", request)
+            self.assertEqual(context, response["progress"])
+            self.assertEqual(run.call_args.args[0], response["cleanBuild"])
+            self.assertIn('level="29"', response["cleanBuild"])
+            self.assertIn('level="17"', response["sourceBuild"])
+            self.assertNotIn("private", str(response))
+            for bad in (dict(destination=True), dict(game=dict(source, path="bad")), dict(persist=False)):
+                with self.assertRaises(HTTPError) as err:
+                    self.visit("calculate", {**request, **bad})
+                self.assertEqual(err.exception.code, 400)
+            run.assert_called_once()
 
     def test_last_pob_response_is_local_pinned_to_character_and_deduplicated(self):
         with tempfile.TemporaryDirectory() as tmp:

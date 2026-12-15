@@ -16,7 +16,7 @@ const types = {guide:'Гайд',class:'Класс',baseline:'Расчёт PoB',a
 const relation = {BASE_STATS:'Базовые характеристики',HAS_PASSIVE:'Пассивка',HAS_VARIANT:'Вариант',REPLACES:'Замещает',ASCENDS_TO:'Восхождение',STARTS_AT:'Старт дерева',CONNECTED_TO:'Связь дерева',HAS_OPTION:'Вариант на выбор',GRANTS_GEM_EFFECT:'Даёт эффект',GRANTS_SKILL:'Даёт умение',SUGGESTS:'Совет автора',SUGGESTED_SUPPORT:'Поддержка из гайда',ALLOWS_SETUP:'Допустимый набор',ALLOWS_TYPE:'Тип экипировки',HAS_SKILL_TYPE:'Свойство',HAS_TAG:'Тег',HAS_TYPE:'Тип',HAS_BASE:'База',HAS_VARIANT_BASE:'Вариант базы',POSSIBLE_BASE:'Возможная база',POSSIBLE_MOD:'Возможный мод',CAN_TRANSFORM_TO:'Вариант крафта',WEIGHT_FOR_TAG:'Вес для тега',CREATES:'Создаёт',MODIFIES:'Модифицирует',CAN_ENTER:'Возможен переход',TARGETS:'Цель',REWARDS:'Награда',CONTAINS_AREA:'Локация',HAS_OBJECTIVE:'Цель',ADDS_POINTS:'Начисляет очки',COVERS:'Этап',NEEDS_TYPE:'Требуется',REQUIRES_TYPE_EXPR:'Тип в условии поддержки',EXCLUDES_TYPE_EXPR:'Тип в исключении',ADDS_SKILL_TYPE:'Добавляет тип',HAS_MINION_SKILL_TYPE:'Тип умения приспешника',POSSIBLE_TRANSFORMATION:'Возможное превращение'}
 graphVocabulary()
 const storage = 'build-atlas:1.0:knight'
-let data, cur, level=17, act=window.buildAtlasDesktop ? 1 : 2, checked=new Set(), view=0, budgetSeq=0, toastTimer
+let data, cur, level=1, act=1, checked=new Set(), view=0, budgetSeq=0, toastTimer
 let sid, picked, q='', kind='', searchSeq=0
 const main=$('#main')
 const go=(id,s=cur.sid)=>'#graph/'+s+'/'+encodeURIComponent(id)
@@ -66,7 +66,7 @@ function campaign(){
         <p class="sub">Отслеживаем уровень и зону по журналу игры. Для расчёта урона и защиты нужны данные из PoB 2.</p>
         <a class="btn mtop" href="#character">${window.personalExport?.().build?'Открыть билд':'Подключить персонажа'} →</a>
       </section>
-      <details class="panel guideReference"><summary>Справка по второму акту · madarapoe</summary>
+      <details class="panel guideReference"><summary>Duelist · Справка по второму акту · madarapoe</summary>
       <section class="mtop" id="guide"></section></details>
       <details class="panel guideReference"><summary>Поиск у торговца · акт 2 · EN</summary>
       <p class="sub">Фильтр madarapoe подсвечивает предметы. Сравнить их можно в <a class="link" href="#optimizer">минмаксе</a>.</p>
@@ -140,6 +140,9 @@ function renderRewards(){
   progress()
 }
 function guide(){
+  const hero=window.personalExport?.().className
+  for(const section of document.querySelectorAll('.guideReference'))section.hidden=hero!=='Duelist'
+  if(hero!=='Duelist'||!$('#guide'))return
   const p=data.guide
   const lines=p.groups.map(([name,...supports])=>{
     const g=data.skills.find(s=>s.name===name)
@@ -201,7 +204,8 @@ async function graph(parts,req){
   const snap=data.snapshots.find(x=>x.sid===+parts[1])||cur
   if(sid!==snap.sid){q='';kind='class'}
   sid=snap.sid
-  picked=decodeURIComponent(parts.slice(2).join('/')||(sid===cur.sid?'ascendancy:Knight':'class:Witch'))
+  const hero=window.personalExport?.().className
+  picked=decodeURIComponent(parts.slice(2).join('/')||(sid===cur.sid&&hero?'class:'+hero:'class:Witch'))
   const n=await api('node',{sid,id:picked})
   if(req!==view)return
   const score=l=>({TARGETS:1,ASCENDS_TO:2,BASE_STATS:3,GRANTS_GEM_EFFECT:4,MODIFIES:5,CAN_ENTER:6,CREATES:7,GRANTS_SKILL:8,SUGGESTED_SUPPORT:9,HAS_TAG:45,HAS_SKILL_TYPE:44,STARTS_AT:39}[l.rel]||20)+(l.name==='Bannerlord'?-10:0)
@@ -209,9 +213,11 @@ async function graph(parts,req){
   const links=n.links.sort((a,b)=>priority(a)-priority(b)||a.name.localeCompare(b.name))
   main.innerHTML=`<div class="bet"><div><div class="eyebrow">${num(snap.nodes)} узлов · ${num(snap.edges)} связей</div><h1>Граф знаний</h1></div>
     <select aria-label="Версия графа" id="version">${data.snapshots.map(s=>`<option value="${s.sid}" ${s.sid===sid?'selected':''}>PoE ${s.patch} · PoB ${s.pob}${s.counts.gem?"":" · только дерево"}</option>`).join('')}</select></div>
-    <div class="flex"><a class="btn main" href="#coverage/${sid}">Покрытие данных</a><a class="btn" target="_blank" rel="noopener" href="/map?sid=${sid}#id=${encodeURIComponent(n.id)}">На отдельной карте ↗</a>${sid===cur.sid?`<a class="btn" href="${go('ascendancy:Knight')}">Knight</a>
+    <div class="flex"><a class="btn main" href="#coverage/${sid}">Покрытие данных</a><a class="btn" target="_blank" rel="noopener" href="/map?sid=${sid}#id=${encodeURIComponent(n.id)}">На отдельной карте ↗</a>${sid===cur.sid&&hero?`<a class="btn" href="${go('class:'+hero)}">${esc(hero)}</a>`:''}
+      ${sid===cur.sid&&hero==='Duelist'?`<a class="btn" href="${go('ascendancy:Knight')}">Knight</a>
       <a class="btn" href="${go('guide:madarapoe:act2')}">Гайд madarapoe</a>
-      <a class="btn" href="${go('mechanic:Blood Ground')}">Blood Ground</a><a class="btn" href="${go('budget:passive_points')}">Очки кампании</a>`:''}
+      <a class="btn" href="${go('mechanic:Blood Ground')}">Blood Ground</a>`:''}
+      ${sid===cur.sid?`<a class="btn" href="${go('budget:passive_points')}">Очки кампании</a>`:''}
       ${snap.counts.gem?`<a class="btn" href="${go('skill:ArcPlayer',sid)}">Проверить поддержки</a>
       <a class="btn" href="${go('base:Ruby Ring',sid)}">Крафт</a>`:''}
       ${snap.counts.atlas_passive?`<a class="btn" href="${go('catalog:atlas',sid)}">Атлас</a>`:''}
@@ -282,6 +288,7 @@ window.addEventListener('personalbuildchange',()=>{
   const heading=$('#campaignCharacter')
   if(!heading)return
   const active=window.personalExport()
+  guide()
   heading.textContent=active.label||'Проверить персонажа'
   $('.campaignBuild a').textContent=active.build?'Открыть билд →':'Подключить персонажа →'
 })

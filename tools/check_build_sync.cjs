@@ -48,7 +48,13 @@ async function run(browser) {
     await stream.write(contents)
     await stream.close()
   }, xml(lvl))
-  let level = 17, otherHero = false
+  let level = 17, otherHero = false, logLevel = null, version=1, reject=false
+  function progress(sourceLevel) {
+    return {online:true, sourceLevel, playerLevel:logLevel, level:logLevel,
+      act:2, name:'Mawdun Quarry', zoneAt:'2026/12/15 10:11:12', levelAt:'2026/12/15 10:11:13',
+      enemyLevel:logLevel?30:null, areaLevel:30, penalty:logLevel?-10:null,
+      recent:logLevel?[{name:'Mawdun Quarry',level:logLevel,levelAt:'2026/12/15 10:11:13'}]:[]}
+  }
   page.on('pageerror', err => errors.push(err.message))
   page.on('dialog', dialog => dialog.accept())
   await context.route('**/*', route => {
@@ -79,7 +85,21 @@ async function run(browser) {
       case '/api/market':
         return url.searchParams.get('rates')==='1' ?
           json({groups:{Currency:{unit:'divine',rates:{},names:{}}}}) : unknown()
-      case '/api/live': return json({migrated:true, version:1, level:17, claimed:[]})
+      case '/api/live': return json({migrated:true, version, level:17, claimed:[]})
+      case '/api/character-progress':
+        assert.equal(body.source.name,name)
+        return json(progress(body.sourceLevel))
+      case '/api/optimize': {
+        const target={id:7,name:'Strike',stats:['10% increased Attack Damage']}
+        if(body.tree.mode==='inspect')return json({tree:{spent:16,maximum:40,targets:[target]}})
+        assert.equal(body.passiveAdvice,true)
+        assert.equal(body.strict,true)
+        const original={skillId:undefined,weaponSet:1,level:logLevel,enemy:'None',enemyLevel:30,
+          stats:{TotalDPS:25},passives:{spent:16},unchangedUtility:true,warnings:['Flask 1']}
+        return json({original:[original],evaluated:2,verified:!reject,
+          ranked:reject?[]:[{tree:{target},score:30,scenarios:[{stats:{},passives:{spent:17}}]},{score:25}],
+          rejected:reject?[{reasons:['Missing Strength'],warnings:['Check gear']}]:[]})
+      }
       case '/api/zones': return json([])
       case '/api/account':
         return body.action === 'status' ? json({available:false, connected:false}) : unknown()
@@ -93,20 +113,25 @@ async function run(browser) {
         if(path === '/api/local-character')
           return json({file:'fixture.xml', match:'hash', matches:1, digest, build})
         return json({name, sourceTime:1700000000 + level, digest, build, mainGroup:1,
-          groups:skills.map((skill,i)=>({name:skill, index:i+1, enabled:true})), warnings:[]})
+          groups:skills.map((skill,i)=>({name:skill, index:i+1, enabled:true})),
+          warnings:['Medallion','По оценке PoB сейчас акт 3.']})
       }
       case '/api/character-group':
         return json({build:body.build.replace(/mainSocketGroup="\d+"/, 'mainSocketGroup="' + body.index + '"')})
       case '/api/build-summary': return json({groups:skills.map(skill => [skill])})
       case '/api/calculate': {
-        const lvl = Number(body.build.match(/<Build level="(\d+)"/)?.[1])
+        const sourceLevel = Number(body.build.match(/<Build level="(\d+)"/)?.[1])
+        const game=body.game?progress(sourceLevel):undefined
+        const lvl=game?.playerLevel||sourceLevel
         const group = Number(body.build.match(/mainSocketGroup="(\d+)"/)?.[1])
         if(!lvl || !skills[group-1])return json({error:'Invalid test XML'}, 400)
         calculated.push(lvl)
-        const cleanBuild = body.persist ? body.build.replace('<Notes>do-not-keep</Notes>', '') : undefined
-        return json({warnings:[], cleanBuild, links:[['Charged Slash','Rapid Attacks I'],['Sword Slash']], before:{
+        const original = body.persist ? body.build.replace('<Notes>do-not-keep</Notes>', '') : undefined
+        const cleanBuild=original?.replace(/<Build level="\d+"/,'<Build level="'+lvl+'"')
+        return json({warnings:[], cleanBuild,sourceBuild:game?.playerLevel?original:undefined,
+          progress:game,links:[['Charged Slash','Rapid Attacks I'],['Sword Slash']], before:{
           level:lvl, className:'Duelist', mainGroup:group, skill:skills[group-1],
-          enemy:'None', enemyLevel:lvl, weaponSet:1, requiredLevel:1,
+          enemy:'None', enemyLevel:game?.enemyLevel||lvl, weaponSet:1, requiredLevel:1,
           items:{'Weapon 1':'Bastard Sword'}, weaponTypes:{'Weapon 1':'Two Hand Sword'},
           stats:{Life:130+12*lvl, EnergyShield:0, TotalEHP:400, TotalDPS:25, Str:28, Dex:25,
             FireResist:10, ColdResist:10, LightningResist:10, ChaosResist:0}
@@ -117,7 +142,9 @@ async function run(browser) {
   })
 
   const waitBuild = async (lvl,group=1) => {
-    await page.locator(hero).filter({hasText:skills[group-1] + ' · ' + lvl + ' ур.'}).waitFor()
+    // The free plan places its main skill in h1, a guide places it in h2.
+    await page.locator('#mbBody .lvHero').filter({hasText:skills[group-1]})
+      .filter({has:page.locator('h2').filter({hasText:' · ' + lvl + ' ур.'})}).waitFor()
     assert.equal(await page.evaluate(()=>window.personalExport().build), xml(lvl,group))
   }
   const settings = async (section,tab=page) => {
@@ -157,6 +184,44 @@ async function run(browser) {
     await settings()
     assert.equal(await page.inputValue('#charGroup'),'2')
     console.log('Selected group and character restored after reload')
+
+    logLevel=29
+    version++
+    await tick()
+    await waitBuild(29,2)
+    assert.equal(await page.evaluate(()=>window.personalSourceBuild()),xml(17,2))
+    assert.match(await page.innerText('.mbLocation'),/Mawdun Quarry.*30/)
+    assert.match(await page.textContent('#mbWarnings'),/Medallion/)
+    assert.doesNotMatch(await page.textContent('#mbWarnings'),/акт 3/)
+    await page.locator('#mbHistory > summary').click()
+    assert.match(await page.innerText('#mbHistory ol'),/29 ур\./)
+    await page.uncheck('#mbFollow')
+    await waitBuild(17,2)
+    assert.match(await page.textContent('#mbWarnings'),/акт 3/)
+    await page.reload()
+    await tick()
+    await waitBuild(17,2)
+    await page.locator('#mbHistory > summary').click()
+    assert.equal(await page.isChecked('#mbFollow'),false)
+    await page.check('#mbFollow')
+    await waitBuild(29,2)
+    await page.click('#lvCompare > summary')
+    await page.check('#mbPoint')
+    await page.click('#mbFind')
+    await page.locator('#mbPlan .lvMap').waitFor()
+    assert.match(await page.innerText('#mbPlan'),/Strike · №7/)
+    assert.match(await page.innerText('#mbPlan'),/Attack Speed · №97/)
+    assert.match(await page.innerText('#mbPlan'),/флаконов/)
+    reject=true
+    await page.click('#mbFind')
+    await page.locator('#mbPlan').filter({hasText:'Missing Strength'}).waitFor()
+    assert.match(await page.innerText('#mbPlan'),/Check gear/)
+    logLevel=null
+    version++
+    await tick()
+    await waitBuild(17,2)
+    assert.equal(await page.isChecked('#mbPoint'),false)
+    console.log('Log-only refresh, PoB restore, one-point map and visible strict rejection')
 
     await page.click('#mbOptimize')
     await page.locator('#optName').waitFor()

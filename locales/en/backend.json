@@ -111,6 +111,8 @@
   "ближнего боя": "melee",
   "атак": "attacks",
   "заклинаний": "spells",
+  "снарядов": "projectiles",
+  "приспешников": "minions",
   "защиты": "defence",
   "Подходящий значимый узел не найден. Смени приоритет или укажи целевой билд.": "No suitable notable found. Change your priority or choose a target build.",
   "Проверь список узлов активного дерева в PoB.": "Check the active tree node list in PoB.",
@@ -327,5 +329,6 @@
   "Укажи общий лимит очков от {} до {}.": "Set a total point limit between {0} and {1}.",
   "В бюджете {} сочетаний при лимите {}. Выбери конкретный узел для возврата или добавления, либо сократи список вещей.": "Your budget covers {0} combinations, exceeding the limit of {1}. Pick a specific node to refund or allocate, or shorten the item list.",
   "Превышен лимит запроса {} МиБ.": "Request exceeds the {0} MiB limit.",
+  "Соседний узел общего дерева за одно очко.": "Adjacent shared passive for one point.",
   "{} · уровни 1–100": "{0} · levels 1–100"
 }

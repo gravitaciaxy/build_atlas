@@ -135,7 +135,7 @@ def english(text):
 
 # Restrict translations to presentation fields. Character data, exported XML,
 # item text, log paths and graph IDs are never inputs to the message formatter.
-_MESSAGES = {"error", "reason", "reasons", "warnings", "conditions", "invalid"}
+_MESSAGES = {"error", "reason", "reasons", "warnings", "importWarnings", "conditions", "invalid"}
 _GRAPH = {"/api/map", "/api/node", "/api/search", "/api/history", "/api/changes",
           "/api/overview", "/api/budget", "/api/live", "/api/zones", "/api/market",
           "/api/coverage", "/api/mechanics"}

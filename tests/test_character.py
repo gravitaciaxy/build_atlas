@@ -41,6 +41,19 @@ def fixture():
 
 
 class CharacterSchemaTests(unittest.TestCase):
+    def test_null_reward_override_is_not_a_passive_or_a_choice(self):
+        hero = fixture()["character"]
+        passive = hero["passives"]
+        passive["hashes"].append(22820)
+        passive["skill_overrides"]["22820"] = None
+        clean, _ = _prepare_character(hero)
+        self.assertEqual(clean["questFlags"], {"Medallion": True})
+        self.assertNotIn("22820", clean["passives"]["skill_overrides"])
+        self.assertNotIn(22820, clean["passives"]["hashes"])
+        passive["skill_overrides"]["42350"] = None
+        with self.assertRaises(ValueError):
+            _prepare_character(hero)
+
     def test_only_quest_flags_leave_the_passive_list(self):
         hero = fixture()["character"]
         passive = hero["passives"]

@@ -2,7 +2,7 @@
 // Browsing a later milestone never changes the character, level or tracker.
 'use strict';
 (() => {
-  const focuses={melee:'Ближний бой',attack:'Атаки',spell:'Заклинания',defense:'Защита'}
+  const focuses={melee:'Ближний бой',attack:'Атаки',spell:'Заклинания',projectile:'Снаряды',minion:'Приспешники',defense:'Защита'}
   const labels={'Weapon 1':'Правая рука','Weapon 2':'Левая рука',Helmet:'Шлем','Body Armour':'Нагрудник',
     Gloves:'Перчатки',Boots:'Сапоги',Belt:'Пояс',Amulet:'Амулет','Ring 1':'Кольцо 1','Ring 2':'Кольцо 2'}
   const swords={'Two Hand Sword':'Двуручный меч','Dual Swords':'Два меча','One Hand Sword':'Одноручный меч',Talisman:'Талисман'}
@@ -58,7 +58,7 @@
     number('Ловкость',stats.Dex,g.dex,'ловкости')
     number('Интеллект',stats.Int,g.int,'инт.')
     if(!equipped)number('Свободный дух',stats.SpiritUnreserved,g.spirit,'духа')
-    if(g.setup){
+    if(g.setup&&!equipped){
       const types=String(g.setup).split(',').map(t=>t.trim())
       const main=a.weaponTypes?.['Weapon 1'], off=a.weaponTypes?.['Weapon 2']
       const match=types.find(t=>t==='Dual Swords'?main==='One Hand Sword'&&off===main:t===main)
@@ -76,18 +76,50 @@
     if(knight)plans.push({id:'knight',title:'Knight · Cyclone',info:'Прокачка через Charged Slash. Переход на Cyclone с 22-го уровня.'},
       {id:'green',title:'Knight · Greentusk',info:'Вариант Big Ducks с переходом на Cyclone после получения Greentusk.'})
     if(master)plans.push({id:'master',title:'Master at Arms · Cyclone',info:'Вариант Ronarray с Greentusk и Wake of Destruction.'})
-    plans.push({id:'free',title:'Развивать текущий билд',info:'Сохранить свои связки и подобрать пассивки и экипировку.'})
+    const automatic={id:'adaptive',title:'Развивать '+a.skill,info:'Этапы по уровню камня, поддержки и пассивки для своего умения.'}
+    if(['Charged Slash','Cyclone','Bloodied Blade'].includes(a.skill))plans.push(automatic)
+    else plans.unshift(automatic)
     return plans
+  }
+
+  // Use real character requirements from each gem rank. Keep the next unlock
+  // and a later milestone in view even after a level-up or a skill swap.
+  function milestones(a,plan,groups){
+    const ranks=plan.ranks||[]
+    const skill=plan.primary||a.skill
+    const group=[skill,...(plan.linked||[])]
+    const other=[...(groups||[])]
+    const slot=other.findIndex(g=>g.length===group.length&&g.every((name,i)=>
+      name===(i===0&&plan.originalPrimary?plan.originalPrimary:group[i])))
+    if(slot>=0)other.splice(slot,1)
+    if(!ranks.length)return {current:0,stages:[{label:'Текущий билд',range:levelText(a.level),
+      skill,groups:groups||[],items:[]}]}
+    const now=Math.max(0,ranks.findLastIndex(r=>r.level<=a.level))
+    const last=ranks.length-1
+    const picks=new Set([now,Math.min(last,now+1),Math.min(last,now+4),last])
+    for(let i=now-1;i>=0&&picks.size<4;i--)picks.add(i)
+    const order=[...picks].sort((x,y)=>x-y)
+    const stages=order.map(i=>{
+      const rank=ranks[i]
+      const additions=plan.supports.slice(0,Math.max(1,i-now+1))
+      const start=Math.max(1,rank.level)
+      const end=ranks[i+1]?.level-1
+      const range=levelText(end>start?start+'–'+end:i===last?start+'+':start)
+      return {skill,rank,label:'Камень · '+rank.rank,range,
+        groups:[[...group,...additions],...other],items:[]}
+    })
+    return {current:order.indexOf(now),stages}
   }
 
   function model(b){
     const a=b.base, dest=b.destination, target=dest?.target, plans=options(a)
-    const guides=data.leveling?.guides||[], gems={...data.leveling?.gems,...target?.gems}
+    const guides=data.leveling?.guides||[]
     const author=name=>guides.find(g=>g.author===name)
-    const selected=plans.find(p=>p.id===dest?.id)||plans[0]
-    const kind=target?'own':guides.length?selected.id:'free'
+    const selected=plans.find(p=>p.id===(dest?.id==='free'?'adaptive':dest?.id))||plans[0]
+    const kind=target?'own':guides.length?selected.id:'adaptive'
+    const auto=kind==='adaptive'?(b.adaptive||{}):null
+    const gems={...data.leveling?.gems,...auto?.gems,...target?.gems}
     const hasItem=name=>Object.values(a.items).some(piece=>piece===name||piece.startsWith(name+' '))
-    const free=kind==='free'
     const stages=[]
     let current=0, title=selected.title
     function add(label,range,source,groups,skill,items=[]){
@@ -112,10 +144,12 @@
       title=`${target.ascendancy||a.className} · ${target.skill}`
       add('Моя цель',levelText(target.level),null,target.groups,target.skill)
     }else{
-      title=`${a.ascendancy||a.className} · ${a.skill}`
-      add('Мои связки',levelText(a.level),null,b.groups||[],a.skill)
+      title=`${a.ascendancy||a.className} · ${auto.primary||a.skill}`
+      const progress=milestones(a,auto,b.groups)
+      stages.push(...progress.stages)
+      current=progress.current
     }
-    return {a,kind,plans,stages,current,gems,title,target,hasItem,free}
+    return {a,kind,plans,stages,current,gems,title,target,hasItem,auto}
   }
 
   // The same skill can be used in several groups. Compare supports within
@@ -137,15 +171,17 @@
   }
 
   function stepInfo(b,m,index){
-    const {a,kind,gems,stages,free,target}=m, stage=stages[index]
-    const links=stage.groups.map(group=>{
-      const found=compareGroup(group,b.groups)
+    const {a,kind,gems,stages,auto,target}=m, stage=stages[index]
+    const links=stage.groups.map((group,i)=>{
+      const found=compareGroup(group,auto?.primary&&i===0?[[auto.primary,...auto.linked]]:b.groups)
       const req=requirements(group[0],a,gems,found[0])
       return {group,found,req,blocked:req.find(r=>!r.ok),missing:group.filter((_,k)=>!found[k])}
     }).sort((x,y)=>Number(y.group[0]===stage.skill)-Number(x.group[0]===stage.skill))
     const missingItem=stage.items.find(name=>!m.hasItem(name))
-    const checkSkill=kind==='knight'&&index===0?'Charged Slash':free||target?stage.skill:'Cyclone'
-    const req=requirements(checkSkill,a,gems,b.groups?.some(g=>g[0]===checkSkill))
+    const checkSkill=kind==='knight'&&index===0?'Charged Slash':auto||target?stage.skill:'Cyclone'
+    const req=requirements(checkSkill,a,stage.rank?{[checkSkill]:stage.rank}:gems,b.groups?.some(g=>g[0]===checkSkill))
+    if(stage.rank&&auto.level!=null)req.push({label:'Уровень камня',value:`${auto.level}/${stage.rank.rank}`,
+      ok:auto.level>=stage.rank.rank,hint:'Нужен камень умения'})
     if(target&&target.level>1)req.unshift({label:'Уровень цели',value:`${a.level}/${target.level}`,
       ok:a.level>=target.level,hint:a.level>=target.level?'Достигнут':levelGap(target.level-a.level)})
     for(const name of stage.items)req.push({label:name,ok:m.hasItem(name),value:m.hasItem(name)?'Надето':'Нужно',hint:''})
@@ -154,8 +190,13 @@
     let action
     if(a.disabled){
       action=['Проверь основное умение',String(a.disabled),'mbInspect']
-    }else if(free&&b.destination?.id!=='free'){
-      action=['Выбери цель прокачки','Загрузи пример того же класса из PoB. Тогда здесь появятся недостающие камни и путь по целевому дереву.','lvChoose']
+    }else if(auto&&!stage.rank){
+      action=['Проверь основное умение',`Для ${a.skill} нет однозначной прогрессии камня. Выбери активный камень в PoB и обнови билд. Пассивки и экипировку можно проверить сейчас.`,'lvPath']
+    }else if(stage.rank&&index!==m.current){
+      action=[`${stage.skill} · камень ${stage.rank.rank}`,'Сравни требования этого этапа со своим уровнем и характеристиками.','lvReady']
+    }else if(stage.rank&&req.some(r=>!r.ok&&r.label!=='Уровень камня')){
+      const missing=req.find(r=>!r.ok)
+      action=[`Подготовь ${stage.skill} · камень ${stage.rank.rank}`,`${missing.label} · ${missing.value}. ${missing.hint}. Сверь требования следующего улучшения.`,'lvReady']
     }else if(target&&target.build===b.build){
       action=['Цель достигнута','Текущий билд совпадает с целевым. Можно выбрать следующий ориентир.','lvChoose']
     }else if(!b.groups){
@@ -165,6 +206,11 @@
     }else if(skill?.blocked){
       const r=skill.blocked
       action=[`Подготовь ${stage.skill}`,`${r.label} · ${r.value}. ${r.hint}. Проверь требования перед сменой умения.`,'lvReady']
+    }else if(auto&&gap){
+      const name=gap.missing[0], tier=gems[name]?.tier
+      action=[`Проверь ${name}`,`Поддержка для ${stage.skill}${tier?' · тир '+tier:''}. Перед установкой проверь свободное гнездо и стоимость умения в PoB.`,'lvLinks']
+    }else if(stage.rank&&auto.level!=null&&auto.level<stage.rank.rank){
+      action=[`Улучши ${stage.skill} до ${stage.rank.rank}`,'По уровню и характеристикам камень уже доступен. Проверь расход ресурса перед улучшением.','lvReady']
     }else if(gap){
       const name=gap.missing[0], tier=gems[name]?.tier
       action=[gap.found[0]?`Добавь ${name}`:`Подготовь ${name}`,
@@ -213,10 +259,21 @@
     const diffs=target?Object.keys(labels).filter(k=>target.items[k]&&a.items[k]!==target.items[k]):[]
     const goals=target?diffs.map(k=>[labels[k],(a.items[k]||'Пусто')+' → '+target.items[k]]):
       stage.items.map(name=>[name,m.hasItem(name)?'Уже надето':'Нет в активном комплекте'])
+    if(stage.rank){
+      for(const [key,name] of [['Str','Сила'],['Dex','Ловкость'],['Int','Интеллект']]){
+        const deficit=stage.rank[key.toLowerCase()]-a.stats[key]
+        if(deficit>0)goals.push([`${name} · +${deficit}`,`Столько не хватает для ${stage.skill} на уровне камня ${stage.rank.rank}. Проверь амулет и кольца.`])
+      }
+    }
     if(weakest&&a.stats[weakest]<0)goals.push([`Сопротивление ${elements[weakest]} · ${a.stats[weakest]}%`,
       `До нуля не хватает ${-a.stats[weakest]} п. п.${open.length?' Проверь свободный слот «'+labels[open[0]]+'».':''}`])
     if(open.length)goals.push(['Свободные слоты',open.map(k=>labels[k]).join(' · ')])
-    if(!target&&!m.free)goals.push(['Проверяй оружие раз в 5–10 уровней',
+    if(m.auto){
+      if(weakest&&a.stats[weakest]>=0)goals.push([`Сопротивление ${elements[weakest]} · ${a.stats[weakest]}%`,
+        'Самое низкое из трёх стихийных сопротивлений. Сравни защиту до и после замены.'])
+      const current=a.items['Weapon 1']
+      if(current)goals.push([current,`Сравни замену для ${stage.skill} в минмаксе. Сохрани нужные характеристики и сопротивления.`])
+    }else if(!target)goals.push(['Проверяй оружие раз в 5–10 уровней',
       `Сейчас — ${a.items['Weapon 1']||'пусто'}. Сравни замену по урону основного умения.`,a.items['Weapon 1']])
     return `<section class="panel lvBlock" id="lvGear" tabindex="-1">
       <h2>${icon('gear')}Экипировка</h2>
@@ -231,7 +288,7 @@
     const preview=i!==m.current
     const stageLabel=preview?'Просмотр этапа':'Следующий шаг'
     const note=stage.source?`${textLink(stage.source.source,stage.source.author)} · ${esc(stage.source.author==='madarapoe'?'Акт 2, 16–28 ур.':stage.source.stages.find(s=>s.groups===stage.groups)?.title||'Кампания')}`:
-      m.target?'Целевой билд из PoB':'Твой активный набор PoB'
+      m.target?'Целевой билд из PoB':m.auto?.recommended?'PoB · рекомендации RePoE':'Твой активный набор PoB'
     const target=m.target, filled=req.filter(r=>r.ok).length
     const state=target?`${levelText(target.level)} в целевом билде`:`${levelText(m.a.level)} у персонажа`
     const primary=preview?
@@ -242,14 +299,17 @@
       <div class="lvGrid"><section id="lvLinks" class="panel lvBlock" tabindex="-1">
        <div class="lvHeading"><h2>${icon('gem')}Камни и связки</h2><span class="small">${note}</span></div>
        ${linkRows(links,m,!!b.groups)}
-       <p class="lvFine">${b.groups?'✓ Есть в связке &nbsp; · &nbsp; + Нужно добавить. ':''}Совместимость и свободные гнёзда проверь в PoB.</p>
+        <p class="lvFine">${m.auto?(m.auto.recommended?
+          '✓ Уже установлено · + Поддержка из RePoE. Проверены типы умений. Проверь гнёзда и эффект в PoB.':
+          'Показаны связки из PoB. Для этой группы нет проверенной рекомендации по новой поддержке.'):
+          (b.groups?'✓ Есть в связке &nbsp; · &nbsp; + Нужно добавить. ':'')+'Совместимость и свободные гнёзда проверь в PoB.'}</p>
       </section>
-      <section id="lvReady" class="panel lvBlock" tabindex="-1"><h2>${gameIcon('skill',checkSkill,'lvGuideSkill')||icon('goal')}${m.free?'Твой персонаж':'Цель · '+esc(checkSkill)}</h2>
+      <section id="lvReady" class="panel lvBlock" tabindex="-1"><h2>${gameIcon('skill',checkSkill,'lvGuideSkill')||icon('goal')}${stage.rank?esc(checkSkill)+' · '+stage.rank.rank:'Цель · '+esc(checkSkill)}</h2>
         ${req.length?`<div class="lvMeter"><span>${filled===req.length?'Условия выполнены':'Выполнено условий'}</span><b>${filled} из ${req.length}</b></div>
         <progress value="${filled}" max="${req.length}" aria-label="Условия для цели"></progress>
         ${req.map(r=>`<div class="lvRequirement">${tag('·',r.ok)}<span>${esc(r.label)}</span>
         <b>${esc(r.value)}</b>${r.ok||!r.hint?'':`<small>${esc(r.hint)}</small>`}</div>`).join('')}
-        <p class="lvFine">${m.gems[checkSkill]?.tier?'Минимум для камня тира '+m.gems[checkSkill].tier+'. ':''}${preview?'Сравнение с текущим персонажем.':esc(state)+'.'}</p>`:
+        <p class="lvFine">${stage.rank?'Требования камня по данным PoB. ':m.gems[checkSkill]?.tier?'Минимум для камня тира '+m.gems[checkSkill].tier+'. ':''}${preview?'Сравнение с текущим персонажем.':esc(state)+'.'}</p>`:
         `<p class="sub">${esc(m.a.className)} · ${levelText(esc(m.a.level))}</p>`}
         ${target||!req.length?['Life','EnergyShield','TotalDPS'].map((k,j)=>`<div class="lvItem">${['Здоровье','Энерг. щит','DPS умения'][j]} · ${num(m.a.stats[k]??0)}${target?' → '+num(target.stats[k]??0):''}</div>`).join(''):''}
         ${target?'<p class="lvFine">У каждого билда свои настройки боя и основное умение.</p>':''}
@@ -296,6 +356,8 @@
       </svg><div class="lvLegend"><span class="add">● Взято</span><span class="warm">● По порядку</span></div></div>`
   }
 
+  window.passiveStepMap=treeMap
+
   function showShortcut(m){
     const shortcut=document.querySelector('#lvReady .lvRouteLink')
     if(!shortcut||!m.route?.path.length)return
@@ -304,7 +366,7 @@
   }
 
   function pathPanel(root,b,m,tree){
-    let focus=b.destination?.focus||(m.a.className==='Duelist'?'melee':/Witch|Sorceress/.test(m.a.className)?'spell':'defense')
+    let focus=b.destination?.focus||m.auto?.focus||(!m.auto&&!m.target?'melee':b.adaptive?.focus||'defense')
     root.className='panel lvBlock'
     root.id='lvPath'
     root.tabIndex=-1
@@ -365,13 +427,16 @@
     const m=model(b), {a,current,stages}=m
     const nick=window.characterSnapshot()?.source.name
     let index=browsing.get(b)??current
-    const title=b.demo?'Пример · Duelist':nick?nick+' · '+a.className:a.className
+    const title=b.demo?'Пример · '+a.className:nick?nick+' · '+a.className:a.className
     root.innerHTML=`<section class="lvHero">
       ${portrait(a)}
       <div class="eyebrow">${esc(title)} · план прокачки</div>
       <h1>${esc(m.title)}</h1>
-      <h2>${esc(a.skill)} · ${levelText(esc(a.level))}</h2>
+      <h2>${m.auto?.primary?'План по основному умению':esc(a.skill)} · ${levelText(esc(a.level))}</h2>
+      <div id="mbProgress" hidden></div>
       <div class="flex">
+        ${b.demo&&data.exampleClasses?`<select id="lvClass" aria-label="Класс для примера">${data.exampleClasses.map(name=>
+          `<option ${a.className===name?'selected':''}>${esc(name)}</option>`).join('')}</select>`:''}
         <button type="button" class="btn" id="lvChoose">${icon('goal')}Сменить цель</button>
         ${ui.restore?'<button type="button" class="btn" id="mbRestore">Вернуться к моему билду</button>':
           `<button type="button" class="lvPlain" id="lvManage">${icon('change')}${b.demo?'Импортировать героя':'Обновить персонажа'}</button>`}
@@ -384,6 +449,7 @@
         </span></button>`).join('')}</div>`:''}
     <div id="lvStageView"></div>${goalDialog(m)}`
     const get=id=>root.querySelector('#'+id)
+    if(get('lvClass'))get('lvClass').onchange=e=>ui.preview(e.target.value)
     const dialog=get('lvGoal')
     const stageView=get('lvStageView')
     function show(i){

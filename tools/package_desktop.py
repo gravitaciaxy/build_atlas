@@ -1,7 +1,6 @@
 """Build a self-contained Windows x64 ZIP from a prepared Build Atlas checkout."""
 import hashlib
 from importlib.metadata import distribution
-import json
 import os
 from pathlib import Path
 import shutil
@@ -109,17 +108,14 @@ def populate(app, graph):
 
 
 def archive(app):
-    # A source run cannot catch redirected DLL search paths or missing standard
-    # streams in the windowed EXE. Exercise it with the packaged demo first.
-    internal = app / "_internal"
-    demo = (internal / "data/example.xml").read_bytes()
-    result = subprocess.run([app / "BuildAtlas.exe", "--pob-worker", "-1"],
-                            cwd=internal / ".cache/pob/src", input=demo + b"\0\0Weapon 1",
-                            capture_output=True, timeout=60, check=True,
+    # Verify the bundled data, frozen workers and leveling plans together.
+    # A successful single-character calculation is insufficient to distribute a ZIP.
+    result = subprocess.run([app / "BuildAtlas.exe", "--check-classes"],
+                            cwd=app, capture_output=True, timeout=600,
                             creationflags=subprocess.CREATE_NO_WINDOW)
-    record = next((line for line in result.stdout.splitlines() if line.startswith(b"POB_RESULT:")), None)
-    if not record or not json.loads(record.removeprefix(b"POB_RESULT:"))["before"]["stats"]["Life"]:
-        raise RuntimeError("The packaged calculator failed its demo calculation")
+    print(result.stdout.decode("utf8", "replace"), flush=True)
+    if result.returncode or b"ALL_CLASSES_OK" not in result.stdout.splitlines():
+        raise RuntimeError("Packaged class checks failed. ZIP was not created.")
     ZIP.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ZIP.parent) as temp:
         target = Path(temp) / ZIP.name

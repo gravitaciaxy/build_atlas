@@ -175,6 +175,11 @@ def _prepare_character(data):
     for key, info in _mapping(p.get("skill_overrides", {})).items():
         if not isinstance(key, str) or not re.fullmatch(r"[0-9]{1,10}", key):
             raise ValueError("Неизвестный ID варианта пассивки.")
+        # A claimed choice reward (e.g. Medallion) can have a null entry.
+        # Its flag still goes through native quest validation below. Never
+        # choose an option on the player's behalf or drop a real passive.
+        if info is None and int(key) in _QUEST_FLAGS and int(key) in hashes:
+            continue
         if _object(info).get("name"):
             overrides[key] = {"name": _text(info["name"])}
         else:
@@ -278,6 +283,9 @@ def import_character(data: dict) -> dict:
         for k in ("Life", "Mana", "Spirit", "FireResist", "ColdResist", "LightningResist")
     ):
         raise RuntimeError("При проверке XML изменились данные героя. Импорт отклонён.")
+    # Keep import losses separate from warnings about this specific fight.
+    # The latter become stale when using the location from Client.txt.
+    import_warnings = list(dict.fromkeys(warnings))
     warnings.extend(reopened["warnings"])
     if act := result.get("act"):
         warnings.append(f"По оценке PoB сейчас акт {act}. Для расчёта выбран обычный противник "
@@ -286,7 +294,8 @@ def import_character(data: dict) -> dict:
         warnings.append(f'PoB выбрал умение {summary["skill"]} и противника '
                         f'{summary.get("enemy") or "по умолчанию"} ур. {summary.get("enemyLevel", "—")}. '
                         "Проверь бой и оценочный штраф сопротивлений перед сравнением.")
-    return {"build": xml, "warnings": list(dict.fromkeys(warnings)), "groups": result["groups"],
+    return {"build": xml, "warnings": list(dict.fromkeys(warnings)), "importWarnings": import_warnings,
+            "groups": result["groups"],
             "verified": not pending, "questRewards": sorted(set(char["questFlags"]) - set(pending)),
             **{k: summary.get(k) for k in (
                 "className", "ascendancy", "level", "mainGroup", "skill", "enemy", "enemyLevel", "items"

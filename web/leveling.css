@@ -11,6 +11,15 @@ main.wrap:has(#personalBuild){padding-top:24px}
 .lvIntro.withArt::before{content:"";inset:0 0 0 auto;width:62%;background:url(/art/intro.webp) center 34%/cover no-repeat;mask-image:linear-gradient(90deg,transparent,#000 47%)}
 .lvHero h1{font:normal clamp(30px,3vw,42px)/1.16 Georgia,serif;color:#fff4de;letter-spacing:-.7px;margin:6px 0 4px;max-width:70%}
 .lvHero h2{color:#d8e2ef;font-weight:500;font-size:16px;letter-spacing:0}
+#mbProgress{margin-top:7px;max-width:min(660px,70%);font-size:14px;line-height:1.55}
+.mbLocation{color:#97dec3;font-weight:500}
+.mbStale{color:#f5d399;margin:4px 0}
+#mbHistory{margin-top:5px;color:var(--lv-copy)}
+#mbHistory[open]{background:#121923eb;padding:10px 14px;border:1px solid #3b4654;border-radius:8px}
+#mbHistory ol{list-style:none;padding:8px 0;margin:8px 0;border-block:1px solid var(--lv-border);font-variant-numeric:tabular-nums}
+#mbHistory p{margin:5px 0}
+#mbHistory label{display:flex;align-items:center;gap:8px;cursor:pointer}
+#mbHistory label input{flex-shrink:0}
 .lvHero .flex{margin-top:16px;gap:12px 22px}
 #personalBuild .lvHero .btn:not(.main){background:#111822be;color:#f2dec0;border-color:#857153}
 #personalBuild .lvHero .btn:not(.main):hover{background:#49381e}
@@ -25,6 +34,13 @@ main.wrap:has(#personalBuild){padding-top:24px}
 .lvIntro h1{font-size:clamp(34px,4vw,48px)}
 .lvIntro .flex{gap:12px}
 .lvIntro .btn{min-height:46px}
+.lvTry{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px solid #53647877;width:fit-content}
+.lvTry label{font-size:14px;color:var(--lv-copy)}
+.lvExamples{display:flex;align-items:stretch;flex-wrap:wrap;gap:8px}
+.lvExamples select,#lvClass{padding:9px 28px 9px 12px;width:auto;min-width:130px;cursor:pointer;background-color:#131b25;color:#f4d8a4;border:1px solid #58616d;border-radius:8px}
+#personalBuild .lvExamples .btn{min-height:40px}
+.lvIntro .lvHelp{margin:0}
+@media(max-width:540px){.lvTry,.lvExamples{width:100%}.lvExamples>*{flex:1 1 auto}}
 .lvStages{display:flex;align-items:stretch;margin-top:12px;background:#161b22;border:1px solid var(--lv-border);border-radius:11px}
 .lvStages button{position:relative;flex:1;background:none;border:0;display:flex;align-items:center;gap:13px;text-align:left;padding:13px 22px;color:#c4cfdd}
 .lvStages button+button{border-left:1px solid var(--lv-border)}
@@ -151,6 +167,7 @@ main.wrap:has(#personalBuild){padding-top:24px}
   .lvHeading>.small{width:100%}
 }
 @media(max-width:790px){
+  #mbProgress{max-width:100%;text-shadow:0 1px 3px #10141c}
   #personalBuild{--lv-gap:14px}
   .lvGrid{grid-template-columns:100%}
   #lvReady{grid-row:1}

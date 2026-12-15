@@ -1,10 +1,11 @@
 import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from poegraph.calculator import _prepare
-from poegraph.optimizer import optimize
+from poegraph.optimizer import _rank, _run, optimize
 from poegraph.optimizer_tree import describe, expand, verify
 
 
@@ -49,6 +50,60 @@ class PassiveSearchTests(unittest.TestCase):
         self.assertTrue(issues(extra=0))
         self.assertTrue(issues(weapon=[1, 0, 0]))
         self.assertTrue(issues(spent=3))
+
+    def test_passive_advice_requires_strict_single_scenario_add_without_items(self):
+        request = dict(build=DEMO, items=[], budget=0, tree=dict(mode="add", limit=17), passiveAdvice=True)
+        with patch("poegraph.optimizer._run") as worker:
+            for bad in (dict(strict=False), dict(items=[RING]), dict(enemy="Boss"), dict(tree=None),
+                        dict(tree={"mode": "swap"}), dict(objective="Life"), dict(passiveAdvice=1)):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    optimize({**request, **bad})
+            worker.assert_not_called()
+
+    def test_only_unchanged_flask_and_charm_utility_can_be_nonblocking(self):
+        trigger = dict(slot="Charm 1", line="Used when you take Cold damage from a Hit", partial=False)
+        charge = dict(slot="Flask 1", line="23% Chance to gain a charge when you kill an enemy", partial=False)
+
+        def candidate(*mods, **changes):
+            row = dict(skill="Attack", disabled=False, requiredLevel=5, level=17,
+                       items={"Charm 1": "A", "Flask 1": "B"},
+                       stats={"Life": 100, "TotalDPS": 10}, warnings=[], unsupported=list(mods),
+                       crosscheck={"skipped": [], "failed": []})
+            return [{**row, **changes}]
+
+        def rank(rows, advice):
+            plans = [self.plan] + [dict(self.plan, tree={"target": {"id": i}}) for i in range(1, len(rows))]
+            with patch("poegraph.optimizer._calculate", return_value={"results": rows}), \
+                    patch("poegraph.optimizer._verify_import"), patch("poegraph.optimizer.check_snapshot", return_value=[]):
+                result = _run(b"", b"", [], plans, passive_advice=advice)
+            return _rank(plans, result, "TotalDPS", {"Life": 100}, True)
+
+        for advice in (False, True):
+            rows = [
+                candidate(trigger, charge), candidate(charge, trigger),
+                candidate(trigger, dict(charge, line=charge["line"].replace("23", "25"))),
+                candidate(trigger, charge, warnings=["Unknown PoB warning"]),
+                candidate(trigger, charge, items={"Charm 1": "A", "Flask 1": "C"}),
+                candidate(trigger, charge, requiredLevel=25),
+                candidate(trigger, charge, stats={"TotalDPS": 22, "Life": 99}),
+                candidate(trigger, charge, crosscheck={"skipped": ["TotalDPS"], "failed": []}),
+                candidate(), candidate(trigger),
+            ]
+            valid, rejected = rank(rows, advice)
+            # Ordinary strict mode accepts only the candidate with no warnings.
+            self.assertEqual(len(valid), 2 if advice else 1)
+            self.assertEqual(len(rejected), len(rows) - len(valid))
+            if advice:
+                self.assertEqual(valid[1]["tree"]["target"]["id"], 1)
+                self.assertEqual(len(valid[0]["warnings"]), 2)
+                self.assertEqual(valid[0]["warnings"], valid[1]["warnings"])
+            else:
+                self.assertEqual(valid[0]["warnings"], [])
+
+        for mod in (dict(trigger, slot="Helmet"), dict(trigger, partial=True),
+                    dict(charge, line=charge["line"] + " and gain damage")):
+            with self.subTest(mod=mod):
+                self.assertFalse(rank([candidate(mod)], True)[0])
 
     @unittest.skipUnless(os.name == "nt" and (ROOT / ".cache/pob/runtime/lua51.dll").is_file(),
                          "requires the pinned PoB2 Windows runtime")

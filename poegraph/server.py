@@ -26,7 +26,10 @@ from .audit import audit
 from .mechanics import inspect_mechanics
 from .market import build_summary, market_report, quotes
 from .leveling import passive_route
+from .adaptive import adaptive_plan
+from .leveling_examples import examples
 from .leveling_guides import active_links, gem_catalogue, leveling_guides
+from .progress import character_progress, progress_build
 from .optimizer import optimize
 from .craft import craft_pool
 from .history import changed_nodes, history, releases
@@ -111,7 +114,8 @@ def overview(db):
         skills.append({"name": r["name"], "id": r["id"], "tier": tier, **req,
                        "setup": g.get("weaponRequirements"),
                        "spirit": effect.get("spiritReservationFlat", 0)})
-    return {"apiVersion": 5, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
+    return {"apiVersion": 7, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
+            "exampleClasses": list(examples()),
             "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop()),
             "leveling": leveling_guides(db, sid), "art": game_art.catalogue()}
 
@@ -234,6 +238,12 @@ class SharedTracker:
     def change(self, action, value):
         return self.read("live", dict(action=action, value=value))
 
+    def character_context(self, name):
+        # A legacy overlay has no per-character identity in its public
+        # snapshot. Its campaign level cannot safely override this build.
+        return dict(online=False, level=None, levelAt=None, recent=[], zoneId=None,
+                    zoneAt=None, name=None, act=None, areaLevel=None)
+
 
 def existing_app(port):
     with closing(HTTPConnection("127.0.0.1", port, timeout=4)) as conn:
@@ -259,7 +269,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.in_english:
             obj = english_response(urlsplit(self.path).path, obj)
         body = json.dumps(obj, ensure_ascii=False, allow_nan=False).encode()
-        self.reply(body, "application/json", status, cookie)
+        try:
+            self.reply(body, "application/json", status, cookie)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # Navigation can cancel a pending budget or passive-route response.
+            # The request is already complete. Do not send a second status line.
+            self.close_connection = True
 
     def character(self, raw):
         from .character import import_character
@@ -301,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.updates.action(payload)
             elif self.path == "/api/live":
                 result = self.server.tracker.change(payload["action"], payload["value"])
+            elif self.path == "/api/character-progress":
+                result = character_progress(self.server.tracker, payload["source"], payload["sourceLevel"])
             elif self.path == "/api/open-pob":
                 exe = pob_desktop()
                 if payload or not exe:
@@ -352,17 +369,39 @@ class Handler(BaseHTTPRequestHandler):
                     if self.path == "/api/optimize":
                         result = optimize(payload)
                     else:
-                        result = calculate(payload["build"], payload.get("item", ""), payload.get("slot","Weapon 1"))
+                        build = payload["build"]
+                        progress = None
+                        if payload.get("game") is not None:
+                            if payload.get("persist") is not True or payload.get("destination") or payload.get("item"):
+                                raise TypeError
+                            original = _prepare(build)
+                            xml, progress = progress_build(original, self.server.tracker, payload["game"])
+                            build = xml.decode("utf-8")
+                        result = calculate(build, payload.get("item", ""), payload.get("slot","Weapon 1"))
                         if payload.get("persist") is True:
                             # The page persists the active build, never the original
                             # export with PoB's Import, Notes and sharing metadata.
-                            xml = _prepare(payload["build"])
+                            if progress is None:
+                                xml = _prepare(build)
+                            else:
+                                result["progress"] = progress
+                                if xml != original:
+                                    result["sourceBuild"] = original.decode("utf-8")
+                                before = result["before"]
+                                if ((progress["playerLevel"] and before["level"] != progress["playerLevel"])
+                                        or (progress["enemyLevel"] and (before["enemy"] != "None"
+                                            or before["enemyLevel"] != progress["enemyLevel"]))):
+                                    raise ValueError("Не удалось воспроизвести условия боя в PoB.")
                             result["cleanBuild"] = xml.decode("utf-8")
                             result["links"] = active_links(xml, result["before"].get("weaponSet", 1))
                             if payload.get("destination") is True:
                                 names = {name for group in result["links"] or [] for name in group}
                                 with closing(connect(readonly=True)) as db:
                                     result["gems"] = gem_catalogue(db, latest(db, CURRENT.game)["sid"], names)
+                            else:
+                                with closing(connect(readonly=True)) as db:
+                                    result["adaptive"] = adaptive_plan(
+                                        db, latest(db, CURRENT.game)["sid"], xml, result["before"])
                 finally:
                     ENGINE.release()
             else:
@@ -433,6 +472,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/zones":
                 return self.as_json(self.server.tracker.zones)
             if url.path == "/api/example":
+                hero = parse_qs(url.query, max_num_fields=2).get("hero", [None])[0]
+                if hero:
+                    return self.as_json({"build": examples()[hero]})
                 return self.as_json({"build": (ROOT/"data/example.xml").read_text("utf8"),
                                      "sets": json.loads((ROOT/"data/example-sets.json").read_text("utf8"))})
             params = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=12).items()}
@@ -470,11 +512,14 @@ if __name__ == "__main__":
             if not (args.open or args.reuse):
                 raise
             existing = existing_app(port)
-            if existing.get("apiVersion") == 5 and existing.get("leveling"):
+            if existing.get("apiVersion") == 7 and existing.get("leveling"):
                 if args.open:
                     webbrowser.open(address)
                 print(address, flush=True)
                 raise SystemExit(0)
+            if port == 8728 and shared and existing.get("leveling"):
+                port = 8729
+                continue
             if port != 8726 or args.log:
                 raise
             shared = SharedTracker(port)

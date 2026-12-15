@@ -64,6 +64,30 @@ class SharedTreeTests(unittest.TestCase):
         self.assertEqual(self.route(build("1,2,3"))["path"], route["path"][-1:])
         self.assertEqual(self.route(build("1,2,3,4"))["path"], [])
 
+    def test_exact_neighbor_maps_only_the_requested_step_even_for_another_focus(self):
+        route = self.route(build("1,2"), nodeId=3, focus="defense")
+        self.assertEqual((route["fromId"], route["fromName"]), (2, "Attribute"))
+        self.assertEqual(route["goal"], "Attack Speed")
+        self.assertEqual(route["path"], [{"id": 3, "name": "Attack Speed", "graphId": "passive:3",
+                                          "stats": ["3% increased Attack Speed"]}])
+        self.assertIn([2, 3], route["map"]["edges"])
+        nodes = {p["id"]: p for p in route["map"]["nodes"]}
+        self.assertTrue(nodes[2]["owned"])
+        self.assertFalse(nodes[3]["owned"])
+        self.assertEqual(self.route(build("1,2,3"), nodeId=4)["fromId"], 3)
+
+    def test_invalid_exact_step_never_falls_back_to_another_node(self):
+        for node_id in (None, True, 3.0, "3", [], {}, 0, 1, 2, 4, 6, 8, 9, 10, 11, 12, 999):
+            with self.subTest(node_id=node_id):
+                result = self.route(build("1,2"), nodeId=node_id)
+                self.assertEqual(result["path"], [])
+                self.assertTrue(result["reason"])
+                self.assertNotIn("map", result)
+        self.assertEqual(self.route(build(), nodeId=2)["path"], [])  # Attribute choice
+        specialized = build("1,2,3", extra='<WeaponSet2 nodes="3"/>')
+        for node_id in (3, 4):  # A weapon node or a node accessible only through it
+            self.assertEqual(self.route(specialized, nodeId=node_id)["path"], [])
+
     def test_map_only_contains_real_shared_connections_within_two_hops(self):
         area = self.route(build("1,2"))["map"]
         nodes = {p["id"]: p for p in area["nodes"]}
@@ -114,6 +138,17 @@ class SharedTreeTests(unittest.TestCase):
 @unittest.skipUnless(DB.is_file() and (ROOT / ".cache/pob/src/TreeData/1_0/tree.lua").is_file(),
                      "requires the local PoE 2 1.0 graph and bundled tree")
 class LocalTreeTests(unittest.TestCase):
+    def test_identical_attack_speed_names_do_not_replace_a_distant_hash(self):
+        db = connect(readonly=True)
+        self.addCleanup(db.close)
+        source = build("59915")
+        route = passive_route(db, {"build": source, "nodeId": 97})
+        self.assertEqual((route["fromId"], route["fromName"]), (59915, "Attack Damage"))
+        self.assertEqual([step["id"] for step in route["path"]], [97])
+        self.assertEqual(route["goal"], "Attack Speed")
+        self.assertIn([97, 59915], route["map"]["edges"])
+        self.assertEqual(passive_route(db, {"build": source, "nodeId": 14254})["path"], [])
+
     def test_actual_class_variants_and_demo(self):
         db = connect(readonly=True)
         self.addCleanup(db.close)

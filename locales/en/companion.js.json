@@ -1,4 +1,6 @@
 {
+  "В журнале несколько персонажей. Укажи уровень кампании вручную. В «Моём билде» уровень отслеживается по нику.": "Multiple characters appear in the log. Enter the campaign level manually. My Build tracks your character by name.",
+  "Трекер читает зоны, уровни всех классов и отдельные реплики NPC в локальном Client.txt. Чат не сохраняется. Переходы и распознанные события отмечаются автоматически. Подтверди награды вручную. В режиме просмотра отметки тоже сохраняются.": "The tracker reads zones, level-ups for all classes and selected NPC lines in your local Client.txt. Chat is never saved. Transitions and recognized events are marked automatically. Confirm rewards manually. Changes are also saved in preview mode.",
   "Ошибка сервера": "Server error",
   "Связь с трекером прервана. Повторяю подключение…": "Lost connection to the tracker. Reconnecting…",
   "Просмотр": "Preview",

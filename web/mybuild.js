@@ -79,14 +79,24 @@
       revision=row.revision
       if(b&&(!b.build||typeof b.build!=='string'||!b.base?.stats||!b.base.items||
           !Array.isArray(b.warnings)||!Number.isFinite(b.savedAt)))throw new Error('Invalid snapshot')
-      if(b?.warnings.length && (b.warningLanguage||'ru')!==document.documentElement.lang){
+      if(b && (b.warningLanguage||'ru')!==document.documentElement.lang){
         // Only reformat existing messages. Never recalculate or upload a stored build.
         try {
-          const warnings=await post('build-warnings',{warnings:b.warnings})
+          const translate=warnings=>warnings?.length?post('build-warnings',{warnings}):warnings
+          const [warnings,original,imported]=await Promise.all([
+            translate(b.warnings),translate(link?.source?.warnings),translate(link?.source?.importWarnings)])
           if(row.revision!==revision||s.busy||s.draft.trim()){pending=true;return}
           b.warnings=warnings
+          if(link?.source)Object.assign(link.source,{warnings:original,importWarnings:imported})
           b.warningLanguage=document.documentElement.lang
         }catch{} // Keep original warnings if the local service is unavailable.
+      }
+      // Older named imports stored their estimated fight alongside import
+      // losses. Keep the losses when a log-based fight replaces that estimate.
+      const source=link?.source
+      if(source?.warnings&&!source.importWarnings){
+        source.importWarnings=source.warnings.filter(w=>!w.startsWith('По оценке PoB сейчас акт ')&&
+          !w.startsWith('PoB выбрал умение ')&&w!=='Проверь бой и оценочный штраф сопротивлений перед сравнением.')
       }
       Object.assign(s,{accepted:b||null,plan:null,point:false,error:'',treeError:''})
       hasSavedBuild=!!b
@@ -96,6 +106,18 @@
       storageError=''
       render()
       notify()
+      // Older local snapshots have no gem progression. Rebuild this part once
+      // from the already sanitized XML, without changing the hero or live link.
+      if(b&&!b.adaptive&&data.exampleClasses){
+        const savedRevision=revision
+        post('calculate',{build:b.build,persist:true}).then(result=>{
+          if(!result.adaptive||s.accepted!==b||s.busy||savedRevision!==revision||window.personalDirty())return
+          b.adaptive=result.adaptive
+          b.groups??=result.links
+          savePersonalBuild()
+          render()
+        }).catch(()=>{}) // A busy calculator must never clear a saved build.
+      }
     }catch{
       storageError='Не удалось открыть сохранённый билд. Проверь доступ к данным сайта.'
       showStorage()
@@ -151,10 +173,77 @@
   }
   window.personalExport = () => {
     const b=s.accepted, a=b?.base
-    return {build:b?.build||'', demo:b?.demo||false,linkedFile:!!b?.linkedFile,fileDigest:b?.fileDigest||'',
+    return {build:b?.build||'', className:a?.className, demo:b?.demo||false,linkedFile:!!b?.linkedFile,fileDigest:b?.fileDigest||'',
       label:a?`${a.className} · ${levelText(a.level)} · ${a.skill}`:''}
   }
+  window.personalSourceBuild=()=>s.accepted?.sourceBuild||s.accepted?.build||''
   window.personalDirty = () => !!(s.draft.trim() || (s.busy && !s.file) || box()?.querySelector('#lvGoal[open]'))
+
+  function gameSource(src){
+    if(src?.name && (src.mode==='last'||src.mode==='account'||src.mode==='local'&&src.match==='hash'))
+      return {name:src.name,mode:src.mode}
+  }
+  function renderProgress(b){
+    const root=box()?.querySelector('#mbProgress')
+    if(!root||b.demo||!gameSource(window.characterSnapshot()?.source))return
+    const open=root.querySelector('details')?.open
+    const p=b.progress
+    const following=b.followGame!==false
+    const fromLog=following&&p?.playerLevel
+    const showArea=p?.areaLevel&&!/town/i.test(p.zoneId)
+    const location=fromLog&&p.name?`${p.act?'Акт '+esc(p.act)+' · ':''}${esc(p.name)}${showArea?' · зона '+esc(p.areaLevel):''}`:''
+    const state=!following?'Уровень и бой из PoB':!p?'Проверяю Client.txt…':
+      !p.online?'Журнал недоступен. Использую PoB.':!fromLog?
+      (p.level?'Уровень в PoB новее записи в журнале.':'В журнале нет повышения уровня этого героя. Использую PoB.'):
+      `Client.txt · ${location||'Уровень из игры, локация не подтверждена'}`
+    root.hidden=false
+    root.innerHTML=`<div class="mbLocation">${state}</div>
+      ${fromLog&&p.sourceLevel!==p.playerLevel?`<div class="mbStale">Дерево, камни и вещи из PoB · ${levelText(p.sourceLevel)}. Если они изменились, повтори импорт героя в PoB.</div>`:''}
+      <details id="mbHistory" ${open?'open':''}><summary>Уровень и локация${p?.recent.length?' · история':''}</summary>
+      ${fromLog?`<p>Герой · ${levelText(p.playerLevel)} · Client.txt · ${esc(p.levelAt)}</p>
+        ${p.name?`<p>Последняя локация · ${esc(p.name)} · ${esc(p.zoneAt)}</p>`:''}
+        ${p.enemyLevel?`<p>Обычный противник · ${levelText(p.enemyLevel)} · штраф сопротивлений по акту ${p.penalty}%.</p>`:
+          '<p>Настройки боя из PoB.</p>'}
+        <p>В журнале нет распределения очков. Сверь уже взятые узлы с игрой.</p>`:''}
+      ${p?.recent.length?`<ol>${[...p.recent].reverse().map(e=>
+        `<li><b>${levelText(e.level)}</b> · ${esc(e.name||'Локация неизвестна')} · ${esc(e.levelAt)}</li>`).join('')}</ol>`:''}
+      <label><input id="mbFollow" class="tick" type="checkbox" ${following?'checked':''}>
+        Брать уровень и локацию из Client.txt</label>
+      <p>Меняется только расчёт в Build Atlas. Файлы PoB остаются без изменений.</p></details>`
+    root.querySelector('#mbFollow').onchange=e=>updateFromGame(b,e.target.checked)
+  }
+
+  function updateFromGame(b,follow){
+    const character=window.characterSnapshot()?.source
+    if(s.busy||window.personalDirty()||window.characterImportBusy()||!gameSource(character)||s.accepted!==b){
+      renderProgress(b)
+      return false
+    }
+    return setPersonalBuild(window.personalSourceBuild(),{fromCharacter:true,character,
+      refresh:true,follow,shouldApply:()=>s.accepted===b&&!window.characterImportBusy()})
+  }
+  let observed,trackerVersion,checking=false,retryAt=0
+  window.refreshGameProgress=async version=>{
+    const b=s.accepted,source=gameSource(window.characterSnapshot()?.source)
+    if(!source||!b||b.demo||b.followGame===false||checking||document.hidden||s.busy||
+        window.personalDirty()||window.optimizerBusy?.()||window.characterImportBusy()||
+        observed===b&&trackerVersion===version||Date.now()<retryAt)return
+    checking=true
+    try{
+      const p=await post('character-progress',{source,sourceLevel:b.progress?.sourceLevel??b.base.level})
+      if(s.accepted!==b||s.busy||window.personalDirty()||window.characterImportBusy())return
+      if(['playerLevel','enemyLevel','penalty'].some(k=>p[k]!== (b.progress?.[k]??null))){
+        const ok=await window.pollPersonalSource(()=>updateFromGame(b,true),()=>false)
+        if(!ok){retryAt=Date.now()+5000;return}
+      }else if(JSON.stringify(p)!==JSON.stringify(b.progress)){
+        b.progress=p
+        renderProgress(b)
+      }
+      observed=s.accepted
+      trackerVersion=version
+    }catch{retryAt=Date.now()+10000}
+    finally{checking=false}
+  }
 
   function importForm(b) {
     const form = `<form id="mbForm">
@@ -164,14 +253,21 @@
         placeholder="Вставь код или текст XML · дерево 1.0"></textarea>
       <div class="flex">
         <button type="submit" class="btn main">Импортировать билд</button>
-        ${b?demoButton:''}
+        ${b?demoButton():''}
         <button type="button" class="btn" id="mbReset" ${s.draft?'':'hidden'}>Очистить ввод</button>
       </div>
       <p class="sub">После проверки билд сохранится локально. Вставленный код сам по себе не отслеживает изменения файла.</p>
     </form>`
     return `<details id="mbReplace" ${s.draft?'open':''}><summary>Вставить код или текст XML</summary>${form}</details>`
   }
-  const demoButton='<button type="button" class="btn" id="mbDemo">Посмотреть пример · Duelist 17</button>'
+  function demoButton(){
+    const choices=data.exampleClasses||['Duelist']
+    const active=s.accepted?.base.className||'Duelist'
+    return `<div class="lvExamples">
+      <select id="mbClass" aria-label="Класс для примера">${choices.map(hero=>
+        `<option value="${esc(hero)}" ${hero===active?'selected':''}>${esc(hero)}</option>`).join('')}</select>
+      <button type="button" class="btn" id="mbDemo">Посмотреть пример</button></div>`
+  }
   function targets(a) {
     const t = a.stats
     const values = Object.keys(resist).filter(k=>Number.isFinite(t[k]))
@@ -220,14 +316,17 @@
     return `<div class="mbTree">
       <h3>Следующее очко пассивок</h3>
       <p class="sub">Найдём соседний узел с наибольшим приростом DPS без потерь здоровья, щита, EHP и сопротивлений.</p>
+      <p><b>${esc(a.skill)}</b> · ${levelText(a.level)}${b.progress?.enemyLevel?' · Обычный противник · '+levelText(a.enemyLevel):''}</p>
+      ${b.progress?.playerLevel&&b.progress.sourceLevel!==a.level?
+        `<p class="warm">Дерево из PoB · ${levelText(b.progress.sourceLevel)}. Проверь, что с тех пор не тратил очки.</p>`:''}
       ${reason?`<p class="warm">${esc(reason)}</p>`:`<div class="flex mbBudget">
         <label><input id="mbPoint" class="tick" type="checkbox" ${s.point?'checked':''}>
           ${b.demo?'Допустить одно свободное очко для примера':'Есть одно свободное очко общего дерева'}</label>
         <button type="button" class="btn" id="mbFind" ${s.point?'':'disabled'}>Сравнить соседей</button>
       </div>`}
       <details id="mbRules"><summary>Условия подбора</summary><p>Проверяем одно свободное очко и соседние обычные или значимые узлы общего дерева без выбора эффекта. Бюджет наград проверь в «Кампании». Для возврата очка используй минмакс.</p></details>
-      <div id="mbPlan" aria-live="polite">${s.plan?decision(s.plan):''}</div>
-      <div role="alert" class="remove" id="mbTreeError">${esc(s.treeError)}</div>
+      <div id="mbPlan" aria-live="polite"></div>
+      <div role="alert" class="remove" id="mbTreeError"></div>
     </div>`
   }
 
@@ -237,11 +336,15 @@
     const improved = r.verified && usable && best.tree && best.score > start
     const ties = improved ? r.ranked.slice(1).filter(row=>row.tree&&row.score===best.score) : []
     const node = t=>`${esc(t.name)} · №${esc(t.id)}`
+    const failed = r.rejected.find(row=>!row.tree)
+    const message = row=>[...row.reasons,...row.warnings].map(esc).join(' ')
     return `<article class="note">
       <p class="small">Проверено ${r.evaluated-1} соседних узлов и исходный билд · расход до ${base.passives.spent+1} очк.</p>
       ${improved?`<h3 class="add">${node(best.tree.target)}</h3>
         <p>${best.tree.target.stats.map(esc).join(' · ')}</p>
         <p><b>${fmt(start)} → ${dps(best.score)}</b> · +${dps(best.score-start)}${start>0?' (+'+fmt((best.score/start-1)*100,'%)') : ''}</p>
+        ${r.step?`<p>От взятого узла <b>${node({name:r.step.fromName,id:r.step.fromId})}</b> перейди к узлу 1 на схеме.</p>
+          ${window.passiveStepMap(r.step)}`:''}
         <p>Потрачено очков · ${base.passives.spent} → ${best.scenarios[0].passives.spent}. Повторный расчёт и импорт совпали.</p>
         ${ties.length?`<p>Тот же DPS · ${ties.map(t=>node(t.tree.target)).join(', ')}.</p>`:''}
         <details><summary>Защита до и после</summary>
@@ -250,9 +353,14 @@
           <p>Активное дерево с узлом №${esc(best.tree.target.id)}. Скопируй код в Import/Export Build.</p>
           <textarea id="mbOutput" aria-label="Код билда с выбранным узлом" readonly>${esc(r.code)}</textarea>
           <button type="button" class="btn" id="mbCopy">Скопировать код</button></details>`:''}`:
-        `<p>${usable?'Среди проверенных соседей нет допустимого прироста DPS.':'Исходный билд не прошёл строгую проверку. Сравнение недоступно.'}</p>`}
-      ${r.rejected.length?`<details><summary>Исключено · ${r.rejected.length}</summary>${r.rejected.map(row=>
-        `<p><b>${row.tree?node(row.tree.target):'Исходный билд'}</b> · ${[...row.reasons,...row.warnings].map(esc).join(' ')}</p>`).join('')}</details>`:''}
+        usable?'<p>Среди проверенных соседей нет допустимого прироста DPS.</p>':
+        `<p class="warm"><b>Проверь исходный билд</b> · ${failed?message(failed):'Сравнение недоступно.'}</p>
+          <p>Для прокачки можно свериться с маршрутом выше. Его эффект на DPS не подтверждён.</p>`}
+      ${usable&&base.unchangedUtility?`<details><summary>PoB не учитывает часть свойств флаконов или оберегов</summary>
+        <p>Условия срабатывания и набора зарядов одинаковы до и после. Сравнение их не моделирует.</p>
+        ${base.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</details>`:''}
+      ${r.rejected.length&&usable?`<details><summary>Исключено · ${r.rejected.length}</summary>${r.rejected.map(row=>
+        `<p><b>${node(row.tree.target)}</b> · ${message(row)}</p>`).join('')}</details>`:''}
     </article>`
   }
   function status(text, file=false) {
@@ -262,21 +370,26 @@
     const root=box()
     if(!root)return
     root.querySelector('#mbStatus').textContent=text
-    for(const input of root.querySelectorAll('#mbView button,#mbView input,#mbView textarea,#mbInput button,#mbInput input,#mbInput textarea')){
+    for(const input of root.querySelectorAll('#mbView :is(button,input,textarea,select),#mbInput :is(button,input,textarea,select)')){
       input.disabled=Boolean(text)&&!(file&&input.id==='mbCode') || input.id==='mbFind'&&!s.point
     }
   }
-  async function setPersonalBuild(build, {fromFile=false,fromCharacter=false,demo=false,importWarnings=[],
+  async function setPersonalBuild(build, {fromFile=false,fromCharacter=false,demo=false,exampleClass,character,
+      refresh=false,follow,
       shouldApply=()=>true,commit,linkedFile=false,fileDigest=''}={}) {
     const external=fromFile||fromCharacter
     const valid=()=>!(external&&window.personalDirty()) && shouldApply()
     if(s.busy||!valid())return false
     s.error=''
-    status(demo?'Загружаю пример…':'PoB проверяет экспорт…',external)
+    status(demo?'Загружаю пример…':refresh?'Пересчитываю уровень и условия боя…':'PoB проверяет экспорт…',external)
     try{
-      if(demo)build=(await api('example')).build
+      if(demo)build=(await api('example',exampleClass&&exampleClass!=='Duelist'?{hero:exampleClass}:{})).build
       if(!valid())return false
-      const {before:base,warnings,cleanBuild,links}=await post('calculate',{build,persist:true})
+      const oldName=window.characterSnapshot()?.source.name
+      const binding=gameSource(character)
+      const followGame=binding?(follow??(oldName!==binding.name||s.accepted?.followGame!==false)):undefined
+      const {before:base,warnings,cleanBuild,links,progress,sourceBuild,adaptive}=await post('calculate',
+        {build,persist:true,game:followGame?binding:undefined})
       if(!demo&&!cleanBuild)throw new Error('Для сохранения билда перезапусти локальный сервер Build Atlas.')
       if(!valid())return false
       const groups=links===undefined?await post('build-summary',{build}).then(info=>info.groups).catch(()=>null):links
@@ -286,22 +399,28 @@
         await window.forgetPobFile?.()
       }
       if(!valid())return false
-      const oldName=window.characterSnapshot()?.source.name
       if(!fromCharacter)window.clearCharacterSync?.()
       commit?.()
       const newName=window.characterSnapshot()?.source.name
+      // Class alone does not identify a character. A manual import with no
+      // nickname can still be an exact repeat or the chosen destination.
       const sameHero=!demo&&!s.accepted?.demo&&s.accepted?.base.className===base.className&&
-        !(oldName&&newName&&oldName!==newName)
+        (oldName||newName?oldName===newName:
+          (s.accepted.build===cleanBuild||s.accepted.destination?.target?.build===cleanBuild||
+            linkedFile&&s.accepted.linkedFile))
       const prior=sameHero?s.accepted.destination:null
       const destination=base.ascendancy&&prior?.target?.ascendancy&&prior.target.ascendancy!==base.ascendancy?null:prior
-      const issues=new Set([...importWarnings,...warnings,...(base.disabled?[String(base.disabled)]:[])])
+      const notices=progress?.playerLevel?(character?.importWarnings??character?.warnings):character?.warnings
+      const issues=new Set([...(notices||[]),...warnings,...(base.disabled?[String(base.disabled)]:[])])
       if(base.requiredLevel>base.level)issues.add(`Для экипировки нужен уровень ${base.requiredLevel}.`)
-      Object.assign(s,{accepted:{build:cleanBuild||build,base,groups,demo,destination,warnings:[...issues],
+      Object.assign(s,{accepted:{build:cleanBuild||build,sourceBuild,progress,followGame,
+        base,groups,demo,destination,adaptive,warnings:[...issues],
         warningLanguage:document.documentElement.lang,
         linkedFile,fileDigest,savedAt:Date.now()},draft:'',
         treeError:'', point:false, plan:null})
       await savePersonalBuild()
       notify()
+      if(refresh)return true
       const connect=box()?.querySelector('#charConnect')
       if(connect)connect.open=false
       const settings=box()?.querySelector('#mbManage')
@@ -318,11 +437,23 @@
       render()
     }
   }
+  function showDecision(){
+    const root=box(),plan=root?.querySelector('#mbPlan')
+    if(!plan)return
+    plan.innerHTML=s.plan?decision(s.plan):''
+    root.querySelector('#mbTreeError').textContent=s.treeError
+    const copy=plan.querySelector('#mbCopy')
+    if(copy)copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(s.plan.code);toast('Код скопирован')}
+      catch{plan.querySelector('#mbOutput')?.select();toast('Нажми Ctrl+C, чтобы скопировать код')}
+    }
+  }
   async function compare() {
     if(s.busy||!s.point||!s.accepted)return
     s.plan=null
     s.treeError=''
     const {base,build}=s.accepted
+    showDecision()
     status('PoB ищет доступные узлы…')
     try{
       const {tree}=await post('optimize',{build,tree:{mode:'inspect'}})
@@ -331,15 +462,22 @@
       if(tree.targets.length>63)throw new Error('Больше 63 соседних узлов. Выбери конкретный узел в минмаксе.')
       status(`PoB сравнивает ${tree.targets.length} узл. и проверяет лучший вариант повторным импортом…`)
       const minima=Object.fromEntries(Object.keys(defenses).map(key=>[key,base.stats[key]]))
-      const report=await post('optimize',{build, objective:'TotalDPS', budget:0, items:[], strict:true,
+      const report=await post('optimize',{build, objective:'TotalDPS', budget:0, items:[], strict:true, passiveAdvice:true,
         tree:{mode:'add',limit:tree.spent+1},minima})
       const prior=report.original[0]
-      if(prior.level!==base.level||prior.skillId!==base.skillId||prior.weaponSet!==base.weaponSet||
+      if(prior.level!==base.level||prior.enemyLevel!==base.enemyLevel||prior.enemy!==base.enemy||
+        prior.skillId!==base.skillId||prior.weaponSet!==base.weaponSet||
         prior.stats.TotalDPS!==base.stats.TotalDPS||prior.passives.spent!==tree.spent)
         throw new Error('Расчёт исходного билда изменился. Обнови экспорт и повтори сравнение.')
+      const best=report.ranked[0]
+      if(report.verified&&best?.tree&&best.score>prior.stats.TotalDPS&&report.ranked.some(row=>!row.tree)){
+        const nodeId=best.tree.target.id
+        const step=await post('passive-route',{build,nodeId}).catch(()=>null)
+        if(step?.path?.length===1&&step.path[0].id===nodeId)report.step=step
+      }
       s.plan=report
     }catch(error){s.treeError=error.message}
-    finally{status('');render()}
+    finally{status('');showDecision()}
   }
   function render() {
     const root=box()
@@ -360,10 +498,10 @@
       ${summary(b)}<a class="link" href="#market/builds">История билдов →</a></details>`:
       `<section class="lvHero lvIntro${data.art?.intro?' withArt':''}"><div class="eyebrow">Build Atlas · PoE 2</div>
         <h1>План прокачки</h1>
-        <p>Импортируй персонажа, чтобы увидеть следующие пассивки, нужные камни и приоритеты экипировки.</p>
+        <p>Импортируй персонажа любого класса. Посмотри, какие камни искать, куда вложить очки и что улучшить в экипировке.</p>
         <div class="flex"><button type="button" class="btn main" id="mbBegin">${data.pobDesktop?'Последний импорт PoB':'Выбрать XML из PoB 2'}</button>
-        ${demoButton}</div>
-        <button type="button" class="lvHelp" id="mbHelpStart">Как импортировать героя из игры?</button></section>`
+        <button type="button" class="lvHelp" id="mbHelpStart">Как импортировать героя из игры?</button></div>
+        <div class="lvTry"><label for="mbClass">${data.exampleClasses?.length===10?'Примеры для 10 классов':'Пример без импорта'}</label>${demoButton()}</div></section>`
     const manage=()=>{
       el('mbManage').open=true
       el('charConnect').open=true
@@ -372,6 +510,11 @@
     }
     if(b)window.renderLeveling(el('lvPlan'),b,{
       manage,tree:treePanel(b),restore:b.demo&&hasSavedBuild,
+      preview:exampleClass=>{
+        if(!s.draft||window.confirm('Заменить текущий ввод и импорт учебным примером?'))
+          setPersonalBuild('',{demo:true,exampleClass})
+        else el('lvClass').value=b.base.className
+      },
       choose:async destination=>{
         if(s.accepted!==b||s.busy)return
         b.destination=destination
@@ -379,6 +522,7 @@
         if(s.accepted===b)render()
       }
     })
+    if(b)renderProgress(b)
     click('mbBegin',()=>{
       if(s.draft.trim())return manage()
       if(data.pobDesktop)el('charLast').click()
@@ -402,21 +546,19 @@
     }
     el('mbForm').onsubmit=e=>{e.preventDefault();setPersonalBuild(s.draft)}
     click('mbDemo',()=>{
-      if((!b||b.demo)&&!s.draft||window.confirm('Заменить текущий ввод и импорт учебным примером?'))setPersonalBuild('',{demo:true})
+      if((!b||b.demo)&&!s.draft||window.confirm('Заменить текущий ввод и импорт учебным примером?'))
+        setPersonalBuild('',{demo:true,exampleClass:el('mbClass')?.value})
     })
     click('mbReset',()=>{s.draft='';s.error='';render();if(pending)restoreSaved()})
     const optimize=()=>window.fromCalculator({build:b.build,item:'',slot:'Weapon 1',demo:b.demo})
     click('mbOptimize',optimize)
     if(el('mbPoint'))el('mbPoint').onchange=e=>{
       s.point=e.target.checked;s.plan=null;s.treeError=''
-      render()
-      el('mbPoint').focus({preventScroll:true})
+      el('mbFind').disabled=!s.point
+      showDecision()
     }
     click('mbFind',compare)
-    click('mbCopy',async()=>{
-      try{await navigator.clipboard.writeText(s.plan.code);toast('Код скопирован')}
-      catch{el('mbOutput')?.select();toast('Нажми Ctrl+C, чтобы скопировать код')}
-    })
+    showDecision()
     status(s.busy,s.file)
     if(typing&&!el('mbCode').disabled){
       el('mbCode').focus({preventScroll:true})
