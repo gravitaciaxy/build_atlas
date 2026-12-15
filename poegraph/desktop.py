@@ -13,6 +13,7 @@ import threading
 from . import local_character
 from .account import Account
 from .build import CURRENT
+from .i18n import Language, english
 from .server import Handler, LocalServer
 from .store import ROOT, connect, latest
 from .tracking import Tracker, find_log
@@ -124,10 +125,17 @@ def bridge(window, server, files):
         window.stdin.flush()
         for line in window.stdout:
             response = files.command(line.rstrip("\r\n"))
+            if server.language.current == "en" and response.get("error"):
+                response["error"] = english(response["error"])
             window.stdin.write(json.dumps(response) + "\n")
             window.stdin.flush()
     except OSError:
         pass  # The user closed the window.
+
+
+def desktop_language(profile):
+    primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff
+    return Language(profile, default="ru" if primary == 0x19 else "en")
 
 
 def run():
@@ -142,6 +150,7 @@ def run():
         raise RuntimeError(f"Build Atlas уже открыт или порт {PORT} занят. "
                            "Закрой другое окно приложения и повтори запуск.") from exc
     with server:
+        server.language = desktop_language(profile)
         server.session_key = secrets.token_hex(32).encode("ascii")
         # A browser OAuth callback cannot share the desktop session.
         server.account = Account(PORT, client="", contact="")
@@ -154,7 +163,7 @@ def run():
             if server.tracker.state["levelManual"]:
                 server.tracker.change("level", 1)
             server.tracker.change("overlay", False)
-        overlay = Overlay(server.tracker)
+        overlay = Overlay(server.tracker, server.language)
         with subprocess.Popen([str(HOST), str(PORT), str(profile / "WebView2")],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
@@ -186,6 +195,8 @@ def main():
     except Exception as exc:
         if not getattr(sys, "frozen", False):
             raise
-        ctypes.windll.user32.MessageBoxW(None, str(exc), "Build Atlas", 0x10)
+        language = desktop_language(Path(os.environ["LOCALAPPDATA"]) / "Build Atlas")
+        message = english(str(exc)) if language.current == "en" else str(exc)
+        ctypes.windll.user32.MessageBoxW(None, message, "Build Atlas", 0x10)
         return 1
     return 0

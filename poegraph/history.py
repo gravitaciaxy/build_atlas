@@ -148,13 +148,14 @@ def history(db, sid, key, *, compare=None):
     return dict(id=key, kind=kind, name=anchor["name"], observations=observations)
 
 
-def changed_nodes(db, before, after, kind, state, offset=0, search=""):
+def changed_nodes(db, before, after, kind, state, offset=0, search="", *, in_english=False):
     if state not in ("added", "removed", "changed") or not 0 <= offset <= 1000000:
         raise ValueError("Invalid change filter")
     src, dst = (before, after) if state == "removed" else (after, before)
-    rows = db.execute("""
+    name = "display_name(a.name)" if in_english and kind in ("route_step", "reward", "baseline") else "a.name"
+    rows = db.execute(f"""
         SELECT a.id, a.name, a.kind, a.sid FROM nodes a LEFT JOIN nodes b ON b.sid=? AND a.id=b.id
-        WHERE a.sid=? AND a.kind=? AND (instr(lower(a.name),lower(?)) OR instr(lower(a.id),lower(?)))
+        WHERE a.sid=? AND a.kind=? AND (instr(lower({name}),lower(?)) OR instr(lower(a.id),lower(?)))
           AND CASE WHEN ?='changed' THEN b.id IS NOT NULL AND
               (a.name<>b.name OR CASE a.kind
               WHEN 'base' THEN json_remove(a.props,'$.baseTypeId')<>json_remove(b.props,'$.baseTypeId')

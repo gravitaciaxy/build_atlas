@@ -24,9 +24,12 @@ from .calculator import calculate, _prepare
 from .audit import audit
 from .mechanics import inspect_mechanics
 from .market import build_summary, market_report, quotes
+from .leveling import passive_route
+from .leveling_guides import active_links, gem_catalogue, leveling_guides
 from .optimizer import optimize
 from .craft import craft_pool
 from .history import changed_nodes, history, releases
+from .i18n import Language, english, english_response, english_source, saved_warnings
 
 WEB = ROOT / "web"
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -35,13 +38,15 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/graph-map.js": ("graph-map.js","text/javascript"),
           "/graph-map.css": ("graph-map.css","text/css"),
           "/atlas.svg": ("atlas.svg", "image/svg+xml"),
+          "/ascent.svg": ("ascent.svg", "image/svg+xml"),
+          "/language.js": ("language.js", "text/javascript"),
           "/companion.js": ("companion.js", "text/javascript"),
           "/companion.css": ("companion.css", "text/css"),
           "/coverage.js": ("coverage.js", "text/javascript"),
           "/coverage.css": ("coverage.css", "text/css"),
           "/app.js": ("app.js", "text/javascript")}
 ENGINE = threading.BoundedSemaphore(1)
-for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop"):
+for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop","leveling"):
     for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
         filename = f"{section}.{extension}"
         STATIC["/" + filename] = (filename, mime)
@@ -106,8 +111,9 @@ def overview(db):
         skills.append({"name": r["name"], "id": r["id"], "tier": tier, **req,
                        "setup": g.get("weaponRequirements"),
                        "spirit": effect.get("spiritReservationFlat", 0)})
-    return {"apiVersion": 4, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
-            "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop())}
+    return {"apiVersion": 5, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
+            "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop()),
+            "leveling": leveling_guides(db, sid)}
 
 
 def verification(db, sid):
@@ -125,7 +131,11 @@ def verification(db, sid):
     return None
 
 
-def query(db, route, params):
+def query(db, route, params, *, in_english=False):
+    if in_english and route in ("/api/search", "/api/changes"):
+        # Localize only names shown by the interface. Snapshot comparisons
+        # still operate on the original node fields.
+        db.create_function("display_name", 1, english, deterministic=True)
     if route == "/api/map":
         from tools.export_map import snapshot
         return snapshot(db, int(params["sid"]) if "sid" in params else None)
@@ -140,7 +150,7 @@ def query(db, route, params):
         after = int(params["after"]) if "after" in params else latest(db, CURRENT.game)["sid"]
         if "kind" in params:
             return changed_nodes(db, before, after, params["kind"], params["state"],
-                                 int(params.get("offset", 0)), params.get("q",""))
+                                 int(params.get("offset", 0)), params.get("q",""), in_english=in_english)
         return changes(db, before, after)
     if route == "/api/market":
         return market_report(db, latest(db, CURRENT.game)["sid"], params)
@@ -170,18 +180,21 @@ def query(db, route, params):
     if route == "/api/search":
         q = params.get("q", "").strip()[:100]
         kind = params.get("kind", "")
-        result = db.execute("""
-            SELECT id,kind,name FROM nodes
+        name = ("CASE WHEN kind IN ('route_step','reward','baseline') THEN display_name(name) ELSE name END"
+                if in_english else "name")
+        result = db.execute(f"""
+            SELECT id,kind,{name} AS label FROM nodes
             WHERE sid=? AND (?='' OR kind=?) AND
-                (instr(lower(name),lower(?)) OR id=?)
-            ORDER BY name=? COLLATE NOCASE DESC, instr(lower(name),lower(?))=1 DESC,
-                     name COLLATE NOCASE, id LIMIT 60
+                (instr(lower(label),lower(?)) OR id=?)
+            ORDER BY label=? COLLATE NOCASE DESC, instr(lower(label),lower(?))=1 DESC,
+                     label COLLATE NOCASE, id LIMIT 60
         """, (sid, kind, kind, q, q, q, q))
-        return [dict(r) for r in result]
+        return [dict(id=key, kind=kind, name=label) for key, kind, label in result]
     raise LookupError("Unknown endpoint")
 
 
 class LocalServer(ThreadingHTTPServer):
+    language = None
     updates = None  # Desktop only. Browser mode makes no background network requests.
     builds_folder = None  # Only the native file chooser may override the default roots.
     # Windows permits two HTTPServer instances to bind one port with SO_REUSEADDR.
@@ -234,11 +247,17 @@ def existing_app(port):
 
 
 class Handler(BaseHTTPRequestHandler):
+    @property
+    def in_english(self):
+        return self.server.language is not None and self.server.language.current == "en"
+
     def log_request(self, code="-", size="-"):
         if isinstance(code, int) and code >= 400:
             self.log_message("HTTP %s", code)
 
     def as_json(self, obj, status=200, cookie=None):
+        if self.in_english:
+            obj = english_response(urlsplit(self.path).path, obj)
         body = json.dumps(obj, ensure_ascii=False, allow_nan=False).encode()
         self.reply(body, "application/json", status, cookie)
 
@@ -260,13 +279,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.as_json({"error":"Запрос разрешён только из локального приложения."}, 403)
         try:
             length = int(self.headers["Content-Length"])
-            if not 0 < length <= 3 * 1024 * 1024:
-                return self.as_json({"error":"Превышен лимит запроса 3 МиБ."}, 413)
+            # A route can include two independent PoB exports, escaped as JSON.
+            limit = 6 if self.path == "/api/passive-route" else 3
+            if not 0 < length <= limit * 1024 * 1024:
+                return self.as_json({"error":f"Превышен лимит запроса {limit} МиБ."}, 413)
             self.connection.settimeout(15)
             payload = json.loads(self.rfile.read(length).decode("utf8"))
             if not isinstance(payload, dict):
                 raise TypeError
-            if self.path == "/api/releases" and self.server.updates is not None:
+            if self.path == "/api/language" and self.server.language is not None:
+                if payload.keys() != {"language"}:
+                    raise TypeError
+                result = self.server.language.set(payload["language"])
+            elif self.path == "/api/build-warnings":
+                result = saved_warnings(payload, self.in_english)
+            elif self.path == "/api/releases" and self.server.updates is not None:
                 result = self.server.updates.action(payload)
             elif self.path == "/api/live":
                 result = self.server.tracker.change(payload["action"], payload["value"])
@@ -311,6 +338,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = quotes(payload)
             elif self.path == "/api/build-summary":
                 result = build_summary(payload)
+            elif self.path == "/api/passive-route":
+                with closing(connect(readonly=True)) as db:
+                    result = passive_route(db, payload)
             elif self.path in ("/api/calculate", "/api/optimize"):
                 if not ENGINE.acquire(blocking=False):
                     return self.as_json({"error":"PoB уже выполняет расчёт. Повтори через несколько секунд."}, 429)
@@ -322,7 +352,13 @@ class Handler(BaseHTTPRequestHandler):
                         if payload.get("persist") is True:
                             # The page persists the active build, never the original
                             # export with PoB's Import, Notes and sharing metadata.
-                            result["cleanBuild"] = _prepare(payload["build"]).decode("utf-8")
+                            xml = _prepare(payload["build"])
+                            result["cleanBuild"] = xml.decode("utf-8")
+                            result["links"] = active_links(xml, result["before"].get("weaponSet", 1))
+                            if payload.get("destination") is True:
+                                names = {name for group in result["links"] or [] for name in group}
+                                with closing(connect(readonly=True)) as db:
+                                    result["gems"] = gem_catalogue(db, latest(db, CURRENT.game)["sid"], names)
                 finally:
                     ENGINE.release()
             else:
@@ -361,8 +397,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.account.complete(self.headers.get("Cookie",""),
                                              params.get("state",[""])[0],params.get("code",[""])[0])
             except ValueError as exc:
-                return self.reply(("Не удалось подключить аккаунт. "+str(exc)+
-                                   " Вернись в приложение и повтори вход.").encode(),"text/plain",400)
+                parts = ("Не удалось подключить аккаунт.", str(exc), "Вернись в приложение и повтори вход.")
+                message = " ".join(map(english, parts) if self.in_english else parts)
+                return self.reply(message.encode(),"text/plain",400)
             self.send_response(303)
             self.send_header("Cache-Control","no-store")
             self.send_header("Referrer-Policy","no-referrer")
@@ -371,6 +408,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path in STATIC:
             path, mime = STATIC[url.path]
+            if self.in_english and path != "language.js" and path.endswith((".js", ".html")):
+                source = english_source(path, (WEB / path).read_text("utf8"))
+                return self.reply(source.encode(), mime)
             return self.reply((WEB / path).read_bytes(), mime)
         if not url.path.startswith("/api/"):
             return self.send_error(404)
@@ -388,8 +428,8 @@ class Handler(BaseHTTPRequestHandler):
                                      "sets": json.loads((ROOT/"data/example-sets.json").read_text("utf8"))})
             params = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=12).items()}
             with closing(connect(readonly=True)) as db:
-                obj = query(db, url.path, params)
-            self.reply(json.dumps(obj, ensure_ascii=False).encode(), "application/json")
+                obj = query(db, url.path, params, in_english=self.in_english)
+            self.as_json(obj)
         except (ValueError, KeyError, OverflowError):
             self.send_error(400)
         except LookupError:
@@ -405,7 +445,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8726)
     parser.add_argument("--log", help="Path to PoE 2 logs/Client.txt")
     parser.add_argument("--no-overlay", action="store_true", help="Web UI only")
-    parser.add_argument("--open", action="store_true", help="Open the campaign in your browser")
+    parser.add_argument("--open", action="store_true", help="Open the character guide in your browser")
     parser.add_argument("--reuse", action="store_true", help="Share an older local overlay while upgrading")
     args = parser.parse_args()
     port = args.port
@@ -421,7 +461,7 @@ if __name__ == "__main__":
             if not (args.open or args.reuse):
                 raise
             existing = existing_app(port)
-            if existing.get("apiVersion") == 4:
+            if existing.get("apiVersion") == 5 and existing.get("leveling"):
                 if args.open:
                     webbrowser.open(address)
                 print(address, flush=True)
@@ -429,15 +469,17 @@ if __name__ == "__main__":
             if port != 8726 or args.log:
                 raise
             shared = SharedTracker(port)
-            port = 8727
+            # The older campaign and graph servers may occupy both 8726 and 8727.
+            port = 8728
     with server:
         native = shared is None and not args.no_overlay and sys.platform == "win32"
+        server.language = Language(ROOT / "var")
         server.tracker = shared or Tracker(path=args.log, overlay=native)
         overlay = None
         if native:
             try:
                 from .overlay import Overlay
-                overlay = Overlay(server.tracker)
+                overlay = Overlay(server.tracker, server.language)
             except Exception as exc:
                 print("Overlay unavailable:", exc, flush=True)
                 server.tracker.overlay_supported = False

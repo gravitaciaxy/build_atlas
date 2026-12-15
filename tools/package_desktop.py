@@ -69,6 +69,11 @@ def populate(app, graph):
     copy(graph, "var/poe.sqlite3")
     for filename in {name for name, mime in STATIC.values()}:
         copy(ROOT / "web" / filename, "web/" + filename)
+    translations = sorted((ROOT / "locales/en").glob("*.json"))
+    if not translations:
+        raise ValueError("Missing English translations")
+    for path in translations:
+        copy(path, path.relative_to(ROOT))
     for name in ("campaign.json", "hubs.json", "signals.json", "routes12.json", "routes36.json",
                  "example.xml", "example-sets.json", "market/guides.json", "market/meta.json"):
         copy(ROOT / "data" / name, "data/" + name)
@@ -97,8 +102,9 @@ def populate(app, graph):
         shutil.copyfile(ROOT / name, app / name)
     for notice in (ROOT / "licenses").glob("*.txt"):
         copy(notice, notice.relative_to(ROOT))
-    instructions = (ROOT / "desktop/START.txt").read_text("utf8")
-    (app / "START.txt").write_text(f"Build Atlas v{__version__}\n" + instructions, encoding="utf-8-sig")
+    for name in ("START.txt", "START.en.txt"):
+        instructions = (ROOT / "desktop" / name).read_text("utf8")
+        (app / name).write_text(f"Build Atlas v{__version__}\n" + instructions, encoding="utf-8-sig")
 
 
 def archive(app):

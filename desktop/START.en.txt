@@ -1,0 +1,50 @@
+Build Atlas · PoE 2 for Windows x64
+
+On first launch, Build Atlas uses your Windows display language.
+Click English or Русский in the top bar to switch languages.
+Build Atlas remembers your choice on this computer.
+
+1. Extract the entire ZIP to a folder such as C:\Games\BuildAtlas.
+   Run BuildAtlas.exe. Keep the _internal folder next to it.
+   The app requires Microsoft Edge WebView2 Runtime. If it's missing,
+   download it from Microsoft at
+   https://developer.microsoft.com/microsoft-edge/webview2/
+
+2. Open Files. If Build Atlas didn't find the game, select logs\Client.txt
+   in your Path of Exile 2 folder. To find builds by character name,
+   select your local Path of Building 2 Builds folder.
+
+3. Open Campaign and enable the overlay to see tips while you play.
+   The overlay works best in borderless windowed mode.
+
+4. Open My Build to see your leveling plan. Click any stage to preview
+   later skills. Use Change goal to compare with a target build from PoB.
+   To import your character, choose an XML file or paste a code under
+   the other import options. To refresh your character's data,
+   import the character into your installed copy
+   of PoB 2, then click Latest PoB import in Build Atlas. To search by
+   character name, first save the build in PoB with Ctrl+S. You can try
+   the example build without installing the game or creating an account.
+
+5. Open Releases to check your version and visit the download page
+   https://github.com/gravitaciaxy/build_atlas/releases
+   Build Atlas checks GitHub for the latest release number at startup
+   and every six hours after that. You can turn off automatic checks
+   in Releases. The request excludes game files, builds and local paths.
+
+Closing the main window stops the tracker, overlay and local server.
+To update, close the app, download the new ZIP and extract it to a
+different folder.
+
+Build Atlas keeps your settings, progress and saved builds in
+%LOCALAPPDATA%\Build Atlas. Keep this folder private.
+
+This package uses snapshots of PoE 2 1.0 and Path of Building 2 v0.26.0.
+Prices reflect the market when the data was collected.
+
+Build Atlas is independent of Grinding Gear Games. See LICENSE for the
+Build Atlas code license and THIRD_PARTY.md for third-party components
+and data sources. Additional notices and licenses are in _internal\licenses,
+_internal\.cache\pob\LICENSE.md and _internal\desktop.
+The calculation engine source code is available at
+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/v0.26.0

@@ -11,7 +11,7 @@
       `${names[lead.id]} · ${fmt(lead.score)} DPS${other.score>0?' (+'+fmt((lead.score/other.score-1)*100)+'%)':''}`
     const stats=[['TotalDPS','DPS умения'],['AverageDamage','Урон за действие'],['Speed','Атак / с'],['HitChance','Попадание, %'],['CritChance','Крит, %'],['Life','Здоровье'],['TotalEHP','Эфф. здоровье'],['BlockChance','Блок, %'],['FireResist','Огонь, %'],['ColdResist','Холод, %'],['LightningResist','Молния, %'],['ManaCostPerSecond','Расход маны / с']]
     return `<section class="panel mtop">
-      <div class="eyebrow">${s.demo?'Пример · ':''}${esc(base.className)} · ${esc(base.level)} ур. · ${esc(base.skill)}</div>
+      <div class="eyebrow">${s.demo?'Пример · ':''}${esc(base.className)} · ${levelText(esc(base.level))} · ${esc(base.skill)}</div>
       <h2 class="${r.verified?'add':'warm'}">${result}</h2>
       <p class="sub">${r.verified?'Оба варианта проверены повторным импортом.':'Проверь причины исключения под таблицей.'}
       ${r.original.length>1?'Для каждого варианта берём меньший DPS из двух боёв.':'Сравниваем DPS в условиях билда.'}

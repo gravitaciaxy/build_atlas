@@ -1,7 +1,17 @@
 'use strict'
+// Deferred scripts run after the initial blocking stylesheets settle. Retry
+// a missing local sheet once, preserving its place in the cascade.
+for(const sheet of document.querySelectorAll('link[rel="stylesheet"]')){
+  // Chromium can attach a sheet with inaccessible rules after a failed load.
+  try{if(sheet.sheet?.cssRules.length)continue}catch{}
+  const retry=sheet.cloneNode()
+  retry.href=sheet.href+'?retry=1'
+  sheet.replaceWith(retry)
+}
 const $ = s=>document.querySelector(s)
 const esc = v=>String(v??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const num = n=>Number(n).toLocaleString('ru-RU')
+const levelText = value=>document.documentElement.lang==='en'?'Lv. '+value:value+' ур.'
 const types = {guide:'Гайд',class:'Класс',baseline:'Расчёт PoB',ascendancy:'Восхождение',passive:'Пассивка',option:'Вариант',base:'База предмета',unique:'Уникальный предмет',mod:'Модификатор',gem:'Камень',skill:'Эффект',skill_tag:'Тег камня',skill_type:'Тип умения',item_tag:'Тег предмета',item_type:'Тип предмета',requirement:'Требование',rune:'Руна / вставка',reward:'Награда',area:'Локация',quest:'Задание',act:'Акт',event:'Событие',boss:'Босс',budget:'Бюджет очков',mechanic:'Механика'}
 const relation = {BASE_STATS:'Базовые характеристики',HAS_PASSIVE:'Пассивка',HAS_VARIANT:'Вариант',REPLACES:'Замещает',ASCENDS_TO:'Восхождение',STARTS_AT:'Старт дерева',CONNECTED_TO:'Связь дерева',HAS_OPTION:'Вариант на выбор',GRANTS_GEM_EFFECT:'Даёт эффект',GRANTS_SKILL:'Даёт умение',SUGGESTS:'Совет автора',SUGGESTED_SUPPORT:'Поддержка из гайда',ALLOWS_SETUP:'Допустимый набор',ALLOWS_TYPE:'Тип экипировки',HAS_SKILL_TYPE:'Свойство',HAS_TAG:'Тег',HAS_TYPE:'Тип',HAS_BASE:'База',HAS_VARIANT_BASE:'Вариант базы',POSSIBLE_BASE:'Возможная база',POSSIBLE_MOD:'Возможный мод',CAN_TRANSFORM_TO:'Вариант крафта',WEIGHT_FOR_TAG:'Вес для тега',CREATES:'Создаёт',MODIFIES:'Модифицирует',CAN_ENTER:'Возможен переход',TARGETS:'Цель',REWARDS:'Награда',CONTAINS_AREA:'Локация',HAS_OBJECTIVE:'Цель',ADDS_POINTS:'Начисляет очки',COVERS:'Этап',NEEDS_TYPE:'Требуется',REQUIRES_TYPE_EXPR:'Тип в условии поддержки',EXCLUDES_TYPE_EXPR:'Тип в исключении',ADDS_SKILL_TYPE:'Добавляет тип',HAS_MINION_SKILL_TYPE:'Тип умения приспешника',POSSIBLE_TRANSFORMATION:'Возможное превращение'}
 graphVocabulary()
@@ -86,9 +96,7 @@ function campaign(){
   renderLive();renderRewards();guide();updateBudget()
 }
 function characterPage(){
-  main.innerHTML=`<div class="pageHead"><div class="eyebrow">Персонаж · PoE 2</div>
-    <h1>Мой билд</h1></div>
-    <section class="panel" id="personalBuild"></section>`
+  main.innerHTML='<section id="personalBuild" aria-label="Мой билд"></section>'
   window.renderPersonalBuild?.()
   const launch=$('#launchPob')
   if(launch&&data.pobDesktop){
@@ -252,7 +260,7 @@ async function render(){
   const legacy={'#sets':'#optimizer/weapons','#calc':'#optimizer/item','#personalBuild':'#character'}
   if(legacy[location.hash])history.replaceState(null,'',legacy[location.hash])
   const parts=location.hash.slice(1).split('?')[0].split('/')
-  const page=parts[0]||'campaign',req=++view
+  const page=parts[0]||'character',req=++view
   searchSeq++
   const active=['graph','changes'].includes(page)?'coverage':page
   document.querySelectorAll('header nav a').forEach(l=>{
@@ -282,12 +290,8 @@ window.addEventListener('personalbuildchange',()=>{
   $('.campaignBuild a').textContent=active.build?'Открыть билд →':'Подключить персонажа →'
 })
 api('overview').then(async result=>{
-  if(result.apiVersion===3&&location.port==='8727'){
-    location.replace('http://127.0.0.1:8726/'+location.hash)
-    return
-  }
-  if(result.apiVersion!==4 && location.port==='8726'){
-    const url='http://127.0.0.1:8727/'+location.hash
+  if(!result.leveling && ['8726','8727'].includes(location.port)){
+    const url='http://127.0.0.1:8728/'+location.hash
     main.innerHTML=`<section class="panel"><h1>Обновление Build Atlas</h1>
       <p>На этом порту работает прежняя версия с оверлеем. Обновлённая версия использует тот же трекер.</p>
       <a class="btn main" href="${esc(url)}">Открыть обновлённую версию</a>

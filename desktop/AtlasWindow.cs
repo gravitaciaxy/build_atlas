@@ -13,6 +13,9 @@ using Microsoft.Web.WebView2.WinForms;
 
 internal sealed class AtlasWindow : Form
 {
+    static bool english = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "ru";
+    static string UI(string ru, string en) { return english ? en : ru; }
+
     static string origin, profile, session;
     static StreamReader input;
     static StreamWriter output;
@@ -92,7 +95,7 @@ internal sealed class AtlasWindow : Form
                 else if (url.Scheme == "https") {
                     try { Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); }
                     catch (System.ComponentModel.Win32Exception) {
-                        MessageBox.Show(this, "Не удалось открыть ссылку в браузере.", Text);
+                        MessageBox.Show(this, UI("Не удалось открыть ссылку в браузере.", "Could not open the link in your browser."), Text);
                     }
                 }
             };
@@ -111,7 +114,7 @@ internal sealed class AtlasWindow : Form
         catch (Exception) {
             if (IsDisposed) return;
             if (this == home) Environment.ExitCode = 1;
-            else MessageBox.Show(this, "Не удалось открыть карту.", Text);
+            else MessageBox.Show(this, UI("Не удалось открыть карту.", "Could not open the map."), Text);
             Close();
         }
     }
@@ -134,13 +137,17 @@ internal sealed class AtlasWindow : Form
         string command;
         try { command = e.TryGetWebMessageAsString(); }
         catch (ArgumentException) { return; }
+        if (command == "language-en" || command == "language-ru") {
+            english = command == "language-en";
+            return;
+        }
         // Open modal dialogs after the WebView2 callback has returned.
         BeginInvoke((Action)(() => {
             try { Choose(command); }
             catch (Exception ex) {
                 if (!(ex is COMException || ex is System.ComponentModel.Win32Exception ||
                       ex is InvalidOperationException)) throw;
-                MessageBox.Show(this, "Не удалось открыть окно выбора. Попробуй ещё раз.", Text);
+                MessageBox.Show(this, UI("Не удалось открыть окно выбора. Попробуй ещё раз.", "Could not open the file picker. Try again."), Text);
                 Choose("paths");
             }
         }));
@@ -152,14 +159,15 @@ internal sealed class AtlasWindow : Form
         switch (command) {
             case "pick-log":
                 using (var dialog = new OpenFileDialog {
-                    Title = "Журнал Path of Exile 2", Filter = "Журнал игры|Client.txt",
+                    Title = UI("Журнал Path of Exile 2", "Path of Exile 2 log"),
+                    Filter = UI("Журнал игры|Client.txt", "Game log|Client.txt"),
                     CheckFileExists = true, RestoreDirectory = true, DereferenceLinks = false
                 }) {
                     if (dialog.ShowDialog(this) == DialogResult.OK) selected = dialog.FileName;
                 }
                 break;
             case "pick-builds":
-                selected = FolderPicker.Show(Handle);
+                selected = FolderPicker.Show(Handle, UI("Папка с XML-сборками Path of Building 2", "Path of Building 2 XML builds folder"));
                 break;
             case "paths":
             case "auto-log":
@@ -214,7 +222,7 @@ internal static class FolderPicker
         void GetDisplayName(uint format, [MarshalAs(UnmanagedType.LPWStr)] out string name);
     }
 
-    public static string Show(IntPtr owner)
+    public static string Show(IntPtr owner, string title)
     {
         var dialog = (IFileDialog)new FileOpenDialog();
         IShellItem item = null;
@@ -222,7 +230,7 @@ internal static class FolderPicker
             uint flags;
             dialog.GetOptions(out flags);
             dialog.SetOptions(flags | 0x20 | 0x40); // FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
-            dialog.SetTitle("Папка с XML-сборками Path of Building 2");
+            dialog.SetTitle(title);
             int result = dialog.Show(owner);
             if (result == unchecked((int)0x800704C7)) return ""; // cancelled
             Marshal.ThrowExceptionForHR(result);

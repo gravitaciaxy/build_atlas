@@ -79,6 +79,15 @@
       revision=row.revision
       if(b&&(!b.build||typeof b.build!=='string'||!b.base?.stats||!b.base.items||
           !Array.isArray(b.warnings)||!Number.isFinite(b.savedAt)))throw new Error('Invalid snapshot')
+      if(b?.warnings.length && (b.warningLanguage||'ru')!==document.documentElement.lang){
+        // Only reformat existing messages. Never recalculate or upload a stored build.
+        try {
+          const warnings=await post('build-warnings',{warnings:b.warnings})
+          if(row.revision!==revision||s.busy||s.draft.trim()){pending=true;return}
+          b.warnings=warnings
+          b.warningLanguage=document.documentElement.lang
+        }catch{} // Keep original warnings if the local service is unavailable.
+      }
       Object.assign(s,{accepted:b||null,plan:null,point:false,error:'',treeError:''})
       hasSavedBuild=!!b
       window.restoreCharacterLink(link)
@@ -143,9 +152,9 @@
   window.personalExport = () => {
     const b=s.accepted, a=b?.base
     return {build:b?.build||'', demo:b?.demo||false,linkedFile:!!b?.linkedFile,fileDigest:b?.fileDigest||'',
-      label:a?`${a.className} · ${a.level} ур. · ${a.skill}`:''}
+      label:a?`${a.className} · ${levelText(a.level)} · ${a.skill}`:''}
   }
-  window.personalDirty = () => !!(s.draft.trim() || (s.busy && !s.file))
+  window.personalDirty = () => !!(s.draft.trim() || (s.busy && !s.file) || box()?.querySelector('#lvGoal[open]'))
 
   function importForm(b) {
     const form = `<form id="mbForm">
@@ -162,7 +171,7 @@
     </form>`
     return `<details id="mbReplace" ${s.draft?'open':''}><summary>Вставить код или текст XML</summary>${form}</details>`
   }
-  const demoButton='<button type="button" class="btn" id="mbDemo">Пример · Duelist 17</button>'
+  const demoButton='<button type="button" class="btn" id="mbDemo">Посмотреть пример · Duelist 17</button>'
   function targets(a) {
     const t = a.stats
     const values = Object.keys(resist).filter(k=>Number.isFinite(t[k]))
@@ -185,7 +194,7 @@
     const enemy = a.enemy && a.enemy!=='None' ? esc(a.enemy) : 'Обычный противник'
     return `<div class="mbReadout">
         <div class="mbStats">${Object.entries(metrics).map(([k,name])=>`<div><span>${name}</span><b>${fmt(a.stats[k])}</b></div>`).join('')}</div>
-        <p class="sub">${enemy} · ${esc(a.enemyLevel)} ур. ${a.showAverage?'· PoB показывает средний урон за действие.':''}</p>
+        <p class="sub">${enemy} · ${levelText(esc(a.enemyLevel))} ${a.showAverage?'· PoB показывает средний урон за действие.':''}</p>
         ${warnings.length?`<details class="mbWarnings" id="mbWarnings" ${a.disabled?'open':''}>
           <summary>Проверь перед сравнением · ${warnings.length}</summary>
           ${warnings.map(t=>`<p>${esc(t)}</p>`).join('')}</details>`:''}
@@ -201,7 +210,6 @@
           </div>
           <div><h3>Что проверить при замене</h3>${targets(a)}</div>
         </div>
-        ${treePanel(b)}
       </div>`
   }
   function treePanel(b) {
@@ -254,7 +262,7 @@
     const root=box()
     if(!root)return
     root.querySelector('#mbStatus').textContent=text
-    for(const input of root.querySelectorAll('#mbBody button,#mbBody input,#mbBody textarea')){
+    for(const input of root.querySelectorAll('#mbView button,#mbView input,#mbView textarea,#mbInput button,#mbInput input,#mbInput textarea')){
       input.disabled=Boolean(text)&&!(file&&input.id==='mbCode') || input.id==='mbFind'&&!s.point
     }
   }
@@ -268,27 +276,39 @@
     try{
       if(demo)build=(await api('example')).build
       if(!valid())return false
-      const {before:base,warnings,cleanBuild}=await post('calculate',{build,persist:!demo})
+      const {before:base,warnings,cleanBuild,links}=await post('calculate',{build,persist:true})
       if(!demo&&!cleanBuild)throw new Error('Для сохранения билда перезапусти локальный сервер Build Atlas.')
       if(!valid())return false
-      const groups=await post('build-summary',{build}).then(info=>info.groups).catch(()=>null)
+      const groups=links===undefined?await post('build-summary',{build}).then(info=>info.groups).catch(()=>null):links
       if(!valid())return false
       if(!demo&&!fromFile&&window.hasLinkedFile?.()){
         if(!window.confirm('Отключить привязку XML PoB и загрузить новый билд?'))return false
         await window.forgetPobFile?.()
       }
       if(!valid())return false
+      const oldName=window.characterSnapshot()?.source.name
       if(!fromCharacter)window.clearCharacterSync?.()
+      commit?.()
+      const newName=window.characterSnapshot()?.source.name
+      const sameHero=!demo&&!s.accepted?.demo&&s.accepted?.base.className===base.className&&
+        !(oldName&&newName&&oldName!==newName)
+      const prior=sameHero?s.accepted.destination:null
+      const destination=base.ascendancy&&prior?.target?.ascendancy&&prior.target.ascendancy!==base.ascendancy?null:prior
       const issues=new Set([...importWarnings,...warnings,...(base.disabled?[String(base.disabled)]:[])])
       if(base.requiredLevel>base.level)issues.add(`Для экипировки нужен уровень ${base.requiredLevel}.`)
-      Object.assign(s,{accepted:{build:cleanBuild||build,base,groups,demo,warnings:[...issues],
+      Object.assign(s,{accepted:{build:cleanBuild||build,base,groups,demo,destination,warnings:[...issues],
+        warningLanguage:document.documentElement.lang,
         linkedFile,fileDigest,savedAt:Date.now()},draft:'',
         treeError:'', point:false, plan:null})
-      commit?.()
       await savePersonalBuild()
       notify()
       const connect=box()?.querySelector('#charConnect')
       if(connect)connect.open=false
+      const settings=box()?.querySelector('#mbManage')
+      if(settings?.open||demo){
+        if(settings)settings.open=false
+        if(box())window.scrollTo(0,0)
+      }
       return true
     }catch(error){
       if(valid())s.error=error.message
@@ -324,30 +344,55 @@
   function render() {
     const root=box()
     if(!root)return
-    const b=s.accepted, a=b?.base
+    const b=s.accepted
     const body=root.querySelector('#mbBody')
     const typing=document.activeElement?.id==='mbCode'&&s.draft?document.activeElement:null
     const open=new Set(Array.from(body.querySelectorAll('details[open][id]'),d=>d.id))
-    body.innerHTML=`${b?`<div class="bet mbTop">
-        <div><div class="eyebrow">${b.demo?'Учебный пример · ':''}${esc(a.className)} · ${esc(a.ascendancy||'без восхождения')}</div>
-          <h2>${esc(a.skill)} · ${esc(a.level)} ур.</h2></div>
-        <div class="flex"><a class="link" href="#market/builds">История билдов</a>
-          <button type="button" class="btn main" id="mbOptimize">Открыть минмакс →</button></div>
-      </div>${summary(b)}`:`<div class="bet mbTop">
-        <div><h2>Код, файл или пример</h2><p class="sub">Загрузи готовую сборку или попробуй расчёт на учебном билде.</p></div>
-        ${demoButton}</div>`}
-    <div class="flex mbStorage"><span id="mbSaved" role="status" class="small"></span>
-      ${b&&!b.demo?'<button type="button" class="btn" id="mbForget">Забыть билд</button>':''}
-      ${b?.demo&&hasSavedBuild?'<button type="button" class="btn" id="mbRestore">Вернуться к моему билду</button>':''}</div>
-    ${importForm(b)}
-    <p id="mbError" class="remove" role="alert">${esc(s.error)}${s.error&&b?' Сводка выше относится к предыдущему импорту.':''}</p>
-    <p id="mbStatus" role="status" class="warm"></p>`
     const el=id=>body.querySelector('#'+id)
     const click=(id,fn)=>{if(el(id))el(id).onclick=fn}
+    if(s.draft||s.error)el('mbManage').open=true
+    el('mbManageTitle').textContent=b?'Импорт и обновление персонажа':'Другие способы импорта · ник, код или файл'
+    el('mbInput').innerHTML=importForm(b)+`<div class="flex mbStorage"><span id="mbSaved" role="status" class="small"></span>
+      ${b&&!b.demo?'<button type="button" class="btn" id="mbForget">Забыть билд</button>':''}</div>`
+    el('mbError').textContent=s.error+(s.error&&b?' План по-прежнему относится к предыдущему импорту.':'')
+    el('mbView').innerHTML=b?`<div id="lvPlan"></div>
+      <details class="panel lvInspect" id="mbInspect"><summary>Характеристики и расчёт PoB${b.warnings.length?' · предупреждений '+b.warnings.length:''}</summary>
+      ${summary(b)}<a class="link" href="#market/builds">История билдов →</a></details>`:
+      `<section class="lvHero lvIntro"><div class="eyebrow">Build Atlas · PoE 2</div>
+        <h1>План прокачки</h1>
+        <p>Импортируй персонажа, чтобы увидеть следующие пассивки, нужные камни и приоритеты экипировки.</p>
+        <div class="flex"><button type="button" class="btn main" id="mbBegin">${data.pobDesktop?'Последний импорт PoB':'Выбрать XML из PoB 2'}</button>
+        ${demoButton}</div>
+        <button type="button" class="lvHelp" id="mbHelpStart">Как импортировать героя из игры?</button></section>`
+    const manage=()=>{
+      el('mbManage').open=true
+      el('charConnect').open=true
+      el('mbManageTitle').focus({preventScroll:true})
+      el('mbManage').scrollIntoView({block:'start'})
+    }
+    if(b)window.renderLeveling(el('lvPlan'),b,{
+      manage,tree:treePanel(b),restore:b.demo&&hasSavedBuild,
+      choose:async destination=>{
+        if(s.accepted!==b||s.busy)return
+        b.destination=destination
+        await savePersonalBuild()
+        if(s.accepted===b)render()
+      }
+    })
+    click('mbBegin',()=>{
+      if(s.draft.trim())return manage()
+      if(data.pobDesktop)el('charLast').click()
+      else body.querySelector('.ps-once').click()
+    })
+    click('mbHelpStart',()=>{
+      manage()
+      el('charHelpPanel').open=true
+      el('charHelpPanel').scrollIntoView({block:'center'})
+    })
     showStorage()
     click('mbForget',forgetBuild)
     click('mbRestore',()=>restoreSaved(true))
-    body.querySelectorAll('details[id]').forEach(d=>{if(open.has(d.id)&&d.id!=='mbReplace')d.open=true})
+    el('mbView').querySelectorAll('details[id]').forEach(d=>{if(open.has(d.id))d.open=true})
     el('mbCode').value=s.draft
     el('mbCode').oninput=e=>{
       s.draft=e.target.value
@@ -383,11 +428,30 @@
     const root=box()
     if(!root)return
     const newMount=!root.querySelector('#mbBody')
-    if(newMount)root.innerHTML='<div id="characterSync"></div><div id="mbBody"></div><div id="fileSync"></div>'
+    if(newMount)root.innerHTML=`<div id="mbBody">
+      <p id="mbStatus" role="status" class="warm"></p><p id="mbError" class="remove" role="alert"></p>
+      <p id="mbAlert" role="status"></p>
+      <div id="mbView"></div>
+      <details class="panel lvInspect" id="mbManage"><summary id="mbManageTitle"></summary>
+        <div id="characterSync"></div><div id="mbInput"></div><div id="fileSync"></div>
+      </details></div>`
     render()
     if(newMount){
       window.renderCharacterSync?.()
       window.renderFileSync?.()
+      const settings=root.querySelector('#mbManage')
+      const showAlert=()=>{
+        const alert=root.querySelector('#mbAlert')
+        const msg=settings.querySelector('#charMessage[data-tone="warn"], #charMessage[data-tone="error"], .ps-status[data-tone="error"], .ps-status[data-tone="warn"]')
+        alert.textContent=settings.open?'':msg?.textContent||''
+        alert.className=msg?.dataset.tone==='error'?'remove':'warm'
+      }
+      settings.ontoggle=()=>{
+        if(settings.open)root.querySelector('#charConnect').open=true
+        showAlert()
+      }
+      new MutationObserver(showAlert).observe(settings,{subtree:true,childList:true,attributes:true,attributeFilter:['data-tone']})
+      showAlert()
     }
   }
 })()

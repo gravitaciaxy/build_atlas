@@ -95,7 +95,7 @@
       body=`<div class="flex">
         ${roster.length?`<label>Персонаж PoE 2
           <select id="charAccountName">${roster.map(c=>`<option value="${esc(c.name)}" ${accountName===c.name?'selected':''}>
-            ${esc(c.name)} · ${esc(c.class)} · ${esc(c.level)} ур. · ${esc(c.league)}</option>`).join('')}</select>
+            ${esc(c.name)} · ${esc(c.class)} · ${levelText(esc(c.level))} · ${esc(c.league)}</option>`).join('')}</select>
           </label>
           <button type="button" class="btn" id="charPull">Импорт из аккаунта</button>`:''}
         <button type="button" class="btn" id="charList">Обновить список</button>

@@ -1,0 +1,21 @@
+{
+  "Карта связей · Build Atlas": "Graph map · Build Atlas",
+  "Найти узел по имени или ID": "Find a node by name or ID",
+  "Поиск по всему графу": "Search the entire graph",
+  "Ограничить поиск по типу": "Filter by node type",
+  "Интерактивная карта": "Interactive map",
+  "Граф связей. Выбрать узел также можно через поиск и список.": "Graph of connections. You can also select a node using the search box or list.",
+  "Назад": "Back",
+  "Обзор": "Overview",
+  "Глубина окружения": "How many connections to follow",
+  "Шагов": "Steps",
+  "Приблизить": "Zoom in",
+  "Отдалить": "Zoom out",
+  "Вписать граф": "Fit graph to view",
+  "Загружаю граф…": "Loading graph…",
+  "Узлы и связи": "Nodes and connections",
+  "Карта связей": "Graph map",
+  "Фильтр списка": "Filter list",
+  "Клик выбирает узел. Двойной клик открывает его окружение. Тяни за узел или за фон.": "Click to select a node. Double-click to see its neighbors. Drag a node to move it or the background to pan.",
+  "Для просмотра карты включи JavaScript.": "Enable JavaScript to view the map."
+}

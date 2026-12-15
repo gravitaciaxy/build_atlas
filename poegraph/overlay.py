@@ -4,6 +4,8 @@ from ctypes import wintypes
 import sys
 import tkinter as tk
 
+from .i18n import english
+
 BG, BAR, INK, SOFT = "#181919", "#101113", "#f0ede2", "#bcbab2"
 GOLD, GREEN, MUTED = "#dfbd81", "#abdca4", "#879187"
 
@@ -32,11 +34,12 @@ def difference(s):
 
 
 class Overlay:
-    def __init__(self, tracker):
+    def __init__(self, tracker, language=None):
         self.tracker = tracker
+        self.language = language
         self.root = t = tk.Tk()
         t.withdraw()
-        t.title("Build Atlas · Кампания")
+        t.title(self.translate("Build Atlas · Кампания"))
         t.overrideredirect(True)
         t.attributes("-topmost", True)
         t.configure(bg=BAR)
@@ -54,7 +57,13 @@ class Overlay:
             self.version = None
         self.root.after_idle(self.refresh)
 
+    def translate(self, text):
+        if self.language is None or self.language.current != "en":
+            return text
+        return text.replace(text.strip(), english(text.strip()))
+
     def label(self, parent, text, color=SOFT, size=10, *, bold=False, cmd=None, **kw):
+        text = self.translate(text)
         label = tk.Label(parent, text=text, fg=color, bg=parent.cget("bg"), padx=0, pady=1,
                          font=("Segoe UI", size, "bold" if bold else "normal"), **kw)
         if cmd:
@@ -105,7 +114,7 @@ class Overlay:
         button("⚙", self.toggle_settings, GOLD if self.settings else SOFT)
         button("◆" if s["pinned"] else "◇", lambda: self.change("pinned", not s["pinned"]), GOLD)
         mode = "Просмотр" if s["manual"] else "Пауза" if not s["auto"] else "Нет журнала" if not s["online"] else "Кампания"
-        title = s["name"] if s["collapsed"] and s["name"] else f"Build Atlas  ·  {mode}"
+        title = s["name"] if s["collapsed"] and s["name"] else f"Build Atlas  ·  {self.translate(mode)}"
         handle = self.label(head, title, GOLD, 9)
         handle.pack(fill="x", expand=True)
         if not s["pinned"]:
@@ -172,10 +181,12 @@ class Overlay:
 
     def refresh(self):
         s = self.tracker.snapshot()
-        if self.drag or s["version"] == self.version:
+        version = (s["version"], self.language.current if self.language else "ru")
+        if self.drag or version == self.version:
             return
-        self.version = s["version"]
+        self.version = version
         t = self.root
+        t.title(self.translate("Build Atlas · Кампания"))
         if not s["overlay"]:
             t.withdraw()
             return

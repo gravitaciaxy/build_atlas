@@ -13,6 +13,15 @@ const origin = 'http://127.0.0.1:8726'
 const name = 'Тест_Дуэлянт'
 const skills = ['Charged Slash', 'Sword Slash']
 const template = readFileSync(join(root, 'data', 'example.xml'), 'utf8').replace(/\r\n/g,'\n')
+const knight = JSON.parse(readFileSync(join(root,'data','knight.json'),'utf8'))
+const leveling = {
+  guides:[{author:knight.author,target:'Knight',source:knight.source,
+    stages:[{title:'Акт 2',fromLevel:knight.from_level,toLevel:knight.to_level,groups:knight.groups,items:[]}]},
+    ...JSON.parse(readFileSync(join(root,'data','market','guides.json'),'utf8'))],
+  gems:{Cyclone:{level:22,tier:7,str:24,dex:24,setup:'Dual Swords, Two Hand Sword'},
+    "Gladiator's Prowess":{level:31,tier:9},'Charged Slash':{level:0,tier:1}}
+}
+const hero = '#mbBody .lvHero h2'
 function xml(level, group=1) {
   return template.replace('<Build level="17"', '<Build level="' + level + '"')
     .replace('mainSocketGroup="1"', 'mainSocketGroup="' + group + '"')
@@ -52,14 +61,20 @@ async function run(browser) {
       return route.abort()
     }
     if(url.origin !== origin)return unknown()
-    if(path === '/' || /^\/[a-z-]+\.(js|css|svg)$/.test(path)){
+    if(path === '/' || /^\/[a-z0-9_-]+\.(js|css|svg|json|webp|png|woff2)$/.test(path)){
       const file = path === '/' ? 'index.html' : path.slice(1)
       return route.fulfill({path:join(root, 'web', file)})
     }
     const body = request.method() === 'POST' ? request.postDataJSON() : {}
     switch(path){
       case '/api/overview':
-        return json({apiVersion:4, pobDesktop:true, snapshots:[{sid:21, pob:'v0.26.0'}], rewards:[]})
+        return json({apiVersion:4, pobDesktop:true, snapshots:[{sid:21, pob:'v0.26.0'}], rewards:[],leveling})
+      case '/api/passive-route': {
+        const from={id:97,name:'Attack Speed',x:0,y:0,owned:true,stats:[]}
+        const next={id:7,graphId:'passive:7',name:'Strike',x:100,y:50,notable:true,stats:['10% increased Attack Damage']}
+        return json({path:[next],fromName:from.name,fromId:from.id,goal:next.name,focus:body.focus,
+          reason:'Тестовый маршрут',map:{nodes:[from,next],edges:[[from.id,next.id]]}})
+      }
       case '/api/example': return json({build:xml(17)})
       case '/api/market':
         return url.searchParams.get('rates')==='1' ?
@@ -89,11 +104,11 @@ async function run(browser) {
         if(!lvl || !skills[group-1])return json({error:'Invalid test XML'}, 400)
         calculated.push(lvl)
         const cleanBuild = body.persist ? body.build.replace('<Notes>do-not-keep</Notes>', '') : undefined
-        return json({warnings:[], cleanBuild, before:{
+        return json({warnings:[], cleanBuild, links:[['Charged Slash','Rapid Attacks I'],['Sword Slash']], before:{
           level:lvl, className:'Duelist', mainGroup:group, skill:skills[group-1],
           enemy:'None', enemyLevel:lvl, weaponSet:1, requiredLevel:1,
-          items:{'Weapon 1':'Bastard Sword'}, weaponTypes:{'Weapon 1':'Two Handed Sword'},
-          stats:{Life:130+12*lvl, EnergyShield:0, TotalEHP:400, TotalDPS:25,
+          items:{'Weapon 1':'Bastard Sword'}, weaponTypes:{'Weapon 1':'Two Hand Sword'},
+          stats:{Life:130+12*lvl, EnergyShield:0, TotalEHP:400, TotalDPS:25, Str:28, Dex:25,
             FireResist:10, ColdResist:10, LightningResist:10, ChaosResist:0}
         }})
       }
@@ -102,8 +117,15 @@ async function run(browser) {
   })
 
   const waitBuild = async (lvl,group=1) => {
-    await page.locator('#mbBody h2').filter({hasText:skills[group-1] + ' · ' + lvl + ' ур.'}).waitFor()
+    await page.locator(hero).filter({hasText:skills[group-1] + ' · ' + lvl + ' ур.'}).waitFor()
     assert.equal(await page.evaluate(()=>window.personalExport().build), xml(lvl,group))
+  }
+  const settings = async (section,tab=page) => {
+    const expand = async (selector,summary) => {
+      if(await tab.locator(selector).getAttribute('open')===null)await tab.click(summary)
+    }
+    await expand('#mbManage','#mbManageTitle')
+    if(section)await expand(section,section+' > summary')
   }
   const tick = async () => {
     // Let Chrome deliver the interval, fetch and IndexedDB callbacks, without
@@ -114,20 +136,25 @@ async function run(browser) {
   const checkNoPoll = async () => {
     const before = requests.length
     await page.reload()
-    await page.locator('#mbBody h2').waitFor()
+    await page.locator(hero+', #mbBegin').waitFor()
     await tick()
     assert.equal(requests.length, before, 'A stopped source kept polling')
   }
 
   try {
     await page.goto(origin+'/#character')
-    await page.click('#charLast')
+    await page.click('#mbBegin')
     await waitBuild(17)
+    assert.equal(requests[0].path,'/api/pob-last')
+    await page.locator('.lvStages [aria-current="step"][data-stage="1"]').waitFor()
+    await page.locator('#lvRoute a[href*="passive"]').first().waitFor()
+    await settings()
     await page.selectOption('#charGroup','2')
     await page.click('#charSwitch')
     await waitBuild(17,2)
     await page.reload()
     await waitBuild(17,2)
+    await settings()
     assert.equal(await page.inputValue('#charGroup'),'2')
     console.log('Selected group and character restored after reload')
 
@@ -156,15 +183,18 @@ async function run(browser) {
     otherHero = false
     console.log('Last working build survived a source mismatch and reload')
 
+    await settings()
     await page.click('#charAuto')
     await checkNoPoll()
     await waitBuild(18,2)
+    await settings()
     await page.click('#mbForget')
     await page.waitForFunction(()=>!window.personalExport().build)
     await checkNoPoll()
     assert.equal(await page.evaluate(()=>window.personalExport().build),'')
     console.log('Disabling updates and forgetting a build both survived reload')
 
+    await settings('#charConnect')
     await page.fill('#charName',name)
     await page.click('#charFind')
     await waitBuild(18)
@@ -177,13 +207,13 @@ async function run(browser) {
     assert.equal(requests.at(-1).name,name)
     console.log('Saved XML by nickname, reload and automatic update')
 
-    await page.click('#mbReplace > summary')
+    await settings('#mbReplace')
     await page.fill('#mbCode',xml(20).replace('<Tree ', '<Notes>do-not-keep</Notes><Tree '))
     await page.click('#mbForm button[type=submit]')
     await waitBuild(20)
     await checkNoPoll()
     await waitBuild(20)
-    await page.click('#mbReplace > summary')
+    await settings('#mbReplace')
     await page.click('#mbDemo')
     await waitBuild(17)
     await checkNoPoll()
@@ -192,11 +222,12 @@ async function run(browser) {
 
     calculated.length = 0
     await writeXml(21)
-    await page.click('.ps-panel > summary')
+    await settings('.ps-panel')
     await page.click('.ps-pick')
     await waitBuild(21)
+    await settings()
     await page.locator('.ps-status').filter({hasText:'Автообновление включено'}).waitFor()
-    await page.click('#mbReplace > summary')
+    await settings('#mbReplace')
     await page.click('#mbDemo')
     await waitBuild(17)
     await tick()
@@ -209,15 +240,18 @@ async function run(browser) {
     const second = await context.newPage()
     second.on('pageerror', err => errors.push(err.message))
     await second.goto(origin+'/#character')
+    await settings(null,second)
     await second.locator('.ps-status').filter({hasText:'Автообновление включено'}).waitFor()
     await tick()
     await writeXml(22)
     await tick()
     await page.locator('#optName').filter({hasText:'22 ур.'}).waitFor()
-    await second.locator('#mbBody h2').filter({hasText:'22 ур.'}).waitFor()
+    await second.locator(hero).filter({hasText:'22 ур.'}).waitFor()
+    await second.locator('.lvStages [aria-current="step"][data-stage="2"]').waitFor()
     await second.close()
     await page.click('header nav a[href="#character"]')
     await waitBuild(22)
+    await settings('.ps-panel')
     await page.click('.ps-forget')
     await page.waitForFunction(()=>!window.personalExport().linkedFile)
     await page.locator('.ps-status').filter({hasText:'Автообновление отключено'}).waitFor()

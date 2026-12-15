@@ -165,10 +165,10 @@ function renderReport(){
   }).join('')
   out.innerHTML=`<section class="panel">
     ${r.historical?'<p class="note">Сохранённый результат. Текущий билд и поля ввода не изменились.</p>':''}
-    <div class="bet"><div><div class="eyebrow">${r.demo?'Пример · ':''}${esc(a.className)} · ${esc(a.ascendancy||'без восхождения')} · ${esc(a.level)} ур.</div>
+    <div class="bet"><div><div class="eyebrow">${r.demo?'Пример · ':''}${esc(a.className)} · ${esc(a.ascendancy||'без восхождения')} · ${levelText(esc(a.level))}</div>
     <h2>${esc(a.skill)}${b&&a.skill!==b.skill?' → '+esc(b.skill):''}</h2></div>
     <span class="small">${esc(r.date)} · PoB ${esc(cur.pob)}</span></div>
-    <p class="sub">${a.enemy&&a.enemy!=='None'?'Противник '+esc(a.enemy):'Обычный противник'}${a.enemyLevel?' · '+esc(a.enemyLevel)+' ур.':''} · набор ${esc(a.weaponSet)}. Условия боя взяты из экспорта.</p>
+    <p class="sub">${a.enemy&&a.enemy!=='None'?'Противник '+esc(a.enemy):'Обычный противник'}${a.enemyLevel?' · '+levelText(esc(a.enemyLevel)):''} · набор ${esc(a.weaponSet)}. Условия боя взяты из экспорта.</p>
     ${b?`<div class="swap"><small>${esc(slot)}</small> ${esc(a.items?.[slot]||'Пусто')} <span>→</span> ${esc(b.items?.[slot]||'Пусто')}</div>`:''}
     ${r.warnings.map(x=>`<p class="note mtop">${esc(x)}</p>`).join('')}
     ${a.showAverage?'<p class="sub">Для этого умения PoB показывает средний урон за действие. DPS вынесен отдельно.</p>':''}

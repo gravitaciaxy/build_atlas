@@ -1,4 +1,16 @@
 .top:has(.desktop-tools){column-gap:2%}
+#language{background:transparent;padding:8px 12px;color:var(--blue);flex-shrink:0}
+#language:hover{color:var(--ink);border-color:var(--blue)}
+.top:has(.desktop-tools) .status{display:none}
+.top .desktop-tools{margin-left:auto}
+@media(max-width:1180px){
+  .top>#language{margin-left:auto}
+  .top .status{display:none}
+}
+@media(min-width:941px) and (max-width:1070px){
+  .desktop-tools svg{display:none}
+  .top:has(.desktop-tools) nav{gap:12px}
+}
 .desktop-tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .desktop-tools .btn{background:transparent;padding:8px 12px}
 .desktop-tools svg{color:var(--gold)}
@@ -36,10 +48,6 @@
 .release-dialog label{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .release-dialog .tick{margin:0}
 .release-notice{margin-top:14px}
-@media(max-width:700px),(min-width:941px) and (max-width:1240px){
-  .top:has(.desktop-tools) .status{display:none}
-  .desktop-tools{margin-left:auto}
-}
 @media(max-width:600px){
   .files-dialog .flex{gap:4px 10px}
 }
@@ -48,7 +56,7 @@
   .desktop-tools .btn{padding-inline:8px;gap:5px}
   .release-dialog .btn{width:100%}
 }
-@media(max-width:440px){
+@media(max-width:580px){
   .desktop-tools{width:100%;margin-top:10px}
   .desktop-tools .btn{flex:auto}
 }

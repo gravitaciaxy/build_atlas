@@ -274,7 +274,7 @@
     const best=r.ranked[0], base=r.original[0]
     const unit=esc(unitName(state.budgetCurrency)), total=cost=>price(cost/r.budgetFactor)
     return `<div class="optResults">
-      <div class="eyebrow">${esc(base.className)} · ${esc(base.level)} ур. · ${esc(base.skill)} · ${goals[r.objective]}</div>
+      <div class="eyebrow">${esc(base.className)} · ${levelText(esc(base.level))} · ${esc(base.skill)} · ${goals[r.objective]}</div>
       <h2>${!best?'Подходящих комплектов нет':best.ids.length||best.tree?'Лучший комплект · '+ids(best):'Лучше оставить текущий билд'}</h2>
       <p class="sub">Сочетаний ${num(r.total)} · сверх бюджета ${num(r.overBudget)} · проверено ${num(r.evaluated)} · подходит ${num(r.ranked.length)}</p>
       ${!state.strict?'<p class="remove">Разрешены комплекты с предупреждениями PoB. Результаты предварительные.</p>':''}
@@ -549,6 +549,8 @@
   }
   window.optimizerChecks=checkTable
   window.optimizerBusy=()=>!!state.running
+  window.optimizerDirty=()=>!!(state.running || calcState.item || state.items.some(i=>i.item||i.cost) ||
+    Object.values(state.weapons).some(Boolean) || state.build && !state.demo && state.build!==window.personalExport?.().build)
   let pendingPersonal=false
   function syncPersonal(){
     if(state.running){pendingPersonal=true;return}
