@@ -54,7 +54,8 @@ main:focus{outline:none}
 .divider{color:#5d6879;margin:0 4px}
 main.wrap{padding:34px 0 68px}
 .hero{position:relative;isolation:isolate;border-radius:14px;overflow:hidden;padding:28px 32px;border:1px solid #444341;background:linear-gradient(112deg,#282523,#1e222b 50%,#182432);margin-bottom:24px}
-.hero svg{position:absolute;height:310px;top:-68px;left:29%;stroke:var(--gold);stroke-width:1.1;fill:none;opacity:.25;z-index:-1}
+.hero.withArt{background:linear-gradient(90deg,#121a25f5 0%,#111a24a6 18%,#09131d45 35%,#101722ed 61%,#101722fd 100%),url(/art/campaign.webp) 50% 34%/cover}
+@media(max-width:980px){.hero.withArt{background-image:linear-gradient(#0e1621b0,#101722f0),url(/art/campaign.webp)}}
 .eyebrow,.metric small,.tiny{font-weight:600;text-transform:uppercase;letter-spacing:1.7px;font-size:11px;color:var(--gold)}
 h1{font-size:38px;line-height:1.22;letter-spacing:-1.3px;font-weight:600;margin:6px 0 10px}
 .hero h1{font-family:Georgia,serif;font-size:43px;font-weight:400;letter-spacing:-1px}

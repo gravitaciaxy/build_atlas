@@ -1,0 +1,366 @@
+{
+  "classes": {
+    "Witch": [
+      "background-witch.webp",
+      0,
+      0,
+      3,
+      2
+    ],
+    "Infernalist": [
+      "background-witch.webp",
+      1,
+      0,
+      3,
+      2
+    ],
+    "Blood Mage": [
+      "background-witch.webp",
+      2,
+      0,
+      3,
+      2
+    ],
+    "Lich": [
+      "background-witch.webp",
+      0,
+      1,
+      3,
+      2
+    ],
+    "Abyssal Lich": [
+      "background-witch.webp",
+      1,
+      1,
+      3,
+      2
+    ],
+    "Ranger": [
+      "background-ranger.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Deadeye": [
+      "background-ranger.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Pathfinder": [
+      "background-ranger.webp",
+      1,
+      1,
+      2,
+      2
+    ],
+    "Duelist": [
+      "background-duelist.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Master at Arms": [
+      "background-duelist.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Knight": [
+      "background-duelist.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Shadow": [
+      "background-shadow.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Assassin": [
+      "background-shadow.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Infiltrator": [
+      "background-shadow.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Warrior": [
+      "background-warrior.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Titan": [
+      "background-warrior.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Warbringer": [
+      "background-warrior.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Smith of Kitava": [
+      "background-warrior.webp",
+      1,
+      1,
+      2,
+      2
+    ],
+    "Sorceress": [
+      "background-sorceress.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Stormweaver": [
+      "background-sorceress.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Chronomancer": [
+      "background-sorceress.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Disciple of Varashta": [
+      "background-sorceress.webp",
+      1,
+      1,
+      2,
+      2
+    ],
+    "Huntress": [
+      "background-huntress.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Amazon": [
+      "background-huntress.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Spirit Walker": [
+      "background-huntress.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Ritualist": [
+      "background-huntress.webp",
+      1,
+      1,
+      2,
+      2
+    ],
+    "Mercenary": [
+      "background-mercenary.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Tactician": [
+      "background-mercenary.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Witchhunter": [
+      "background-mercenary.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Gemling Legionnaire": [
+      "background-mercenary.webp",
+      1,
+      1,
+      2,
+      2
+    ],
+    "Monk": [
+      "background-monk.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Martial Artist": [
+      "background-monk.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Invoker": [
+      "background-monk.webp",
+      0,
+      1,
+      2,
+      2
+    ],
+    "Acolyte of Chayula": [
+      "background-monk.webp",
+      1,
+      1,
+      2,
+      2
+    ],
+    "Druid": [
+      "background-druid.webp",
+      0,
+      0,
+      2,
+      2
+    ],
+    "Oracle": [
+      "background-druid.webp",
+      1,
+      0,
+      2,
+      2
+    ],
+    "Shaman": [
+      "background-druid.webp",
+      0,
+      1,
+      2,
+      2
+    ]
+  },
+  "icons": {
+    "gem:Ancestral Call I": "gem-SupportGemAncestralCall.webp",
+    "skill:Ancestral Call I": "skill-SupportGemAncestralCall.webp",
+    "gem:Blood Rage": "gem-SkillGemBloodRage.webp",
+    "skill:Blood Rage": "skill-SkillGemBloodRage.webp",
+    "gem:Bloodied Blade": "gem-SkillGemBloodiedBlade.webp",
+    "skill:Bloodied Blade": "skill-SkillGemBloodiedBlade.webp",
+    "gem:Burgeon I": "gem-SupportGemBurgeon.webp",
+    "skill:Burgeon I": "skill-SupportGemBurgeon.webp",
+    "gem:Charged Slash": "gem-SkillGemChargedSlash.webp",
+    "skill:Charged Slash": "skill-SkillGemChargedSlash.webp",
+    "gem:Close Combat I": "gem-SupportGemCloseCombat.webp",
+    "skill:Close Combat I": "skill-SupportGemCloseCombat.webp",
+    "gem:Cooldown Recovery I": "gem-SupportGemIngenuity.webp",
+    "skill:Cooldown Recovery I": "skill-SupportGemIngenuity.webp",
+    "gem:Cyclone": "gem-SkillGemCyclone.webp",
+    "skill:Cyclone": "skill-SkillGemCyclone.webp",
+    "gem:Elemental Armament I": "gem-SupportGemPrimalArmament.webp",
+    "skill:Elemental Armament I": "skill-SupportGemPrimalArmament.webp",
+    "gem:Engage": "gem-SkillGemEngage.webp",
+    "skill:Engage": "skill-SkillGemEngage.webp",
+    "gem:Gladiator's Prowess": "gem-SkillGemGladiatorsProwess.webp",
+    "skill:Gladiator's Prowess": "skill-SkillGemGladiatorsProwess.webp",
+    "gem:Infernal Empowerment": "gem-SupportGemInfernalEmpowerment.webp",
+    "skill:Infernal Empowerment": "skill-SupportGemInfernalEmpowerment.webp",
+    "gem:Intimidate": "gem-SkillGemIntimidate.webp",
+    "skill:Intimidate": "skill-SkillGemIntimidate.webp",
+    "gem:Lightning Attunement": "gem-SupportGemLightningInfusion.webp",
+    "skill:Lightning Attunement": "skill-SupportGemLightningInfusion.webp",
+    "gem:Magnified Area I": "gem-SupportGemMagnifiedEffect.webp",
+    "skill:Magnified Area I": "skill-SupportGemMagnifiedEffect.webp",
+    "gem:Pounce": "gem-SkillGemWolfPounce.webp",
+    "skill:Pounce": "skill-SkillGemWolfPounce.webp",
+    "gem:Prolonged Duration I": "gem-SupportGemPersistence.webp",
+    "skill:Prolonged Duration I": "skill-SupportGemPersistence.webp",
+    "gem:Rage I": "gem-SupportGemRage.webp",
+    "skill:Rage I": "skill-SupportGemRage.webp",
+    "gem:Rapid Attacks I": "gem-SupportGemMartialTempo.webp",
+    "skill:Rapid Attacks I": "skill-SupportGemMartialTempo.webp",
+    "gem:Tireless": "gem-SupportGemTireless.webp",
+    "skill:Tireless": "skill-SupportGemTireless.webp",
+    "gem:War Banner": "gem-SkillGemWarBanner.webp",
+    "skill:War Banner": "skill-SkillGemWarBanner.webp",
+    "gem:Arcane Surge": "gem-SupportGemArcaneSurge.webp",
+    "skill:Arcane Surge": "skill-SupportGemArcaneSurge.webp",
+    "gem:Brutality I": "gem-SupportGemBrutality.webp",
+    "skill:Brutality I": "skill-SupportGemBrutality.webp",
+    "gem:Chain I": "gem-SupportGemChain.webp",
+    "skill:Chain I": "skill-SupportGemChain.webp",
+    "gem:Cold Attunement": "gem-SupportGemColdInfusion.webp",
+    "skill:Cold Attunement": "skill-SupportGemColdInfusion.webp",
+    "gem:Combo Finisher I": "gem-SupportGemComboFinisher.webp",
+    "skill:Combo Finisher I": "skill-SupportGemComboFinisher.webp",
+    "gem:Concentrated Area": "gem-SupportGemConcentratedEffect.webp",
+    "skill:Concentrated Area": "skill-SupportGemConcentratedEffect.webp",
+    "gem:Controlled Destruction": "gem-SupportGemControlledDestruction.webp",
+    "skill:Controlled Destruction": "skill-SupportGemControlledDestruction.webp",
+    "gem:Double Barrel I": "gem-SupportGemDoubleBarrel.webp",
+    "skill:Double Barrel I": "skill-SupportGemDoubleBarrel.webp",
+    "gem:Escalating Poison": "gem-SupportGemComorbidity.webp",
+    "skill:Escalating Poison": "skill-SupportGemComorbidity.webp",
+    "gem:Essence Drain": "gem-SkillGemEssenceDrain.webp",
+    "skill:Essence Drain": "skill-SkillGemEssenceDrain.webp",
+    "gem:Find Weakness": "gem-SupportGemAmbush.webp",
+    "skill:Find Weakness": "skill-SupportGemAmbush.webp",
+    "gem:Fire Attunement": "gem-SupportGemFireInfusion.webp",
+    "skill:Fire Attunement": "skill-SupportGemFireInfusion.webp",
+    "gem:Fireball": "gem-SkillGemFireball.webp",
+    "skill:Fireball": "skill-SkillGemFireball.webp",
+    "gem:Fist of War I": "gem-SupportGemFistOfWar.webp",
+    "skill:Fist of War I": "skill-SupportGemFistOfWar.webp",
+    "gem:Furious Slam": "gem-SkillGemFuriousSlam.webp",
+    "skill:Furious Slam": "skill-SkillGemFuriousSlam.webp",
+    "gem:Glacial Cascade": "gem-SkillGemGlacialCascade.webp",
+    "skill:Glacial Cascade": "skill-SkillGemGlacialCascade.webp",
+    "gem:High Velocity Rounds": "gem-SkillGemHighVelocityRounds.webp",
+    "skill:High Velocity Rounds": "skill-SkillGemHighVelocityRounds.webp",
+    "gem:Hourglass": "gem-SupportGemHourglass.webp",
+    "skill:Hourglass": "skill-SupportGemHourglass.webp",
+    "gem:Innervate": "gem-SupportGemInnervate.webp",
+    "skill:Innervate": "skill-SupportGemInnervate.webp",
+    "gem:Lightning Arrow": "gem-SkillGemLightningArrow.webp",
+    "skill:Lightning Arrow": "skill-SkillGemLightningArrow.webp",
+    "gem:Momentum": "gem-SupportGemMomentum.webp",
+    "skill:Momentum": "skill-SupportGemMomentum.webp",
+    "gem:Open Wound": "gem-SupportGemOpenWound.webp",
+    "skill:Open Wound": "skill-SupportGemOpenWound.webp",
+    "gem:Profanity": "gem-SupportGemProfanity.webp",
+    "skill:Profanity": "skill-SupportGemProfanity.webp",
+    "gem:Rake": "gem-SkillGemRake.webp",
+    "skill:Rake": "skill-SkillGemRake.webp",
+    "gem:Rolling Slam": "gem-SkillGemRollingSlam.webp",
+    "skill:Rolling Slam": "skill-SkillGemRollingSlam.webp",
+    "gem:Swift Affliction I": "gem-SupportGemSwiftAffliction.webp",
+    "skill:Swift Affliction I": "skill-SupportGemSwiftAffliction.webp",
+    "gem:Viper Strike": "gem-SkillGemViperStrike.webp",
+    "skill:Viper Strike": "skill-SkillGemViperStrike.webp",
+    "gem:Zenith I": "gem-SupportGemZenith.webp",
+    "skill:Zenith I": "skill-SupportGemZenith.webp",
+    "item:Bastard Sword": "item-2HSword02.webp",
+    "item:Greentusk": "item-Greentusk.webp",
+    "item:Wake of Destruction": "item-WakeOfDestruction.webp"
+  }
+}

@@ -74,7 +74,8 @@ def populate(app, graph):
         raise ValueError("Missing English translations")
     for path in translations:
         copy(path, path.relative_to(ROOT))
-    for name in ("campaign.json", "hubs.json", "signals.json", "routes12.json", "routes36.json",
+    for name in ("art/display.json", "art/passives.json", "art/sources.json",
+                 "campaign.json", "hubs.json", "signals.json", "routes12.json", "routes36.json",
                  "example.xml", "example-sets.json", "market/guides.json", "market/meta.json"):
         copy(ROOT / "data" / name, "data/" + name)
     batches = list((ROOT / "data/market").glob("????-??-??T??????-*.json.gz"))

@@ -44,12 +44,8 @@ function save(){
   try{localStorage.setItem(storage,JSON.stringify({level,act,claimed:[...checked]}))}
   catch{toast('Прогресс останется только до перезагрузки')}
 }
-const seal=`<svg viewBox="0 0 360 360" aria-hidden="true">
-<g transform="translate(180 180)"><circle r="124"/><circle r="117"/><circle r="142" stroke-dasharray="2 7"/>
-${Array.from({length:16},(_,i)=>`<path transform="rotate(${i*22.5})" d="M-23-121 0-157 23-121 M0-142V-99 M-12-114 0-91 12-114"/>`).join('')}
-<path d="M0-108 32-32 108 0 32 32 0 108-32 32-108 0-32-32Z M0-74 74 0 0 74-74 0Z M0-108V108 M-108 0H108"/><circle r="58"/><circle r="49"/></g></svg>`
 function campaign(){
-  main.innerHTML=`<section class="hero bet">${seal}
+  main.innerHTML=`<section class="hero bet${data.art?.campaign?' withArt':''}">
     <div><div class="eyebrow">PoE 2 &nbsp; / &nbsp; Трекер наград</div><h1>Кампания</h1>
     <div class="level"><label for="level">Уровень</label><input id="level" type="number" min="1" max="100" value="${level}"></div></div>
     <div class="points" aria-live="polite" id="budget"></div></section>

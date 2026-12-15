@@ -45,11 +45,38 @@
           'Выбрать Client.txt', 'журнала PoE 2')}
     ${row('builds', 'Папка билдов PoB 2', 'Для поиска по нику нужна папка Builds с XML-файлами.',
           'Выбрать папку', 'папки билдов PoB 2')}
+    <section aria-labelledby="art-heading">
+      <div class="files-title"><h3 id="art-heading">Изображения PoE 2</h3>
+        <span class="files-state" id="art-state" role="status"></span></div>
+      <p class="small" id="art-source">Иллюстрации и значки загружаются с серверов GGG и PoE2DB. Данные билда не отправляются.</p>
+      <button type="button" class="btn mtop" id="art-install">Загрузить изображения · 8 МБ</button>
+      <p class="small mtop">© Grinding Gear Games. Build Atlas — независимый проект без участия и одобрения GGG.</p>
+    </section>
   `
   document.body.append(dialog)
   const error = dialog.querySelector('.files-error')
   const rows = dialog.querySelectorAll('[data-source]')
   const actions = dialog.querySelectorAll('[data-action]')
+  const install=dialog.querySelector('#art-install')
+  const artState=dialog.querySelector('#art-state')
+  function showArtState(message){
+    const ready=!!data?.art?.complete
+    install.hidden=ready
+    dialog.querySelector('#art-source').hidden=ready
+    artState.dataset.available=String(ready)
+    artState.textContent=message||(ready?'Доступны офлайн':'Не загружены')
+  }
+  install.onclick=async()=>{
+    install.disabled=true
+    showArtState('Загружаем…')
+    try {
+      const art=await post('game-art',{action:'install'})
+      if(art.busy){showArtState('Загрузка уже идёт');return}
+      data.art=art
+      showArtState(art.complete?'Готово. Перейди в нужный раздел заново.':'Часть изображений недоступна. Попробуй ещё раз.')
+    } catch {showArtState('Не удалось загрузить изображения.')}
+    finally {install.disabled=false}
+  }
   function busy(value) {
     for (const button of actions) button.setAttribute('aria-disabled', String(value))
   }
@@ -63,6 +90,7 @@
     }
   }
   open.onclick = () => {
+    showArtState()
     for (const row of rows) {
       const state = row.querySelector('.files-state')
       state.textContent = 'Проверяем…'

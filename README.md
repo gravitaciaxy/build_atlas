@@ -10,6 +10,10 @@
 
 ## Приложение для Windows x64
 
+**Игровые изображения** · Открой **Файлы → Загрузить изображения · 8 МБ** и снова перейди в **Мой билд**. Портреты и значки загружаются с серверов GGG и PoE2DB и сохраняются на компьютере. После загрузки они доступны без интернета.
+
+**Game artwork** · Choose **Files → Download artwork · 8 MB**, then reopen **My Build**. Build Atlas saves the portraits and icons from GGG and PoE2DB on your computer for offline use.
+
 Скачай **`BuildAtlas-Windows-x64.zip`** из [последнего релиза](https://github.com/gravitaciaxy/build_atlas/releases/latest). Распакуй весь архив и запусти **`BuildAtlas.exe`** из папки `BuildAtlas`. Рядом должна остаться папка `_internal`. На компьютере нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Python, Git и отдельный сервер устанавливать не нужно. Краткая инструкция лежит в [START.txt](desktop/START.txt).
 
 В правом верхнем углу нажми **Файлы**. Приложение проверяет стандартные папки PoE 2, библиотеки Steam и папку сохранений PoB 2 в «Документах». Для нестандартной установки выбери `logs\Client.txt` и папку с XML. Каждый путь можно вернуть к автопоиску. Папка определяет, где искать сохранения по нику. Кнопки запуска PoB 2 и последнего импорта по-прежнему требуют установленную в стандартной папке версию PoB 2. Для прямого импорта XML, расчётов и просмотра базы отдельная установка PoB не нужна. Прямой вход в GGG в этой сборке отключён.

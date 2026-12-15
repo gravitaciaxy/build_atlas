@@ -17,13 +17,29 @@
   }
   const icon=id=>`<svg class="lvIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[id]}"/></svg>`
   const tag=(str,ok)=>`<span class="lvCheck ${ok?'yes':''}" aria-label="${ok?'Есть':'Нужно'}">${ok?icon('done'):str}</span>`
-  const gemArt=i=>`<svg class="lvStone stone${i%5}" viewBox="0 0 44 44" aria-hidden="true">
-    <path d="M22 1 39 12v20L22 43 5 32V12Z" stroke="currentColor" fill="#12171e"/>
-    <path d="M22 5 36 14v16L22 39 8 30V14Z" fill="currentColor" opacity=".36"/>
-    <path d="M22 5 30 16 22 33 14 16Z" fill="currentColor" opacity=".88"/>
-    <path d="m22 5 14 9-6 2-8 17 14-3-14 9V5L8 14l6 2-6 14 14 9" fill="currentColor" opacity=".55"/>
-    <path d="M22 5 14 16 22 33 30 16ZM8 14l6 2h16l6-2M22 33v6" stroke="#fff9" stroke-width=".8" fill="none"/>
-    <path d="m22 6-7 9h7Z" fill="white" opacity=".64"/></svg>`
+  // Only render exact matches from the game's catalogue. A name from a build
+  // must never become part of a URL or select an unrelated illustration.
+  function gameIcon(kind,name,style){
+    const file=data?.art?.icons?.[kind+':'+name]
+    return file?`<img class="${style}" alt="" src="/art/${esc(file)}">`:''
+  }
+  window.gameIcon=gameIcon
+  function portrait(hero){
+    const frames=data?.art?.classes
+    const base=frames?.[hero.className], asc=frames?.[hero.ascendancy]
+    if(!Array.isArray(base))return ''
+    const [image,x,y,cols,rows]=asc?.[0]===base[0]?asc:base
+    return `<div class="lvPortrait" aria-hidden="true" style="background-image:url(/art/${esc(image)});background-size:${cols*100}% ${rows*100}%;background-position:${x*100/(cols-1)}% ${y*100/(rows-1)}%"></div>`
+  }
+  function passiveIcon(step,hero){
+    const {passives,variants}=data?.art||{}
+    if(!passives)return ''
+    const key=step.id+':'+step.name
+    const rect=passives[variants[key+':'+hero]??variants[key]??step.id]
+    if(!rect)return ''
+    const [x,y,size]=rect
+    return `<i class="lvPassive" aria-hidden="true" style="background-size:${117600/size}% ${160600/size}%;background-position:${100*x/(1176-size)}% ${100*y/(1606-size)}%"></i>`
+  }
   function levelGap(count){
     if(document.documentElement.lang==='en')return count===1?'1 more level':num(count)+' more levels'
     return 'Ещё '+num(count)+' ур.'
@@ -162,7 +178,10 @@
     }else{
       action=['Проверь следующие пассивки','Сравни путь по дереву и бонусы ближайшего узла. Расходуй очки только при наличии свободных.','lvPath']
     }
-    return {stage,links,req,checkSkill,action}
+    const art=action[2]==='lvLinks'&&b.groups?gameIcon('gem',gap?.missing[0],'lvNextArt'):
+      action[2]==='lvGear'?gameIcon('item',missingItem,'lvNextArt'):
+      action[2]==='lvReady'?gameIcon('gem',checkSkill,'lvNextArt'):''
+    return {stage,links,req,checkSkill,action,art}
   }
 
   function linkRows(links,m,known){
@@ -172,17 +191,17 @@
       const [name,...supports]=group
       const state=!known?'По плану':blocked?blocked.label==='Уровень'?'С '+levelText(gems[name].level):'Условия':
         found.every(Boolean)?'Есть':found[0]?'Дополнить':'Добавить'
-      const gemLink=gem=>gems[gem]?.id?`<a class="link" href="${go(gems[gem].id)}">${esc(gem)} ↗</a>`:esc(gem)
+      const gemLink=gem=>gameIcon('gem',gem,'lvInventoryGem')+(gems[gem]?.id?`<a class="link" href="${go(gems[gem].id)}">${esc(gem)} ↗</a>`:esc(gem))
       const details=req.map(r=>r.label+' '+r.value+(r.hint&&!r.ok?' · '+r.hint:''))
       return `<details class="lvGroup" data-group="${i}">
-        <summary>${gemArt(i)}<span class="lvGemName"><b>${esc(name)}</b>
-          <span class="lvSupports">${supports.length?supports.map((s,k)=>`<span class="${found[k+1]?'add':''}">${known?(found[k+1]?'✓ ':'+ '):''}${esc(s)}</span>`).join(''):
+        <summary>${gameIcon('skill',name,'lvStone')}<span class="lvGemName"><b>${esc(name)}</b>
+          <span class="lvSupports">${supports.length?supports.map((s,k)=>`<span class="${found[k+1]?'add':''}">${gameIcon('skill',s,'lvSupportIcon')}${known?(found[k+1]?'✓ ':'+ '):''}${esc(s)}</span>`).join(''):
             '<span>Без указанных поддержек</span>'}</span></span>
           <span class="lvState ${state==='Есть'?'add':blocked?'muted':'warm'}">${state}</span>${icon('arrow')}</summary>
         <div class="lvGroupInfo"><p>${known?(found[0]?'Умение есть в активном наборе PoB.':'Умения нет в активном наборе PoB.'):'Сравнение с импортом недоступно.'}
         ${gems[name]?.tier?'Тир '+gems[name].tier+'.':''}</p>
         ${details.length?`<p>${esc(details.join(' · '))}</p>`:''}
-        <p>${group.map(gemLink).join(' &nbsp;·&nbsp; ')}</p></div>
+        <p class="lvInventory">${group.map(gem=>`<span>${gemLink(gem)}</span>`).join('')}</p></div>
       </details>`
     }).join('')
   }
@@ -198,17 +217,17 @@
       `До нуля не хватает ${-a.stats[weakest]} п. п.${open.length?' Проверь свободный слот «'+labels[open[0]]+'».':''}`])
     if(open.length)goals.push(['Свободные слоты',open.map(k=>labels[k]).join(' · ')])
     if(!target&&!m.free)goals.push(['Проверяй оружие раз в 5–10 уровней',
-      `Сейчас — ${a.items['Weapon 1']||'пусто'}. Сравни замену по урону основного умения.`])
+      `Сейчас — ${a.items['Weapon 1']||'пусто'}. Сравни замену по урону основного умения.`,a.items['Weapon 1']])
     return `<section class="panel lvBlock" id="lvGear" tabindex="-1">
       <h2>${icon('gear')}Экипировка</h2>
       ${target?'<p class="sub">Сравнение слотов по названию, без свойств предметов.</p>':''}
-      ${goals.map(([title,hint])=>`<div class="lvItem"><b>${esc(title)}</b><p>${esc(hint)}</p></div>`).join('')||
+      ${goals.map(([title,hint,item])=>`<div class="lvItem">${gameIcon('item',item||title,'lvGearArt')}<b>${esc(title)}</b><p>${esc(hint)}</p></div>`).join('')||
         '<p class="sub">По доступным данным явных пробелов в экипировке нет.</p>'}
       <button id="mbOptimize" class="btn" type="button">Сравнить в минмаксе →</button></section>`
   }
 
   function sections(b,m,i){
-    const {stage,links,req,checkSkill,action}=stepInfo(b,m,i)
+    const {stage,links,req,checkSkill,action,art}=stepInfo(b,m,i)
     const preview=i!==m.current
     const stageLabel=preview?'Просмотр этапа':'Следующий шаг'
     const note=stage.source?`${textLink(stage.source.source,stage.source.author)} · ${esc(stage.source.author==='madarapoe'?'Акт 2, 16–28 ур.':stage.source.stages.find(s=>s.groups===stage.groups)?.title||'Кампания')}`:
@@ -218,14 +237,14 @@
     const primary=preview?
       `<button class="lvBack" type="button" data-stage="${m.current}">Вернуться к моему этапу</button>`:
       `<button class="lvJump" type="button" data-jump="${action[2]}" aria-label="Подробнее о следующем шаге">${icon('arrow')}</button>`
-    return `<div class="lvCallout"><div><div class="eyebrow">${stageLabel}${preview?' · '+esc(stage.range):''}</div>
+    return `<div class="lvCallout">${art}<div><div class="eyebrow">${stageLabel}${preview?' · '+esc(stage.range):''}</div>
       <h2>${esc(action[0])}</h2><p>${esc(action[1])}</p></div>${primary}</div>
       <div class="lvGrid"><section id="lvLinks" class="panel lvBlock" tabindex="-1">
        <div class="lvHeading"><h2>${icon('gem')}Камни и связки</h2><span class="small">${note}</span></div>
        ${linkRows(links,m,!!b.groups)}
        <p class="lvFine">${b.groups?'✓ Есть в связке &nbsp; · &nbsp; + Нужно добавить. ':''}Совместимость и свободные гнёзда проверь в PoB.</p>
       </section>
-      <section id="lvReady" class="panel lvBlock" tabindex="-1"><h2>${icon('goal')}${m.free?'Твой персонаж':'Цель · '+esc(checkSkill)}</h2>
+      <section id="lvReady" class="panel lvBlock" tabindex="-1"><h2>${gameIcon('skill',checkSkill,'lvGuideSkill')||icon('goal')}${m.free?'Твой персонаж':'Цель · '+esc(checkSkill)}</h2>
         ${req.length?`<div class="lvMeter"><span>${filled===req.length?'Условия выполнены':'Выполнено условий'}</span><b>${filled} из ${req.length}</b></div>
         <progress value="${filled}" max="${req.length}" aria-label="Условия для цели"></progress>
         ${req.map(r=>`<div class="lvRequirement">${tag('·',r.ok)}<span>${esc(r.label)}</span>
@@ -309,7 +328,7 @@
         panel.innerHTML=r.path.length?
           `<p class="sub">От ${esc(r.fromName)} до <strong>${esc(r.goal)}</strong> · ${r.path.length} очк.</p>
            ${treeMap(r)}
-           <ol class="lvNodes">${r.path.map((n,k)=>`<li><span>${k+1}</span><div>
+           <ol class="lvNodes">${r.path.map((n,k)=>`<li><span>${k+1}</span>${passiveIcon(n,m.a.className)}<div>
              <a href="${go(n.graphId)}">${esc(n.name)} ↗</a>
              <p>${n.stats.map(esc).join(' · ')}</p></div></li>`).join('')}</ol>
            <p class="lvFine">${esc(r.reason)} <a class="link" href="#campaign">Проверить очки кампании →</a></p>`:
@@ -348,6 +367,7 @@
     let index=browsing.get(b)??current
     const title=b.demo?'Пример · Duelist':nick?nick+' · '+a.className:a.className
     root.innerHTML=`<section class="lvHero">
+      ${portrait(a)}
       <div class="eyebrow">${esc(title)} · план прокачки</div>
       <h1>${esc(m.title)}</h1>
       <h2>${esc(a.skill)} · ${levelText(esc(a.level))}</h2>

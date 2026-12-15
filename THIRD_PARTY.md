@@ -20,6 +20,8 @@ Build Atlas — независимый проект. Grinding Gear Games не у
 
 ## Данные и авторские материалы
 
+- **Изображения PoE 2.** © Grinding Gear Games. Иллюстрации и значки загружаются отдельно с [сайта Path of Exile 2](https://pathofexile2.com/) и [PoE2DB](https://poe2db.tw/us/). В каталоге [data/art](data/art) указаны источники, контрольные суммы и координаты значков. Картинки хранятся локально и не входят в лицензию MIT. См. [условия GGG](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy).
+
 - **Игра и справочники.** Path of Exile 2 и игровые материалы принадлежат [Grinding Gear Games](https://www.pathofexile2.com/). Таблицы предметов, умений и зон получены из [RePoE 1.0.0.4](https://github.com/repoe-fork/poe2/tree/70f3cab9de23ffec9f1f514741074f02380405ab/data). В этой ревизии нет отдельного файла лицензии на выгрузку. Для сверки предметов, деревьев, локаций и реплик использован [PoE2DB](https://poe2db.tw/us/).
 - **Кампания.** Сведения о маршрутах и наградах сверены с [Mobalytics](https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more), в том числе с руководствами GuyThatDies, [Path of Exile 2 Guide](https://www.pathofexile2guide.com/campaign-walkthrough/), [ConquestCapped](https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/) и [PoE2 Wiki](https://www.poe2wiki.net/wiki/Book_of_Specialisation).
 - **Экономика и мета.** Снимки цен получены через [API экономики poe.ninja](https://poe.ninja/docs/api). Статистика восхождений взята из публикаций [9SKY](https://ninthskygames.com/en/poe2/guides/poe2-1-0-most-played-builds) и [ARPG Meta](https://arpgmeta.com/poe-2-builds-tier-list/).

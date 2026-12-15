@@ -129,9 +129,9 @@
     const skills=a.meta.filter(m=>m.usage.length).at(-1)
     const supportLinks=stage=>stage.groups.map(([active,...supports])=>{
       const g=stage.links[active], usage=skills?.usage.find(r=>r.name===active)
-      return `<div class="market-gem"><b>${link(active,g.node,a.sid)}</b>
+      return `<div class="market-gem">${gameIcon('skill',active,'lvGuideSkill')}<b>${link(active,g.node,a.sid)}</b>
         ${g.level>0?`<span class="small"> · от ур. ${g.level}</span>`:''}
-        ${supports.length?`<p>${supports.map(s=>link(s,stage.links[s].node,a.sid)).join(' · ')}</p>`:''}
+        ${supports.length?`<p>${supports.map(s=>gameIcon('skill',s,'lvSupportIcon')+link(s,stage.links[s].node,a.sid)).join(' · ')}</p>`:''}
         <p class="sub">${[g.setup,usage?num(usage.count)+' в выборке':''].filter(Boolean).map(esc).join(' · ')}</p></div>`
     }).join('')
     root.innerHTML=`<p class="note">Сравнение отдельных этапов из гайдов для Duelist. Уровни и требования к экипировке взяты из графа 1.0.

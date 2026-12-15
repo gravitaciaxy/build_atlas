@@ -16,6 +16,7 @@ from urllib.parse import urlsplit, parse_qs
 
 from .build import CURRENT, PREVIOUS
 from .account import Account
+from . import game_art
 from .local_character import last_import, lookup
 from .campaign import budget
 from .store import connect, latest, changes, ROOT, REPO
@@ -38,7 +39,6 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/graph-map.js": ("graph-map.js","text/javascript"),
           "/graph-map.css": ("graph-map.css","text/css"),
           "/atlas.svg": ("atlas.svg", "image/svg+xml"),
-          "/ascent.svg": ("ascent.svg", "image/svg+xml"),
           "/language.js": ("language.js", "text/javascript"),
           "/companion.js": ("companion.js", "text/javascript"),
           "/companion.css": ("companion.css", "text/css"),
@@ -113,7 +113,7 @@ def overview(db):
                        "spirit": effect.get("spiritReservationFlat", 0)})
     return {"apiVersion": 5, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
             "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop()),
-            "leveling": leveling_guides(db, sid)}
+            "leveling": leveling_guides(db, sid), "art": game_art.catalogue()}
 
 
 def verification(db, sid):
@@ -287,7 +287,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length).decode("utf8"))
             if not isinstance(payload, dict):
                 raise TypeError
-            if self.path == "/api/language" and self.server.language is not None:
+            if self.path == "/api/game-art" and self.server.updates is not None:
+                if payload != {"action": "install"}:
+                    raise TypeError
+                result = game_art.install()
+            elif self.path == "/api/language" and self.server.language is not None:
                 if payload.keys() != {"language"}:
                     raise TypeError
                 result = self.server.language.set(payload["language"])
@@ -406,6 +410,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location","/#character")
             self.end_headers()
             return
+        if url.path.startswith("/art/"):
+            raw = game_art.image(url.path[5:])
+            if raw is None:
+                return self.send_error(404)
+            return self.reply(raw, "image/webp")
         if url.path in STATIC:
             path, mime = STATIC[url.path]
             if self.in_english and path != "language.js" and path.endswith((".js", ".html")):

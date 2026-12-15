@@ -1,3 +1,4 @@
+#art-install[hidden]{display:none}
 .top:has(.desktop-tools){column-gap:2%}
 #language{background:transparent;padding:8px 12px;color:var(--blue);flex-shrink:0}
 #language:hover{color:var(--ink);border-color:var(--blue)}

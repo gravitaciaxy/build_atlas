@@ -1,0 +1,458 @@
+{
+  "skills.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/skills.webp?4f4799ad",
+    "sha256": "776d36e936e8b4fc2583b6a35376d24aeed3abc2dcc8b2c0dd7321b1d00d0e06"
+  },
+  "background-witch.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-witch.webp?6efba84c",
+    "sha256": "65f72d5c6a3baf94281c3874770b70a7c55013f63be4169e31ccf3c4881d5a86"
+  },
+  "background-ranger.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-ranger.webp?43d7fe29",
+    "sha256": "53978d611dd6b2b312e78460c13f04b2e89d7e2a93959595d5626495a24eb53b"
+  },
+  "background-duelist.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-duelist.webp?5092d316",
+    "sha256": "d044704a5758eb295bcc5e1bcadcd4cbc4536ec71d591633adba0c29505a81d7"
+  },
+  "background-shadow.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-shadow.webp?fb00fbe4",
+    "sha256": "506663bfdb5f789d845ce5bf308a5112adca717131abd9c54cff6753209c83a3"
+  },
+  "background-warrior.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-warrior.webp?c018fc50",
+    "sha256": "6022abc8613650de6b576fec5e1315fbf2b1c1e587f561076bdfc5ad5663cce5"
+  },
+  "background-sorceress.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-sorceress.webp?763e5ce1",
+    "sha256": "fe1e80be86fcea8d44ec3e9b84901cd8ae8731c1abe0d40286499ecf9e2e37d4"
+  },
+  "background-huntress.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-huntress.webp?a22ee7db",
+    "sha256": "411b230bf639b4f3d4639a81b89f1f8ca79571508ccc8a7e57f6820639649314"
+  },
+  "background-mercenary.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-mercenary.webp?6b984f0c",
+    "sha256": "b7bf229ba6a2c30cb522c2967799f48ed6bc6d834fca26b3acfcf8c893dce113"
+  },
+  "background-monk.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-monk.webp?e6649bc0",
+    "sha256": "634d7d3b07ab3067c9b8096336f23ac88c9c4dc05e566515706583c41b88c48c"
+  },
+  "background-druid.webp": {
+    "url": "https://web.poecdn.com/image/passive-skill/poe2/background-druid.webp?2be4a025",
+    "sha256": "c5ca72d61154b1502bf09ccdd09fac3098f876098ed5b3a59a2f783c3f803557"
+  },
+  "intro.webp": {
+    "url": "https://web.poecdn.com/protected/image/poe2/downloads/bg2.webp?v=1732857608622&key=UhPLfQmpjGak78MqaRgPKQ",
+    "sha256": "fdc435ec8248d58a961e0049c46c56091cf4bdd5f5a8baebdec8d19a2244e3fc"
+  },
+  "campaign.webp": {
+    "url": "https://web.poecdn.com/protected/image/poe2/announcements/conquerors/banner.webp?v=1793670649832&key=N_2i0L3mnJOcnNeVKOasgA",
+    "sha256": "32ba7b0a018debac16f46dc29864048d5e70f82ddf9dd9dd68c72e22ad46c66e"
+  },
+  "gem-SupportGemAncestralCall.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/AncestralCallSupportGem.webp",
+    "sha256": "10c96773f3daef83388e9d16684fe6f0f139ad704c474647f609d920211eeecd"
+  },
+  "skill-SupportGemAncestralCall.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/AncestralCallSupport.webp",
+    "sha256": "fe391aad5cfa31035a4874a11c9fcc6847327dbf3f09f0b777df5e640ff628b3"
+  },
+  "gem-SkillGemBloodRage.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistBloodRageSkillGem.webp",
+    "sha256": "9cd74de511f1b367aad60e709ab6395cd27abf3a907173b730413cf2735153dc"
+  },
+  "skill-SkillGemBloodRage.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistBloodRage.webp",
+    "sha256": "6967e2e7f22cf49a84cf4f8b830596825d06e3e92d00a87e7b5a2862d2b8257c"
+  },
+  "gem-SkillGemBloodiedBlade.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistBloodyChannelledDash.webp",
+    "sha256": "55ed94c37a139a23fa98286f52a4bd40f52b3f2bb315bc84da0448669ffda7dd"
+  },
+  "skill-SkillGemBloodiedBlade.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistBloodyChannelledDash.webp",
+    "sha256": "0c4124049ded6356be3e50f69e064e050806bef1a26fc06d3f6ba87ce406e407"
+  },
+  "gem-SupportGemBurgeon.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ChannellingDamageSupportGem.webp",
+    "sha256": "2c70f7d93dfae134cab3784e832f5c193fa4f4084d476318d3f6a4cf9854f249"
+  },
+  "skill-SupportGemBurgeon.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ChannellingDamageSupport.webp",
+    "sha256": "9bb67a8d6ebb49120d86a7a335cdb2e2bbd7473d4224c0df4d0ede207d2dd54e"
+  },
+  "gem-SkillGemChargedSlash.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistLightningAssaultGem.webp",
+    "sha256": "0c4e39a797213c34d76111ccf4dc4fd7a8a47f3cbde621b7d73e67918c0ffa24"
+  },
+  "skill-SkillGemChargedSlash.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistLightningAssault.webp",
+    "sha256": "94d7e4f9b216b665795f60837cafac76936273457a20ce0069d9278d655f42ee"
+  },
+  "gem-SupportGemCloseCombat.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/CloseCombatSupportGem.webp",
+    "sha256": "dbcc93856b2f43885700faac876f51657b3bcfd5f1ef5e91e86b32729f025cd5"
+  },
+  "skill-SupportGemCloseCombat.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/CloseCombatSupport.webp",
+    "sha256": "25abaf9f9463627440f7bd0a09bd6a7ee05a99da7a5f3c39a556e73fdf55ad4d"
+  },
+  "gem-SupportGemIngenuity.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/CooldownReductionSupportGem.webp",
+    "sha256": "809d04739b00606a638121eab4a9ccbc02d8e67ffbf35c6365e5c2fb89739a65"
+  },
+  "skill-SupportGemIngenuity.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/CooldownReductionSupport.webp",
+    "sha256": "50686ac1cc2305661215cf3cf788b6415d2a3fac19a767c0cef40e64ab9c22a8"
+  },
+  "gem-SkillGemCyclone.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistSwordCycloneGem.webp",
+    "sha256": "71e54f8f253ca84a2fc97cc7ee1026b4d4a4e87c475f2d96ae317d821f4d2970"
+  },
+  "skill-SkillGemCyclone.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistSwordCyclone.webp",
+    "sha256": "b29d3999eb029ebad9167451a9114479344930037f99c59d9970da050db5fb6a"
+  },
+  "gem-SupportGemPrimalArmament.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/WeaponElementalDamageSupportGem.webp",
+    "sha256": "9ed0b04025c1e81844a5af39a5992b4d71b0bbb8074eb30fdd5d1ff5d375058f"
+  },
+  "skill-SupportGemPrimalArmament.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/WeaponElementalDamageSupport.webp",
+    "sha256": "23ffeceef08475780603f99da9281dd2f148ad76f98ab9d3801a22835598e250"
+  },
+  "gem-SkillGemEngage.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistEngageGem.webp",
+    "sha256": "117fedfb2ac5ba60f41c36dcf1f686af86cb16e5d197f19c64bae87461eb4a54"
+  },
+  "skill-SkillGemEngage.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistEngage.webp",
+    "sha256": "2d8b36f0568fd16d5fa8ff71a09ccde26ffec0ef90f5de0a0ee55f9bf6f866db"
+  },
+  "gem-SkillGemGladiatorsProwess.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistDualWildReadyStanceGlorySkillGem.webp",
+    "sha256": "41d77d02b97a162a54069eb691866194fa47d1ef372060be2f9a56ffacc0c4d8"
+  },
+  "skill-SkillGemGladiatorsProwess.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistDualWildReadyStanceGlory.webp",
+    "sha256": "b1daff0454d305c6ca2477cc7d54f41e56dfb02ca881d234ff85eeb9f34917e9"
+  },
+  "gem-SupportGemInfernalEmpowerment.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/EmpoweredFireExplosionSupportGem.webp",
+    "sha256": "6158a287bc0a6ed8cf8ca77f0d6cfc54ad1805c98e2ede6aa222e4cfaeb07681"
+  },
+  "skill-SupportGemInfernalEmpowerment.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/EmpoweredFireExplosionSupport.webp",
+    "sha256": "9a0085fa667d4604555b7d9946fc4e3b7444e35d738f1fefcfb224cfa855c1f4"
+  },
+  "gem-SkillGemIntimidate.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DuelistInsultingCryGem.webp",
+    "sha256": "aa4b32d165c8a00ff4e4a24f266e3b447b98f9773f32955f07a2a62750762f14"
+  },
+  "skill-SkillGemIntimidate.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DuelistInsultingCry.webp",
+    "sha256": "1416c00354985f237ba23288c315d350c10c38d462a8ab881f28ce21d0109992"
+  },
+  "gem-SupportGemLightningInfusion.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/AddedLightningDamageSupportGem.webp",
+    "sha256": "ff55b03539a4d1448314814a29e2d759de9f412cb8df6889f53c53642bfdc8ff"
+  },
+  "skill-SupportGemLightningInfusion.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/AddedLightningDamageSupport.webp",
+    "sha256": "6d1144261a3eb87729c842a31616e3c5392c120868174a183246efcfeedb9d31"
+  },
+  "gem-SupportGemMagnifiedEffect.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/IncreasedAreaOfEffectSupportGem.webp",
+    "sha256": "763d8b8ff05d305b925ea21e98b4996b199e3dcc887e1f0c7b462609dbd84483"
+  },
+  "skill-SupportGemMagnifiedEffect.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/IncreasedAreaOfEffectSupport.webp",
+    "sha256": "2b9121d2bae6290a2d4d5926d14b68a652c75fd9a40734cef315823262eee515"
+  },
+  "gem-SkillGemWolfPounce.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/WolfLeapAttackSkillGem.webp",
+    "sha256": "680c9b51451c750b6983947860845d22a24e360270cd44fe14c7447c435a4723"
+  },
+  "skill-SkillGemWolfPounce.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DruidWolfLeapAttack.webp",
+    "sha256": "51d4189afa632f3037a42ea69ad417f4a1b5b2b81a5efe75200068b99b95770e"
+  },
+  "gem-SupportGemPersistence.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/MoreDurationSupportGem.webp",
+    "sha256": "3a6cf7a677283bde00d43345c0b93b41e1567f951968c184f0b74c30cde42d02"
+  },
+  "skill-SupportGemPersistence.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/MoreDurationSupport.webp",
+    "sha256": "1db3f1317846b55a88c1a29dec9d5d141b41e980a5f5367f212707a3e6312543"
+  },
+  "gem-SupportGemRage.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/RageSupportGem.webp",
+    "sha256": "6ddfd98d1bc9148a8118927afec569a0e928046476d6472e50c03050445510e7"
+  },
+  "skill-SupportGemRage.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/RageSupport.webp",
+    "sha256": "206c1cbb139285de90ee2b34ef9e26fa222c094ea6ccb45a21648ac6f8a2fb51"
+  },
+  "gem-SupportGemMartialTempo.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/FasterAttackSupportGem.webp",
+    "sha256": "978a36b9efe29954e270ba3e9f6af7ebd1b9d75e09fad72ad57eda110e044c28"
+  },
+  "skill-SupportGemMartialTempo.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/FasterAttack.webp",
+    "sha256": "166ab7534bc5b37c166998454b51845d13203e01366c969a2c609a8534f4c33e"
+  },
+  "gem-SupportGemTireless.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/TirelessSupportGem.webp",
+    "sha256": "2c26a7440a3f1fa236981fae220fc0f7c8437ac4451345337c5ce99dbcdb028a"
+  },
+  "skill-SupportGemTireless.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/TirelessSupport.webp",
+    "sha256": "3c10e5ae158791eac772c43f0a7067ca6a93ef1ad446953d28311df1426ba6c8"
+  },
+  "gem-SkillGemWarBanner.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/WarBannerSkillGem.webp",
+    "sha256": "56bcffa63b9b27ad5483838d419528c239ed34cf1f16e0038a9af6947ce8e13d"
+  },
+  "skill-SkillGemWarBanner.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/WarBannerSkill.webp",
+    "sha256": "50063f059e84a02e572ecea99492289a4caca3c2338f6dd6a0b6eab63a29e284"
+  },
+  "gem-SupportGemArcaneSurge.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ArcaneSurgeSupportGem.webp",
+    "sha256": "f4cc71d6817e44a2be4a61fba754a2302a8d49bd26ec1a2cccc7513f8f92b615"
+  },
+  "skill-SupportGemArcaneSurge.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ArcaneSurgeSupport.webp",
+    "sha256": "f8dea05f914681930dddb47bc3e95e2ed377d8691f2ce17ad668bcaa1ed5db54"
+  },
+  "gem-SupportGemBrutality.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/BrutalitySupportGem.webp",
+    "sha256": "7b9694e159525f78450dd1fe143896b02aaba43526a93c48994b93ac407ac909"
+  },
+  "skill-SupportGemBrutality.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/BrutalitySupport.webp",
+    "sha256": "4962534dd1cd432d5bb7c8e197ef124932d92fb0a597402c8d11458b01e5e543"
+  },
+  "gem-SupportGemChain.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ChainSupportGem.webp",
+    "sha256": "cf40af319b33d2db8c83a23f74149eb7d35ce652b338c8c231456c4fd5202ccd"
+  },
+  "skill-SupportGemChain.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ChainSupport.webp",
+    "sha256": "032721af5a975fd49d7bdeabc38da4bd3ea7fc6267a4612b8e5003154b40162b"
+  },
+  "gem-SupportGemColdInfusion.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/AddedColdDamageSupportGem.webp",
+    "sha256": "cbc575b6ed2f1bd044c67f51d7d900c82572cc2cfd9fe96d9aa75cc2d11d8540"
+  },
+  "skill-SupportGemColdInfusion.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/AddedColdDamageSupport.webp",
+    "sha256": "2d5dec5abe1d4ea554c6fd0991da2fd700f6e51bfae3b4369acfb5a52d26d8cf"
+  },
+  "gem-SupportGemComboFinisher.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ComboFinisherSupportGem.webp",
+    "sha256": "b0647df3888609f704f01163630428aac61b07480a5bdcd618336b2c67cf928c"
+  },
+  "skill-SupportGemComboFinisher.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ComboFinisherSupport.webp",
+    "sha256": "ab0955153cf90c72f1c32e6657b48f6595622f8d508fcfd02ae870d8b90c2384"
+  },
+  "gem-SupportGemConcentratedEffect.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ConcentratedEffectSupportGem.webp",
+    "sha256": "47c5a3568855ba72276346fdb1440dc8f66d8ef4c2bd7bf269eaee2b2e5cb44d"
+  },
+  "skill-SupportGemConcentratedEffect.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ConcentratedEffectSupport.webp",
+    "sha256": "b64d40a50eff37db27ca2a3e887fa6c37e8ffa87a0d72dbaf3767ca505480d65"
+  },
+  "gem-SupportGemControlledDestruction.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ControlledDestructionSupportGem.webp",
+    "sha256": "54c4f0927714d3382d0bd00800b1821ad330171ad5d5660558042c741491bd3b"
+  },
+  "skill-SupportGemControlledDestruction.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ControlledDestructionSupport.webp",
+    "sha256": "94775dd2e7f5a96ba85387e068fb99cefdcc1b444572e8d8135abbfa8e837341"
+  },
+  "gem-SupportGemDoubleBarrel.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/DoubleBarrelSupportGem.webp",
+    "sha256": "9cfe81c6c07261b3100dc9b6096ba97172981332f65f3719bf47efc4e60fcf2c"
+  },
+  "skill-SupportGemDoubleBarrel.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/DoubleBarrelSupport.webp",
+    "sha256": "5d9bb345f04fb70bc6a20b9ef3ee4b382ff0c88eaf01ff70f8dbb1e8efb86696"
+  },
+  "gem-SupportGemComorbidity.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/MultiplePoisonSupportGem.webp",
+    "sha256": "b8b2e405b153a565078b86c977bb3b2c7205667a65d203376fda55fb98261674"
+  },
+  "skill-SupportGemComorbidity.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/MultiplePoisonSupport.webp",
+    "sha256": "6c272fb3afe0f90007fab8e81cfc7ea2e2a5b570afb7a9e3eb8035733cdb8527"
+  },
+  "gem-SkillGemEssenceDrain.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/WitchEssenceDrainSkillGem.webp",
+    "sha256": "c1841b85e50606d668b5c2b8ab2d228cf81c645fb8f4fd7260f4d82dc1163337"
+  },
+  "skill-SkillGemEssenceDrain.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/WitchEssenceDrain.webp",
+    "sha256": "3a8b6fa375979705a2b5294f43c1daf2e0cd9d70e3a289ef6d4f2e74b862997b"
+  },
+  "gem-SupportGemAmbush.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/AmbushSupportGem.webp",
+    "sha256": "46edb975c7b5e26da7c17875dc653fbeb5d6b3debab5430978f4f494eb2cc12d"
+  },
+  "skill-SupportGemAmbush.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/AmbushSupport.webp",
+    "sha256": "6b054a98a66cd94a80662b123f1d8b3b61c654be233d481d6799a3da6f0f7c39"
+  },
+  "gem-SupportGemFireInfusion.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/AddedFireDamageSupportGem.webp",
+    "sha256": "13ac946e0f85f6e6589d71168c821e55145da252ab51a1d2cda486b2b7e625b0"
+  },
+  "skill-SupportGemFireInfusion.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/AddedFireDamageSupport.webp",
+    "sha256": "97a8ee2acabc0c04dc9c9a085f1ab2f064cd5cb6b4b2aa79ee3f57581778f1d1"
+  },
+  "gem-SkillGemFireball.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/GreaterFireballSkillGem.webp",
+    "sha256": "c6955c32a4aa2845a86bf2576505f5e9bd06806150746e0f60c8de283b782d60"
+  },
+  "skill-SkillGemFireball.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/SorceressGreaterFireball.webp",
+    "sha256": "f7f6947e6b010fa01b6214a987800a1754b13a2da3400bbe46a55d138fbc1fa4"
+  },
+  "gem-SupportGemFistOfWar.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/FistofWarSupportGem.webp",
+    "sha256": "5240f3664583d48057a904cdd8166c7351e42c9ef654bc51c2ad673997e6ea30"
+  },
+  "skill-SupportGemFistOfWar.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/FistOfWarSupport.webp",
+    "sha256": "79f8ea750a675f2ece0e46d111e5b31eb66db4a058cc21fccab7d04b644d14de"
+  },
+  "gem-SkillGemFuriousSlam.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/BearSlamlSkillGem.webp",
+    "sha256": "9a17299eea18c2a381a64588028418aac8ae8d737f26f79f3c2cae56606ad1dc"
+  },
+  "skill-SkillGemFuriousSlam.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/DruidBearSlam.webp",
+    "sha256": "46153e981d08658f63479284d6e6afb891c9ece4213463253e01739b4814e042"
+  },
+  "gem-SkillGemGlacialCascade.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/GlacialCascadeSkillGem.webp",
+    "sha256": "0854ceaf9edb4ed53773614e44cc398fa748a24262ef62a4fbaeb02f97efb60e"
+  },
+  "skill-SkillGemGlacialCascade.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/MonkGlacialCascade.webp",
+    "sha256": "b02f2491ea2a58608b755ab297ab4fc5a2a3aebb86a12e465c3700dbdbd66895"
+  },
+  "gem-SkillGemHighVelocityRounds.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/PowerShotPhysicalSkillGem.webp",
+    "sha256": "6e33298f66cc97413c7fbb7427436a682570af61e899657a7e713b895d5db231"
+  },
+  "skill-SkillGemHighVelocityRounds.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/PowerShotPhysical.webp",
+    "sha256": "2e8dd2aba0857dcc87e8c8ee215dcefb69a0bc23fe255d06c554e82983c093d6"
+  },
+  "gem-SupportGemHourglass.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/HourglassSupportGem.webp",
+    "sha256": "0845dd85c93c69fa1c323d7b546cb2e2a8ae699a606175c55b861205c73fef05"
+  },
+  "skill-SupportGemHourglass.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/HourglassSupport.webp",
+    "sha256": "0085ed03f1386a8516fef2e307fd378033d29a75013498bc1a7b2044fc12b910"
+  },
+  "gem-SupportGemInnervate.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/InnervateSupportGem.webp",
+    "sha256": "c382202ca8ee4dc200dc4a4616242eba23bd3627f5572d3e7c65a84efdbcef94"
+  },
+  "skill-SupportGemInnervate.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/Innervate.webp",
+    "sha256": "f81d253ca14c9c6bf52d6ee6bc27640b0efa78b8f300795078500b513bb05401"
+  },
+  "gem-SkillGemLightningArrow.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/LightningArrowSkillGem.webp",
+    "sha256": "14ce7da0b3a56dc1bfd5937df3c7f3ea8709fbf9e2adb59b00eed8b0a07fd071"
+  },
+  "skill-SkillGemLightningArrow.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/RangerLightningArrow.webp",
+    "sha256": "b813b7bda7ff4f35650c66e541e2be9f792a8684c23ec19cf054e8cc560c49dd"
+  },
+  "gem-SupportGemMomentum.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/MomentumSupportGem.webp",
+    "sha256": "258c48b0c5f79f03abbdf38821f55d820854be770a6500d7813fd681645612ba"
+  },
+  "skill-SupportGemMomentum.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/MomentumSupport.webp",
+    "sha256": "752300d2e7100cf686927938acfa36006928a134c85f2431d868e70175a1180d"
+  },
+  "gem-SupportGemOpenWound.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/VulnerablewhileBleedingSupportGem.webp",
+    "sha256": "c8a55ea1038fb883b2fb63f8cdb37052156b2d644d603524571cef4af1fe8c2f"
+  },
+  "skill-SupportGemOpenWound.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/VulnerablewhileBleedingSupport.webp",
+    "sha256": "db6b9e38f37086e663167c0a56fc590a58fbae700aa105f18b8dacf53aac0da0"
+  },
+  "gem-SupportGemProfanity.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ProfanitySupportGem.webp",
+    "sha256": "605ca25fce0ffa28307036a17101217014f17787925dc38eb84446fe7dee8ca9"
+  },
+  "skill-SupportGemProfanity.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ProfanitySupport.webp",
+    "sha256": "3ae4d2a035e05ee218bda0c6fada4e08bd9204af334045d19d0a02f25e8280d4"
+  },
+  "gem-SkillGemRake.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/BloodHuntSkillGem.webp",
+    "sha256": "5d13543d935e87418b07881b8c7f529579b25aa44b8fb692e0c83539d5600869"
+  },
+  "skill-SkillGemRake.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/HuntressBloodHunt.webp",
+    "sha256": "2abe4a3076e63938b014aace8f3a285eff44170bc0e8ad9ff0809253537bf204"
+  },
+  "gem-SkillGemRollingSlam.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/DoubleSlamSkillGem.webp",
+    "sha256": "49671cb4d7e282cbb2a5531e6219bab99319e5051bdb8a01ce8ac6fe20f8db61"
+  },
+  "skill-SkillGemRollingSlam.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/BruteDoubleSlam.webp",
+    "sha256": "67bf1fae981a6a3ccff1126a7661491a318c56f4db8844763ab0b74ae0748a61"
+  },
+  "gem-SupportGemSwiftAffliction.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/SwiftAfflictionSupportGem.webp",
+    "sha256": "77b24764a6c5313c199b99bd1a62d300b2a681eb62a3f16bbd52cc5e299a3aa3"
+  },
+  "skill-SupportGemSwiftAffliction.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/SwiftAfflictionSupport.webp",
+    "sha256": "955994ca8d3d26e238b791c825e0035836cb890eb4a6ce10634f37d799f1d83b"
+  },
+  "gem-SkillGemViperStrike.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/ShadowVirulentStrikeSkillGem.webp",
+    "sha256": "23cbc5b27e69143835a9e6399c73ec68a53920e8258cc9c27d13814fa783c50f"
+  },
+  "skill-SkillGemViperStrike.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/ShadowVirulentStrike.webp",
+    "sha256": "6231cd2a6554f07195f4f20c3f2dfd14b9094858e0f2c5888fd2d5e79b136057"
+  },
+  "gem-SupportGemZenith.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Gems/New/NewSupport/ManatenanceSupportGem.webp",
+    "sha256": "5d30b0d7fb5a892e3d28a761af31ad7186d32675e91630eb11e3e4ef50d3b90a"
+  },
+  "skill-SupportGemZenith.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DArt/SkillIcons/Support/ManatenanceSupport.webp",
+    "sha256": "ad043ce252a0e2593472bb715be6900ce10f2f091b9cd477bcd07d66a0dfa6b7"
+  },
+  "item-2HSword02.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Basetypes/2HSword02.webp",
+    "sha256": "d23ed7c4b27818766527ef7bcdd1c7976f3082c7bda506c03a376aa1b7ebff3e"
+  },
+  "item-Greentusk.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/Greentusk.webp",
+    "sha256": "d60c0543e148c192e72a77417c9f9cd500dae3d3c950b581e88de05321d16f2c"
+  },
+  "item-WakeOfDestruction.webp": {
+    "url": "https://cdn.poe2db.tw/image/Art/2DItems/Armours/Boots/Uniques/WakeOfDestruction.webp",
+    "sha256": "79382e9fb36f49656ec497f1be50ca91b5c5abffa4763c512c8a5b10c4e910f9"
+  }
+}

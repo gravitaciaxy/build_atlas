@@ -39,7 +39,10 @@ const base='http://127.0.0.1:'+port
   try{
     await p.goto(base)
     await p.waitForSelector('#mbBegin')
-    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.lvHero'),'::before').backgroundImage.includes('ascent.svg'))
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.lvHero')).isolation==='isolate')
+    if(await p.evaluate(()=>data.art?.intro)){
+      assert(await p.evaluate(()=>getComputedStyle(document.querySelector('.lvHero'),'::before').backgroundImage.includes('/art/intro.webp')))
+    }
     assert.equal(styleLoads,2)
     assert.equal(await p.getAttribute('nav [aria-current]','href'),'#character')
     const {build}=await (await p.request.get(base+'/api/example')).json()

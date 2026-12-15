@@ -358,7 +358,7 @@
     el('mbView').innerHTML=b?`<div id="lvPlan"></div>
       <details class="panel lvInspect" id="mbInspect"><summary>Характеристики и расчёт PoB${b.warnings.length?' · предупреждений '+b.warnings.length:''}</summary>
       ${summary(b)}<a class="link" href="#market/builds">История билдов →</a></details>`:
-      `<section class="lvHero lvIntro"><div class="eyebrow">Build Atlas · PoE 2</div>
+      `<section class="lvHero lvIntro${data.art?.intro?' withArt':''}"><div class="eyebrow">Build Atlas · PoE 2</div>
         <h1>План прокачки</h1>
         <p>Импортируй персонажа, чтобы увидеть следующие пассивки, нужные камни и приоритеты экипировки.</p>
         <div class="flex"><button type="button" class="btn main" id="mbBegin">${data.pobDesktop?'Последний импорт PoB':'Выбрать XML из PoB 2'}</button>

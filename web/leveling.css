@@ -6,7 +6,9 @@ main.wrap:has(#personalBuild){padding-top:24px}
 #personalBuild button{font-weight:500}
 #personalBuild .lvIcon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .lvHero{position:relative;isolation:isolate;border-radius:14px;border:1px solid #444850;background:#151d28;padding:23px 32px 26px;overflow:hidden}
-.lvHero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#151d28 0%,#151d2800 65%),url(/ascent.svg) right 43%/auto 145% no-repeat}
+.lvPortrait,.lvIntro.withArt::before{position:absolute;pointer-events:none;z-index:-1;right:0}
+.lvPortrait{width:min(60%,670px);aspect-ratio:1;top:50%;transform:translateY(-31%);mask-image:radial-gradient(ellipse at center,#000 38%,transparent 71%)}
+.lvIntro.withArt::before{content:"";inset:0 0 0 auto;width:62%;background:url(/art/intro.webp) center 34%/cover no-repeat;mask-image:linear-gradient(90deg,transparent,#000 47%)}
 .lvHero h1{font:normal clamp(30px,3vw,42px)/1.16 Georgia,serif;color:#fff4de;letter-spacing:-.7px;margin:6px 0 4px;max-width:70%}
 .lvHero h2{color:#d8e2ef;font-weight:500;font-size:16px;letter-spacing:0}
 .lvHero .flex{margin-top:16px;gap:12px 22px}
@@ -21,7 +23,6 @@ main.wrap:has(#personalBuild){padding-top:24px}
 .lvHero h1,.lvHero h2,.lvHero .eyebrow,.lvIntro p{text-shadow:0 1px 5px #090f17}
 .lvIntro p{max-width:min(465px,60%);font-size:17px;color:#d3dce6;margin:11px 0 24px}
 .lvIntro h1{font-size:clamp(34px,4vw,48px)}
-.lvIntro::before{background-size:auto,auto 124%}
 .lvIntro .flex{gap:12px}
 .lvIntro .btn{min-height:46px}
 .lvStages{display:flex;align-items:stretch;margin-top:12px;background:#161b22;border:1px solid var(--lv-border);border-radius:11px}
@@ -54,8 +55,20 @@ main.wrap:has(#personalBuild){padding-top:24px}
 #personalBuild .lvGroup summary{display:flex;align-items:center;gap:13px;padding:14px 0;list-style:none;color:var(--ink)}
 #personalBuild .lvGroup summary:hover{text-decoration:none}
 #personalBuild .lvGroup summary:hover b{color:var(--gold)}
-.lvStone{flex:none;width:39px;height:39px;filter:drop-shadow(0 1px 5px #0007)}
-.stone0{color:#70badf}.stone1{color:#ed8474}.stone2{color:#f3be6c}.stone3{color:#9fcf99}.stone4{color:#ae97eb}
+.lvStone,.lvGuideSkill,.lvSupportIcon{display:inline-block;flex:none;object-fit:contain;vertical-align:middle;border-radius:4px;box-shadow:0 0 0 1px #8774528c;background:#0d1016}
+.lvStone{width:44px;height:44px}
+.lvSupportIcon{width:20px;height:20px;margin-right:5px;border-radius:3px}
+.lvGuideSkill{width:32px;height:32px;margin-right:10px}
+.lvInventoryGem{width:32px;height:32px;object-fit:contain;vertical-align:middle;margin-right:4px}
+.lvInventory{display:flex;flex-wrap:wrap;gap:8px 18px}
+.lvInventory>span{display:inline-flex;align-items:center}
+.lvNextArt{width:62px;height:62px;flex:none;object-fit:contain}
+.lvNextArt+div{flex:1}
+.lvCallout:has(.lvBack) .lvNextArt{display:none}
+@media(max-width:600px){.lvNextArt{width:38px;height:38px}.lvCallout:has(.lvNextArt){gap:10px}}
+.lvGearArt{width:40px;height:52px;object-fit:contain;float:left;margin-right:12px}
+.lvItem:has(.lvGearArt){display:flow-root}
+.lvPassive{flex:none;width:32px;height:32px;border-radius:50%;background-image:url(/art/skills.webp);box-shadow:0 0 0 1px #968263}
 .lvGemName{display:grid;flex:1;min-width:0;gap:3px}
 .lvGemName b{font-weight:600;font-size:16px}
 .lvSupports{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px;color:#c0ccdc}
@@ -130,7 +143,7 @@ main.wrap:has(#personalBuild){padding-top:24px}
 #lvGoal :is(input,textarea){display:block;font-size:14px;width:100%;max-width:100%;margin-top:12px}
 #lvFeedback:not(:empty){margin-bottom:8px;font-size:14px}
 @media(max-width:980px){
-  .lvHero::before{background-size:auto,auto 115%}
+  .lvPortrait{right:-4%}
   .lvGrid{grid-template-columns:1.3fr 1fr}
   .lvStages button{padding:12px 14px;gap:8px}
   .lvBlock{padding:16px}
@@ -142,7 +155,7 @@ main.wrap:has(#personalBuild){padding-top:24px}
   .lvGrid{grid-template-columns:100%}
   #lvReady{grid-row:1}
   .lvHero{padding:22px}
-  .lvHero::before{background-image:linear-gradient(90deg,#151d28 6%,#151d2880 55%,#151d2800 94%),url(/ascent.svg)}
+  .lvIntro.withArt::before{mask-image:linear-gradient(90deg,transparent,#000 76%)}
   .lvHero h1{font-size:31px}
   .lvIntro p{font-size:16px}
   .lvStages button{display:block;padding:11px 13px}
@@ -157,13 +170,14 @@ main.wrap:has(#personalBuild){padding-top:24px}
   .lvStages button:not([aria-pressed=true]){box-shadow:0 0 0 .5px var(--line)}
   .lvLabel b{font-size:15px}
   .lvHero{padding:19px 16px}
-  .lvHero::before{background-image:linear-gradient(90deg,#151d28 0%,#151d28ce 48%,#151d2830),url(/ascent.svg);background-size:auto,auto 165px;background-position:right top,right -49px top;background-repeat:no-repeat;mask-image:linear-gradient(#000 92px,transparent 165px)}
+  .lvPortrait{width:240px;right:-43px;top:74px;opacity:.7}
+  .lvIntro.withArt::before{width:64%;height:160px;mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 75%);mask-composite:intersect}
   .lvHero h1{max-width:85%;font-size:28px}
   .lvHero .flex{gap:8px 13px;align-items:stretch}
   .lvHero .eyebrow{font-size:10px;max-width:68%}
   .lvIntro p{max-width:90%;font-size:15px}
   .lvIntro .btn{flex-grow:1}
-  .lvHero .lvPlain{font-size:13px}
+  .lvHero .lvPlain{font-size:13px;background:#111822e8;border-radius:6px;padding:4px 8px}
   .lvHero .lvPlain .lvIcon{display:none}
   .lvHero .btn{padding-inline:10px}
   .lvCallout{align-items:flex-start;padding:15px 16px;gap:8px}
@@ -171,6 +185,9 @@ main.wrap:has(#personalBuild){padding-top:24px}
   .lvCallout h2{font-size:19px}
   .lvCallout p{font-size:14px}
   #personalBuild .lvGroup summary{gap:9px;display:grid;grid-template-columns:32px 1fr auto 14px}
+  .lvGroup summary:not(:has(.lvStone)) .lvGemName b{grid-column:1/3}
+  .lvGroup summary:not(:has(.lvStone)) .lvSupports{grid-column-start:1}
+  .lvNodes li{gap:10px}
   .lvGroup .lvStone{width:31px;height:31px}
   .lvGemName{display:contents}
   .lvGemName b{font-size:15px}

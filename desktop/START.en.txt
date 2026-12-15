@@ -14,6 +14,10 @@ Build Atlas remembers your choice on this computer.
    in your Path of Exile 2 folder. To find builds by character name,
    select your local Path of Building 2 Builds folder.
 
+   For in-game icons and portraits, click Download artwork · 8 MB.
+   Build Atlas saves the images from GGG and PoE2DB on your computer.
+   Reopen My Build after downloading. The images also work offline.
+
 3. Open Campaign and enable the overlay to see tips while you play.
    The overlay works best in borderless windowed mode.
 
