@@ -1,0 +1,50 @@
+.auditIntro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 20px;padding:15px 22px;background:linear-gradient(110deg,#262824,#171e29);border:1px solid #444341;border-radius:12px;color:#c5cdd7}
+.auditIntro strong{display:block;font:normal 30px Georgia,serif;color:#f1ce96;font-variant-numeric:tabular-nums}
+.auditHead{flex-wrap:wrap;gap:8px}
+.auditLinks{margin:10px 0}
+.auditExamples summary{color:var(--blue)}
+.auditExamples .flex{margin-top:5px}
+.auditGrid .panel>details:last-child{border:0;padding-bottom:0}
+.auditGrid .auditSection>summary{align-items:center;font-size:15px;font-weight:600}
+.auditGrid .auditSection>summary b{font-size:13px;font-weight:400}
+.auditGrid .auditSection>summary b.add{color:var(--jade)}
+.auditGrid .auditSection>div,.auditGrid .mismatch{padding-left:16px}
+.auditGrid .auditSection>div>:last-child,.auditGrid .mismatch:last-child{border:0}
+.auditGrid{display:grid;grid-template-columns:1.32fr 1fr;gap:18px;align-items:start}
+.auditGrid details,.auditOK{padding:10px 0;margin:0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.auditGrid details p{font-size:13px;margin:6px 0;color:#e3cda9}
+.auditGrid summary,.auditOK{display:flex;align-items:baseline;color:#e2e7ec;gap:9px}
+.auditGrid summary{cursor:pointer;font-size:14px}
+.auditGrid summary:hover{color:var(--gold)}
+.auditGrid summary::before{content:'›';font-size:18px;color:var(--gold)}
+.auditGrid details[open]>summary::before{transform:rotate(90deg)}
+.auditGrid b{font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto;color:var(--gold)}
+.auditOK::before{content:'✓';color:var(--jade)}
+.auditOK b,.proof{color:var(--jade)}
+.proof{margin-top:10px;overflow-wrap:anywhere}
+.proofRun{font-size:14px;overflow-wrap:anywhere;margin-top:8px}
+.proofRun summary{color:var(--gold);cursor:pointer}
+.graph .adj span,.graph .note{min-width:0;overflow-wrap:anywhere}
+.graph .adj>small{max-width:36%;flex-shrink:0}
+.graph .satellite b{min-width:0}
+@media(max-width:850px){
+  .auditGrid{grid-template-columns:100%}.auditIntro strong{font-size:24px}.auditGrid summary,.auditOK{font-size:13px}
+  .auditLinks a,.auditHead a,.auditHead select,.auditGrid summary,.proofRun summary,.auditExamples summary{min-height:44px;align-content:center}
+  .auditGrid summary{align-items:center}
+  .auditGrid details{padding:0}
+}
+@media(max-width:560px){
+  .auditLinks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:0}
+  .auditLinks a{padding:7px 4px;font-size:13px}
+  .auditLinks a:last-child{grid-column:1/-1}
+  .auditHead a{display:inline-flex;align-items:center}
+  .auditHead{gap:0}
+  .auditIntro{padding:12px;gap:4px;grid-template-columns:1fr 1fr 1.15fr;margin-top:0}
+  .auditIntro small{font-size:12px;display:block;min-height:2.9em}
+  .auditIntro strong{font-size:clamp(18px,5vw,24px)}
+  .auditGrid .auditSection>summary{display:grid;grid-template-columns:auto 1fr;gap:0 7px;padding:7px 0}
+  .auditGrid .auditSection>summary b{grid-column:2;margin:0}
+  .auditGrid .auditSection>div{padding-left:8px}
+  .auditGrid .auditSection>div summary,.auditGrid .auditOK{flex-wrap:wrap;gap:3px 6px;padding:7px 0}
+  .auditGrid .auditSection>div span{flex:1 1 124px}
+}

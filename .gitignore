@@ -1,0 +1,17 @@
+.cache/
+.venv/
+__pycache__/
+*.py[cod]
+var/
+*.sqlite*
+.pytest_cache/
+node_modules/
+dist/
+.env
+.env.*
+Client.txt
+Settings.xml
+poe_api_response.json
+tracker.json
+paths.json
+updates.json

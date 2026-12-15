@@ -1,0 +1,2005 @@
+[
+  {
+    "name": "The Riverbank",
+    "aliases": [
+      "Riverbank"
+    ],
+    "act": 1,
+    "area_level": 1,
+    "zone_id": "G1_1",
+    "steps": [
+      {
+        "text": "Возьми оружие и первый камень умения на берегу The Riverbank.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дойди до ворот и победи The Bloated Miller.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Войди в Clearfell Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Clearfell Encampment",
+    "aliases": [],
+    "act": 1,
+    "area_level": null,
+    "zone_id": "G1_town",
+    "steps": [
+      {
+        "text": "После боя на берегу поговори с Renly.",
+        "optional": false,
+        "reward": "Камень умения 1-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Выйди из лагеря в Clearfell.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell"
+      },
+      {
+        "text": "После The Devourer вернись за наградой к Renly.",
+        "optional": true,
+        "reward": "Камень поддержки и 100 золота",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Обменяй три руны у Renly на Runed Spikes. Вернись к дереву в The Grelwood.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Grelwood"
+      },
+      {
+        "text": "После освобождения The Hooded One поговори с Una.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Если нашёл Count Lachlann's Ring или Una's Lute, передай их Una. За лютню получишь книгу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Если нашёл Smithing Tools, верни их Renly. Он же обменяет Blank Rune.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После ритуалов в Freythorn забери оберег у Finn.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После спасения Leitis поговори с ней.",
+        "optional": false,
+        "reward": "Камень умения 5-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После победы над Count Geonor поговори с The Hooded One и отправляйся в Vastiri Outskirts.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Vastiri Outskirts"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Clearfell",
+    "aliases": [],
+    "act": 1,
+    "area_level": 2,
+    "zone_id": "G1_2",
+    "steps": [
+      {
+        "text": "Осмотри костёр в Mysterious Campsite.",
+        "optional": true,
+        "reward": "Камень умения 1-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Beira of the Rotten Pack. Подбери и используй Head of the Winter Wolf.",
+        "optional": true,
+        "reward": "+10% к сопротивлению холоду",
+        "objective": "beira",
+        "to": null
+      },
+      {
+        "text": "Если видишь охраняемый караван, освободи Varric.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "За дополнительными камнями зайди в Mud Burrow.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Mud Burrow"
+      },
+      {
+        "text": "По основному пути найди вход в The Grelwood.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Grelwood"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Mud Burrow",
+    "aliases": [
+      "The Mud Burrow"
+    ],
+    "act": 1,
+    "area_level": 3,
+    "zone_id": "G1_3",
+    "steps": [
+      {
+        "text": "Найди и победи The Devourer.",
+        "optional": true,
+        "reward": "Камень умения 2-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "При следующем визите к Renly забери награду за Treacherous Ground.",
+        "optional": true,
+        "reward": "Камень поддержки и 100 золота",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в Clearfell для продолжения пути.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "The Grelwood",
+    "aliases": [
+      "Grelwood"
+    ],
+    "act": 1,
+    "area_level": 4,
+    "zone_id": "G1_4",
+    "steps": [
+      {
+        "text": "Найди Tree of Souls, призови Una и поговори с ней.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "У Witch Hut коснись котла. Выйди наружу и победи Areagne.",
+        "optional": true,
+        "reward": "Камень поддержки",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Если ещё нет Runed Spikes, отправляйся в The Red Vale.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Red Vale"
+      },
+      {
+        "text": "С Runed Spikes сними три печати на Tree of Souls и освободи The Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После освобождения поговори с Una в Clearfell Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      },
+      {
+        "text": "От дерева найди путь в The Grim Tangle.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Grim Tangle"
+      },
+      {
+        "text": "По заданию Farrow у Tree of Souls открой Lost Catacombs.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Lost Catacombs"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Secrets_in_the_Dark"
+  },
+  {
+    "name": "The Red Vale",
+    "aliases": [
+      "Red Vale"
+    ],
+    "act": 1,
+    "area_level": 5,
+    "zone_id": "G1_5",
+    "steps": [
+      {
+        "text": "Активируй три Obelisks of Rust. Подбирай Runes of Power после каждой схватки.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "У третьего обелиска победи The Rust King и забери последнюю руну.",
+        "optional": false,
+        "reward": "Камень умения 3-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "С тремя рунами вернись к Renly в Clearfell Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Secrets_in_the_Dark"
+  },
+  {
+    "name": "The Grim Tangle",
+    "aliases": [
+      "Grim Tangle"
+    ],
+    "act": 1,
+    "area_level": 6,
+    "zone_id": "G1_6",
+    "steps": [
+      {
+        "text": "У преграды из корней вызови Una и поговори с ней, чтобы открыть путь.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Если встретишь Ervig, the Rotten Druid, победи его.",
+        "optional": true,
+        "reward": "Камень поддержки",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Для задания Farrow осмотри Runestones.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Выйди на Cemetery of the Eternals.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Cemetery of the Eternals"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Cemetery of the Eternals",
+    "aliases": [
+      "The Cemetery of the Eternals"
+    ],
+    "act": 1,
+    "area_level": 7,
+    "zone_id": "G1_7",
+    "steps": [
+      {
+        "text": "Поговори с Lachlann у Memorial Gate. Две части ключа можно собрать в любом порядке.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "За частью ключа Asinia зайди в Tomb of the Consort.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Tomb of the Consort"
+      },
+      {
+        "text": "За частью ключа Draven зайди в Mausoleum of the Praetor.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Mausoleum of the Praetor"
+      },
+      {
+        "text": "С двумя частями ключа открой Memorial Gate. Следуй за Lachlann и победи его.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Подбери Count Lachlann's Ring и передай Una в лагере.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пройди за открытые ворота в Hunting Grounds.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Hunting Grounds"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Sorrow_Among_Stones"
+  },
+  {
+    "name": "Tomb of the Consort",
+    "aliases": [
+      "The Tomb of the Consort"
+    ],
+    "act": 1,
+    "area_level": 8,
+    "zone_id": "G1_9",
+    "steps": [
+      {
+        "text": "Победи призрака у Haunted Treasure, затем открой сундук.",
+        "optional": true,
+        "reward": "Камень поддержки",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Asinia, the Praetor's Consort. Подбери её часть ключа.",
+        "optional": false,
+        "reward": "Asinia's Memorial Key Piece",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись на Cemetery of the Eternals.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Cemetery of the Eternals"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Mausoleum of the Praetor",
+    "aliases": [
+      "The Mausoleum of the Praetor"
+    ],
+    "act": 1,
+    "area_level": 8,
+    "zone_id": "G1_8",
+    "steps": [
+      {
+        "text": "У Forgotten Riches потяни рычаг и открой сундук внизу.",
+        "optional": true,
+        "reward": "Камень поддержки",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "По заданию Forged in Blood активируй Blood Basin, победи аколита и забери молот.",
+        "optional": true,
+        "reward": "Reforging Hammer",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Draven, the Eternal Praetor. Подбери его часть ключа.",
+        "optional": false,
+        "reward": "Draven's Memorial Key Piece",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись на Cemetery of the Eternals.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Cemetery of the Eternals"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Hunting Grounds",
+    "aliases": [
+      "The Hunting Grounds"
+    ],
+    "act": 1,
+    "area_level": 10,
+    "zone_id": "G1_11",
+    "steps": [
+      {
+        "text": "Победи The Crowbell. Подбери и прочитай Book of Specialisation.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "crowbell",
+        "to": null
+      },
+      {
+        "text": "Для задания Farrow осмотри Runestones.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Если встретишь Dryadic Ritual, победи дриаду.",
+        "optional": true,
+        "reward": "Камень поддержки",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "За постоянным бонусом к духу зайди в Freythorn.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Freythorn"
+      },
+      {
+        "text": "Дальше по сюжету пройди в Ogham Farmlands.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ogham Farmlands"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Freythorn",
+    "aliases": [],
+    "act": 1,
+    "area_level": 11,
+    "zone_id": "G1_12",
+    "steps": [
+      {
+        "text": "Заверши три ритуала в Freythorn. Тёмные следы между алтарями помогут сориентироваться.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Активируй большой алтарь, победи The King in the Mists и используй Gembloom Skull.",
+        "optional": true,
+        "reward": "+30 к духу",
+        "objective": "king-in-the-mists",
+        "to": null
+      },
+      {
+        "text": "Вернись в Hunting Grounds и ищи дорогу к фермам.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Hunting Grounds"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Ogham Farmlands",
+    "aliases": [],
+    "act": 1,
+    "area_level": 12,
+    "zone_id": "G1_13_1",
+    "steps": [
+      {
+        "text": "В доме у дороги возьми Una's Lute. Отдай её Una в лагере и прочитай книгу.",
+        "optional": true,
+        "reward": "+2 очка пассивок после сдачи",
+        "objective": "lost-lute",
+        "to": null
+      },
+      {
+        "text": "Для задания Farrow осмотри Runestones.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В Crop Circle победи Vargir и его стаю.",
+        "optional": true,
+        "reward": "Камень умения 4-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Найди дорогу в Ogham Village.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ogham Village"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Ogham Village",
+    "aliases": [],
+    "act": 1,
+    "area_level": 13,
+    "zone_id": "G1_13_2",
+    "steps": [
+      {
+        "text": "В Renly's Workshop забери Smithing Tools и отдай их Renly в лагере.",
+        "optional": true,
+        "reward": "Верстак для разбора",
+        "objective": "finding-the-forge",
+        "to": null
+      },
+      {
+        "text": "Открой сундук в Renly's Workshop.",
+        "optional": true,
+        "reward": "Blank Rune и Artificer's Orb",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи The Executioner. Освободи Leitis и поговори с ней.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Поднимись на The Manor Ramparts.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Manor Ramparts"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "The Manor Ramparts",
+    "aliases": [
+      "Manor Ramparts"
+    ],
+    "act": 1,
+    "area_level": 14,
+    "zone_id": "G1_14",
+    "steps": [
+      {
+        "text": "Осмотри тело у The Gallows.",
+        "optional": true,
+        "reward": "Камень поддержки",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пройди по укреплениям к входу в Ogham Manor.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ogham Manor"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Ogham Manor",
+    "aliases": [],
+    "act": 1,
+    "area_level": 15,
+    "zone_id": "G1_15",
+    "steps": [
+      {
+        "text": "На первом этаже победи Candlemass, the Living Rite и используй Candlemass' Essence.",
+        "optional": true,
+        "reward": "+20 к максимуму здоровья",
+        "objective": "candlemass",
+        "to": null
+      },
+      {
+        "text": "Спустись на лифте. Победи Count Geonor в обеих фазах боя.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в Clearfell Encampment к The Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies"
+  },
+  {
+    "name": "Root Hollow",
+    "aliases": [],
+    "act": 1,
+    "area_level": 15,
+    "zone_id": "G1_10",
+    "steps": [
+      {
+        "text": "По просьбе The Hooded One найди и победи The Rotten Druid.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Grelwood.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Grelwood"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Root_Hollow"
+  },
+  {
+    "name": "Lost Catacombs",
+    "aliases": [
+      "The Lost Catacombs"
+    ],
+    "act": 1,
+    "area_level": 12,
+    "zone_id": "ExpeditionSubArea_Kalguur_Act1",
+    "steps": [
+      {
+        "text": "Исследуй Lost Catacombs. Найди Runic Vault, призови Farrow и поговори с ней.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Farrow в Clearfell Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      },
+      {
+        "text": "Забери Verisium и используй Verisium Anvil.",
+        "optional": true,
+        "reward": "Открытие наковальни",
+        "objective": null,
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Runeseeker"
+  },
+  {
+    "name": "Lost Temple",
+    "aliases": [],
+    "act": 1,
+    "area_level": 65,
+    "zone_id": "IncursionTemplePresent",
+    "steps": [
+      {
+        "text": "В Lost Temple ориентируйся на задание в игре. Для прохождения первого акта эта зона не нужна.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/Lost_Temple"
+  },
+  {
+    "name": "Forest Outpost",
+    "aliases": [],
+    "act": 1,
+    "area_level": 5,
+    "zone_id": "Conquerors_ForestCamp",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Forest Outpost и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Tormund, Vanguard Officer.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Outpost Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в Clearfell Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Corrupted Hamlet",
+    "aliases": [],
+    "act": 1,
+    "area_level": 7,
+    "zone_id": "Conquerors_Village_Offense",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Corrupted Hamlet и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Bortol, Raider Captain.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Hutch Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в Clearfell Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Crimson Cemetery",
+    "aliases": [],
+    "act": 1,
+    "area_level": 8,
+    "zone_id": "Conquerors_NobleCemetery",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Crimson Cemetery и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Stenor и Trivian.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Crypt Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в Clearfell Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Restless_Dead"
+  },
+  {
+    "name": "Threatened Village",
+    "aliases": [],
+    "act": 1,
+    "area_level": 13,
+    "zone_id": "Conquerors_Village_Defence",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Threatened Village и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После победы забери добычу из Reward Chests.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в Clearfell Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Ogham Prison",
+    "aliases": [],
+    "act": 1,
+    "area_level": 15,
+    "zone_id": "Conquerors_Prison",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Ogham Prison и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Moricar, the Fell Warden.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Treasury Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в Clearfell Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Clearfell Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Vastiri Outskirts",
+    "aliases": [
+      "The Vastiri Outskirts"
+    ],
+    "act": 2,
+    "area_level": 16,
+    "zone_id": "G2_1",
+    "steps": [
+      {
+        "text": "Найди Zarka и узнай, как попасть в караван.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Осмотри Raided Camp по пути.",
+        "optional": true,
+        "reward": "Камень поддержки II",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "По отметкам на земле найди и победи Rathbreaker.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Zarka за наградой.",
+        "optional": false,
+        "reward": "Камень умения 5-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Поднимись на The Ardura Caravan.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "The Ardura Caravan",
+    "aliases": [
+      "Ardura Caravan"
+    ],
+    "act": 2,
+    "area_level": null,
+    "zone_id": "G2_town",
+    "steps": [
+      {
+        "text": "Впервые на борту? Поговори с The Hooded One и Sekhema Asala у карты.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "До спасения Risu выбери Mawdun Quarry на Desert Map.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Mawdun Quarry"
+      },
+      {
+        "text": "Если после шахты путь закрыт, посети The Halani Gates и поговори с Asala.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Halani Gates"
+      },
+      {
+        "text": "Расспроси Risu об обходе, поговори с Asala и выбери Traitor's Passage.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Traitor's Passage"
+      },
+      {
+        "text": "С Balbala's Barya можно выбрать Trial of the Sekhemas.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Trial of the Sekhemas"
+      },
+      {
+        "text": "После встречи с Jamanra поговори с Asala и Zarka. Три части рога можно собрать в любом порядке.",
+        "optional": false,
+        "reward": "Камень умения 7-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "За Mastodon Tusks отправляйся в Mastodon Badlands.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Mastodon Badlands"
+      },
+      {
+        "text": "За Essence of Water отправляйся в Keth.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Keth"
+      },
+      {
+        "text": "За Flame Ruby отправляйся в Valley of the Titans.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Valley of the Titans"
+      },
+      {
+        "text": "После каждого похода передавай найденные части рога Zarka.",
+        "optional": false,
+        "reward": "Камни поддержки за задания",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Когда все части собраны, забери Horn of the Vastiri у Zarka. На карте выбери песчаную бурю.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Развей бурю рогом. Поговори с Asala и выбери Deshar.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Deshar"
+      },
+      {
+        "text": "После исследования рун с Farrow выбери Skull of the Titan на карте.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Skull of the Titan"
+      },
+      {
+        "text": "Если нашёл Final Letter, отдай его Shambrin и прочитай книгу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После Tor Gul поговори с Asala и выбери Dreadnought.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Dreadnought"
+      },
+      {
+        "text": "После финала с Jamanra поговори с The Hooded One и Asala для перехода в Sandswept Marsh.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Sandswept Marsh"
+        },
+        {
+          "text": "Если ещё не прошёл The Halani Gates, вернись к выходу из Traitor's Passage и поднимись к воротам.",
+          "optional": false,
+          "reward": "",
+          "objective": null,
+          "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Trail_of_Corruption"
+  },
+  {
+    "name": "Mawdun Quarry",
+    "aliases": [],
+    "act": 2,
+    "area_level": 17,
+    "zone_id": "G2_10_1",
+    "steps": [
+      {
+          "text": "Открой Waypoint. Ищи мосты с чекпоинтом.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+          "text": "Открой Faridun War Cache.",
+        "optional": true,
+        "reward": "Artificer's Orb",
+        "objective": null,
+        "to": null
+      },
+      {
+          "text": "За последним мостом войди в Mawdun Mine.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Mawdun Mine"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Mawdun Mine",
+    "aliases": [
+      "Mawdun Mines"
+    ],
+    "act": 2,
+    "area_level": 18,
+    "zone_id": "G2_10_2",
+    "steps": [
+      {
+          "text": "На лифте спустись в Munitions Bunker.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+          "text": "Победи врага в Essence.",
+        "optional": true,
+        "reward": "Lesser Essence of Insulation",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Rudja, the Dread Engineer.",
+        "optional": false,
+        "reward": "Камень умения 6-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+          "text": "Освободи Risu из клетки.",
+          "optional": false,
+          "reward": "",
+          "objective": null,
+          "to": null
+        },
+        {
+          "text": "Поговори с Risu.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись порталом в The Ardura Caravan.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Traitor's Passage",
+    "aliases": [
+      "The Traitor's Passage"
+    ],
+    "act": 2,
+    "area_level": 19,
+    "zone_id": "G2_2",
+    "steps": [
+      {
+        "text": "Проверь сундук Bell Chest.",
+        "optional": true,
+        "reward": "Камень умения 6-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "По следу из бумаг найди Balbala, the Traitor. Победи её и подбери монету.",
+        "optional": true,
+        "reward": "Balbala's Barya для восхождения",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Поднимись к The Halani Gates.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Halani Gates"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "The Halani Gates",
+    "aliases": [
+      "Halani Gates",
+      "The Sandstorm Barrier"
+    ],
+    "act": 2,
+    "area_level": 20,
+    "zone_id": "G2_3",
+    "steps": [
+      {
+        "text": "Если пришёл к закрытым воротам со стороны каравана, поговори с Asala и вернись на борт.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      },
+      {
+        "text": "Со стороны Traitor's Passage вызови Asala и помоги открыть первые двое ворот.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пройди через сломанные третьи ворота. Сражайся с Jamanra, пока он не отступит.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дойди до песчаной бури и вернись в The Ardura Caravan.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      },
+      {
+        "text": "При повторном визите с Horn of the Vastiri развей бурю и поговори с Asala.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Trail_of_Corruption"
+  },
+  {
+    "name": "Trial of the Sekhemas",
+    "aliases": [
+      "The Trial of the Sekhemas",
+      "Trial of Sekhemas"
+    ],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "G2_13",
+    "steps": [
+      {
+        "text": "Для первого восхождения положи Balbala's Barya в Relic Altar. Поговори с Balbala.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Запусти испытание у Relic Altar и пройди комнаты первого этажа.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Rattlecage, the Earthbreaker.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "На Altar of Ascendancy выбери восхождение и забери первую пару очков.",
+        "optional": true,
+        "reward": "Восхождение и 2 очка",
+        "objective": "ascent-to-power",
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Ascent_to_Power"
+  },
+  {
+    "name": "Mastodon Badlands",
+    "aliases": [
+      "The Mastodon Badlands"
+    ],
+    "act": 2,
+    "area_level": 21,
+    "zone_id": "G2_5_1",
+    "steps": [
+      {
+        "text": "По пути осмотри Effigy.",
+        "optional": true,
+        "reward": "Камень поддержки II",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Для открытия Well of Souls найди вход в Lightless Passage.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Lightless Passage"
+      },
+      {
+        "text": "Иди вдоль края зоны до прохода в The Bone Pits.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Bone Pits"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Lightless Passage",
+    "aliases": [
+      "The Lightless Passage"
+    ],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "Abyss_Intro",
+    "steps": [
+      {
+        "text": "Пройди тоннель до выхода в The Well of Souls.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Well of Souls"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Well_of_Souls"
+  },
+  {
+    "name": "The Well of Souls",
+    "aliases": [
+      "Well of Souls"
+    ],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "Abyss_Hub",
+    "steps": [
+      {
+        "text": "Воспользуйся The Well of Souls.",
+        "optional": true,
+        "reward": "Раскрытие осквернённых свойств",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Открой Waypoint и вернись в Mastodon Badlands.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Mastodon Badlands"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Well_of_Souls"
+  },
+  {
+    "name": "The Bone Pits",
+    "aliases": [
+      "Bone Pits"
+    ],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "G2_5_2",
+    "steps": [
+      {
+        "text": "У гиен найди Sun Clan Relic для алтаря в Valley of the Titans.",
+        "optional": true,
+        "reward": "Sun Clan Relic",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Для задания Farrow осмотри Runestones.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В Blackrib Pit победи Iktab и Ekbab.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Подбери Mastodon Tusks для рога.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan и передай бивни Zarka.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Keth",
+    "aliases": [],
+    "act": 2,
+    "area_level": 21,
+    "zone_id": "G2_4_1",
+    "steps": [
+      {
+        "text": "Собери Kabala Clan Relic со змей для алтаря в Valley of the Titans.",
+        "optional": true,
+        "reward": "Kabala Clan Relic",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Для задания Farrow осмотри Runestones.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Kabala, Constrictor Queen в Venom Pit. Подбери и прочитай Book of Specialisation.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "kabala",
+        "to": null
+      },
+      {
+        "text": "Проверь сундук в подземной комнате Keth.",
+        "optional": true,
+        "reward": "Магический амулет",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Найди проход в The Lost City.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Lost City"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "The Lost City",
+    "aliases": [
+      "Lost City"
+    ],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "G2_4_2",
+    "steps": [
+      {
+        "text": "По пути проверь редкий саркофаг или сундук в The Lost City.",
+        "optional": true,
+        "reward": "Камень духа",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Ищи спуск в Buried Shrines.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Buried Shrines"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Buried Shrines",
+    "aliases": [
+      "The Buried Shrines"
+    ],
+    "act": 2,
+    "area_level": 23,
+    "zone_id": "G2_4_3",
+    "steps": [
+      {
+        "text": "Проверь Elemental Offering, если нужны сопротивления.",
+        "optional": true,
+        "reward": "Кольцо",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В Heart of Keth победи Azarian, the Forsaken Son.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Поговори с Goddess of Water. Выполни ритуал огня и подбери Essence of Water.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan и передай эссенцию Zarka.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Valley of the Titans",
+    "aliases": [
+      "The Valley of the Titans"
+    ],
+    "act": 2,
+    "area_level": 21,
+    "zone_id": "G2_6",
+    "steps": [
+      {
+        "text": "Активируй три Ancient Seals в разных частях долины.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вставь Sun Clan Relic и Kabala Clan Relic в Relic Altar. Выбери бонус.",
+        "optional": true,
+        "reward": "+1 ячейка оберега и бонус на выбор",
+        "objective": "ancient-vows",
+        "to": null
+      },
+      {
+        "text": "У входа в долину пройди через Clasped Entry в The Titan Grotto.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Titan Grotto"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "The Titan Grotto",
+    "aliases": [
+      "Titan Grotto"
+    ],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "G2_7",
+    "steps": [
+      {
+        "text": "Осмотри огромный меч в The Titan Grotto.",
+        "optional": true,
+        "reward": "Lesser Iron Rune",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Найди Dais of Reckoning и победи Zalmarath, the Colossus.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Подбери Flame Ruby для рога.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan и отдай рубин Zarka.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Deshar",
+    "aliases": [],
+    "act": 2,
+    "area_level": 28,
+    "zone_id": "G2_8",
+    "steps": [
+      {
+        "text": "У тела под башней возьми Final Letter. Отдай письмо Shambrin в караване и прочитай книгу.",
+        "optional": true,
+        "reward": "+2 очка пассивок после сдачи",
+        "objective": "traditions-toll",
+        "to": null
+      },
+      {
+        "text": "Для задания Farrow осмотри Runestones.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Найди мощёную дорожку к Path of Mourning.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Path of Mourning"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "Path of Mourning",
+    "aliases": [
+      "The Path of Mourning"
+    ],
+    "act": 2,
+    "area_level": 29,
+    "zone_id": "G2_9_1",
+    "steps": [
+      {
+        "text": "По пути разбей редкую урну в Path of Mourning.",
+        "optional": true,
+        "reward": "Камень поддержки II",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пересекай мосты до входа в The Spires of Deshar.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Spires of Deshar"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "The Spires of Deshar",
+    "aliases": [
+      "Spires of Deshar"
+    ],
+    "act": 2,
+    "area_level": 30,
+    "zone_id": "G2_9_2",
+    "steps": [
+      {
+        "text": "Найди и активируй святилище Sisters of Garukhan.",
+        "optional": true,
+        "reward": "+10% к сопротивлению молнии",
+        "objective": "sisters-of-garukhan",
+        "to": null
+      },
+      {
+        "text": "Поднимись к вершине и победи Tor Gul, the Defiler.",
+        "optional": false,
+        "reward": "Камень умения 8-го уровня",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan. Сдай Final Letter, если он у тебя.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2"
+  },
+  {
+    "name": "The Dreadnought's Wake",
+    "aliases": [
+      "Dreadnought's Wake"
+    ],
+    "act": 2,
+    "area_level": 30,
+    "zone_id": "G2_11",
+    "steps": [
+      {
+        "text": "Если оказался здесь, вернись через Waypoint в The Ardura Caravan. На карте выбери Dreadnought.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Dreadnoughts_Wake"
+  },
+  {
+    "name": "Dreadnought",
+    "aliases": [
+      "The Dreadnought"
+    ],
+    "act": 2,
+    "area_level": 31,
+    "zone_id": "G2_12",
+    "steps": [
+      {
+        "text": "Пробейся через платформы к трону Jamanra.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Jamanra, the Abomination.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan и найди The Hooded One у святилища на северо-западе.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Trail_of_Corruption"
+  },
+  {
+    "name": "Skull of the Titan",
+    "aliases": [
+      "The Skull of the Titan"
+    ],
+    "act": 2,
+    "area_level": 28,
+    "zone_id": "ExpeditionSubArea_Kalguur_Act2",
+    "steps": [
+      {
+        "text": "Найди Runic Vault, призови Farrow и поговори с ней.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Изучи Runic Knowledge в хранилище.",
+        "optional": true,
+        "reward": "Новые формы рун",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Runeseeker"
+  },
+  {
+    "name": "Abyssal Depths",
+    "aliases": [],
+    "act": 2,
+    "area_level": 22,
+    "zone_id": "Abyss_Depths1",
+    "steps": [
+      {
+        "text": "Исследуй ответвление Abyssal Depths. После зачистки вернись к маршруту кампании.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/Abyssal_Depths"
+  },
+  {
+    "name": "Bandit Caravan",
+    "aliases": [],
+    "act": 2,
+    "area_level": 20,
+    "zone_id": "Conquerors_Caravan",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Bandit Caravan и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Drakkan, Faridun Dekhari.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Bandit Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Fortified Gate",
+    "aliases": [],
+    "act": 2,
+    "area_level": 23,
+    "zone_id": "Conquerors_FaridunGates",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Fortified Gate и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Vornas, the Fell Flame.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Gate Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Serpent Clan Stronghold",
+    "aliases": [],
+    "act": 2,
+    "area_level": 24,
+    "zone_id": "Conquerors_SerpentClan",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Serpent Clan Stronghold и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Elzarah, the Cobra Lord.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Serpent Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Taming_the_Serpents"
+  },
+  {
+    "name": "Sacred Temple",
+    "aliases": [],
+    "act": 2,
+    "area_level": 28,
+    "zone_id": "Conquerors_WaterTemple",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Sacred Temple и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Enemy Commander.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "После победы забери добычу из Reward Chests.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  },
+  {
+    "name": "Arid Reservoir",
+    "aliases": [],
+    "act": 2,
+    "area_level": 32,
+    "zone_id": "Conquerors_FaridunQimah",
+    "steps": [
+      {
+        "text": "Подготовь отряд к бою за Arid Reservoir и разбей войска противника.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Azmadi, the Faridun Prince.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Забери Reservoir Key и открой сокровищницу.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Varric в The Ardura Caravan.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Ardura Caravan"
+      }
+    ],
+    "source": "https://poe2db.tw/us/A_Call_to_Arms"
+  }
+]

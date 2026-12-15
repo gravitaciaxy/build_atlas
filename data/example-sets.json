@@ -1,0 +1,5 @@
+{
+  "dualMain": "Rarity: Magic\nScimitar\nQuality: 0\nItem Level: 17\nImplicits: 1\nGrants Skill: Parry\n22% increased Physical Damage",
+  "dualOff": "Rarity: Magic\nBroadsword\nQuality: 0\nItem Level: 17\nImplicits: 1\nGrants Skill: Parry\nAdds 2 to 4 Physical Damage",
+  "twoHand": "Rarity: Magic\nVampiric Longsword\nQuality: 0\nItem Level: 17\nImplicits: 1\nLeeches 10% of Physical Damage as Life\n25% increased Physical Damage"
+}

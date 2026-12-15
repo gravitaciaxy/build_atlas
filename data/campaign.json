@@ -1,0 +1,539 @@
+[
+  {
+    "id": "beira",
+    "act": 1,
+    "area": "Clearfell",
+    "objective": "Beira of the Rotten Pack",
+    "kind": "boss",
+    "reward": "+10% к сопротивлению холоду",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Победи Бейру и используй Head of the Winter Wolf.",
+    "sources": [
+      "https://poe2db.tw/us/Act_1",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "crowbell",
+    "act": 1,
+    "area": "Hunting Grounds",
+    "objective": "The Crowbell",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "После победы подбери и прочитай Book of Specialisation.",
+    "sources": [
+      "https://poe2db.tw/us/Act_1",
+      "https://www.poe2wiki.net/wiki/Book_of_Specialisation",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "king-in-the-mists",
+    "act": 1,
+    "area": "Freythorn",
+    "objective": "The King in the Mists",
+    "kind": "boss",
+    "reward": "+30 к духу",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Заверши три ритуала, затем победи босса у большого алтаря и используй Gembloom Skull.",
+    "sources": [
+      "https://poe2db.tw/us/Act_1",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "lost-lute",
+    "act": 1,
+    "area": "Ogham Farmlands",
+    "objective": "The Lost Lute",
+    "kind": "quest",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "В хижине найди Una's Lute. Верни лютню Уне в лагере и прочитай полученную книгу.",
+    "sources": [
+      "https://poe2db.tw/us/The_Lost_Lute",
+      "https://poe2db.tw/us/Act_1",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "finding-the-forge",
+    "act": 1,
+    "area": "Ogham Village",
+    "objective": "Finding the Forge",
+    "kind": "quest",
+    "reward": "Открывает верстак для разбора предметов",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Найди Smithing Tools в мастерской и отдай их Ренли в лагере.",
+    "sources": [
+      "https://poe2db.tw/us/Finding_the_Forge",
+      "https://poe2db.tw/us/Act_1",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "candlemass",
+    "act": 1,
+    "area": "Ogham Manor",
+    "objective": "Candlemass, the Living Rite",
+    "kind": "boss",
+    "reward": "+20 к максимуму здоровья",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "На первом этаже победи босса и используй Candlemass' Essence.",
+    "sources": [
+      "https://poe2db.tw/us/Act_1",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "ascent-to-power",
+    "act": 2,
+    "area": "Trial of the Sekhemas",
+    "objective": "Ascent to Power",
+    "kind": "quest",
+    "reward": "Выбор класса восхождения и 2 очка восхождения",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 2,
+    "condition": "Возьми Balbala's Barya у Балбалы в Traitor's Passage. Пройди первый этаж испытания и активируй алтарь, если ещё не получил первую пару очков.",
+    "sources": [
+      "https://poe2db.tw/us/Ascent_to_Power",
+      "https://poe2db.tw/us/Ascendancy_Points",
+      "https://poe2db.tw/us/Act_2"
+    ]
+  },
+  {
+    "id": "kabala",
+    "act": 2,
+    "area": "Keth",
+    "objective": "Kabala, Constrictor Queen",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "Победи Кабалу в Venom Pit и прочитай выпавшую Book of Specialisation.",
+    "sources": [
+      "https://poe2db.tw/us/Act_2",
+      "https://www.poe2wiki.net/wiki/Book_of_Specialisation",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "ancient-vows",
+    "act": 2,
+    "area": "Valley of the Titans",
+    "objective": "Ancient Vows",
+    "kind": "quest",
+    "reward": "+1 ячейка оберега и на выбор +30% к получаемым зарядам оберегов или +30% к длительности их действия",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Вставь Kabala Clan Relic и Sun Clan Relic в алтарь. Бонус можно сменить у алтаря.",
+    "sources": [
+      "https://poe2db.tw/us/Ancient_Vows",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "traditions-toll",
+    "act": 2,
+    "area": "Deshar",
+    "objective": "Tradition's Toll",
+    "kind": "quest",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "Осмотри тело у основания башни. Отнеси Final Letter Шамбрин в караван и прочитай полученную книгу.",
+    "sources": [
+      "https://poe2db.tw/us/Traditions_Toll",
+      "https://poe2db.tw/us/Act_2",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "sisters-of-garukhan",
+    "act": 2,
+    "area": "The Spires of Deshar",
+    "objective": "Sisters of Garukhan Shrine",
+    "kind": "event",
+    "reward": "+10% к сопротивлению молнии",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Активируй святилище сестёр Гарухан.",
+    "sources": [
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "mighty-silverfist",
+    "act": 3,
+    "area": "Jungle Ruins",
+    "objective": "Mighty Silverfist",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "Победи босса и прочитай выпавшую Book of Specialisation.",
+    "sources": [
+      "https://poe2db.tw/us/Act_3",
+      "https://www.poe2wiki.net/wiki/Book_of_Specialisation",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "slithering-dead",
+    "act": 3,
+    "area": "The Venom Crypts",
+    "objective": "The Slithering Dead",
+    "kind": "quest",
+    "reward": "На выбор +25% к порогу оглушения, +30% к порогу стихийных состояний или +25% к регенерации маны",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Отнеси Corpse-snake Venom Серви, выбери и выпей одно зелье.",
+    "sources": [
+      "https://poe2db.tw/us/The_Slithering_Dead",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "ignagduk",
+    "act": 3,
+    "area": "The Azak Bog",
+    "objective": "Ignagduk, the Bog Witch",
+    "kind": "boss",
+    "reward": "+30 к духу",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Победи ведьму и используй выпавший череп.",
+    "sources": [
+      "https://poe2db.tw/us/Act_3",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "blackjaw",
+    "act": 3,
+    "area": "Jiquani's Machinarium",
+    "objective": "Blackjaw, the Remnant",
+    "kind": "boss",
+    "reward": "+10% к сопротивлению огню",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Открой проход с помощью Small Soul Core. После победы используй The Flame Core.",
+    "sources": [
+      "https://poe2db.tw/us/Act_3",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "trials-of-chaos",
+    "act": 3,
+    "area": "The Trial of Chaos",
+    "objective": "The Trials of Chaos",
+    "kind": "quest",
+    "reward": "2 очка восхождения",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 2,
+    "condition": "Пройди испытание с Chimeral Inscribed Ultimatum. Если вторая пара уже получена в испытании Сехем, повторно она не выдаётся.",
+    "sources": [
+      "https://poe2db.tw/us/The_Trials_of_Chaos",
+      "https://poe2db.tw/us/Ascendancy_Points",
+      "https://poe2db.tw/us/Act_3"
+    ]
+  },
+  {
+    "id": "mektul",
+    "act": 3,
+    "area": "The Molten Vault",
+    "objective": "Mektul, the Forgemaster",
+    "kind": "boss",
+    "reward": "Открывает верстак для перековки предметов",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Победи босса и отдай The Hammer of Kamasa Освальду в лагере.",
+    "sources": [
+      "https://poe2db.tw/us/Treasures_of_Utzaal",
+      "https://poe2db.tw/us/Quest",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "blood-sacrifice",
+    "act": 3,
+    "area": "Aggorat",
+    "objective": "Blood Sacrifice",
+    "kind": "event",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "В прошлом найди Sacrificial Heart в Utzaal или Aggorat и принеси его в жертву на алтаре в Aggorat.",
+    "sources": [
+      "https://poe2db.tw/us/Act_3",
+      "https://poe2db.tw/us/Weapon_Set_Passive_Skill_Points",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "omniphobia",
+    "act": 4,
+    "area": "Journey's End",
+    "objective": "Omniphobia, Fear Manifest",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "В задании Dark Mists освободи Фрею после победы над Captain Hartlin. Победи Omniphobia и прочитай Mist-shrouded Tome от Туджена.",
+    "sources": [
+      "https://poe2db.tw/us/Dark_Mists",
+      "https://poe2db.tw/us/Act_4",
+      "https://poe2db.tw/us/Version_0.4.0",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "goddess-of-justice",
+    "act": 4,
+    "area": "Abandoned Prison",
+    "objective": "Goddess of Justice",
+    "kind": "event",
+    "reward": "Восстановление от флаконов +30% к здоровью или к мане на выбор",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Выбери благословение у статуи в часовне. Выбор можно изменить.",
+    "sources": [
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "silent-hall",
+    "act": 4,
+    "area": "Eye of Hinekora",
+    "objective": "The Silent Hall",
+    "kind": "event",
+    "reward": "+5% к максимуму маны",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Найди тайный зал у контрольной точки в конце локации и отдай дань уважения.",
+    "sources": [
+      "https://poe2db.tw/us/Act_4",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "tawhoa",
+    "act": 4,
+    "area": "Halls of the Dead",
+    "objective": "Tawhoa's Test",
+    "kind": "event",
+    "reward": "+5 к ловкости или +5% к сопротивлению молнии",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Пройди испытание, выбери и примени татуировку.",
+    "sources": [
+      "https://poe2db.tw/us/Act_4",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "tasalio",
+    "act": 4,
+    "area": "Halls of the Dead",
+    "objective": "Tasalio's Test",
+    "kind": "event",
+    "reward": "+5 к интеллекту или +5% к сопротивлению холоду",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Пройди испытание, выбери и примени татуировку.",
+    "sources": [
+      "https://poe2db.tw/us/Act_4",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "ngamahu",
+    "act": 4,
+    "area": "Halls of the Dead",
+    "objective": "Ngamahu's Test",
+    "kind": "event",
+    "reward": "+5 к силе или +5% к сопротивлению огню",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Пройди испытание, выбери и примени татуировку.",
+    "sources": [
+      "https://poe2db.tw/us/Act_4",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "yama",
+    "act": 4,
+    "area": "Halls of the Dead",
+    "objective": "Yama the White",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "Забери Silver Coin у Ямы. В Trial of the Ancestors получи у Навали Tattoo of Hinekora и примени её.",
+    "sources": [
+      "https://poe2db.tw/us/Trial_of_the_Ancestors",
+      "https://poe2db.tw/us/Act_4",
+      "https://poe2db.tw/us/Weapon_Set_Passive_Skill_Points",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "great-white-one",
+    "act": 4,
+    "area": "Whakapanu Island",
+    "objective": "Great White One",
+    "kind": "boss",
+    "reward": "На выбор +30% к броне, уклонению и энергощиту либо применение 15% брони к урону от стихий, рейтинг отклонения в размере 12% от уклонения и ускорение начала перезарядки энергощита на 12%",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Победи акулу и отнеси Shark Fin Каймане по заданию Tribal Medicine.",
+    "sources": [
+      "https://poe2db.tw/us/Act_4",
+      "https://poe2db.tw/us/Quest",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "restoring-the-supply",
+    "act": 5,
+    "area": "The Cisterns",
+    "objective": "Restoring the Supply",
+    "kind": "quest",
+    "reward": "+5% к максимуму здоровья",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Уничтожь гнёзда на водяном колесе и выпей Mysterious Vial, полученный у Elwynian в The Hideaway.",
+    "sources": [
+      "https://poe2db.tw/us/Act_5",
+      "https://poe2db.tw/us/Quest",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "thrax",
+    "act": 5,
+    "area": "The Grand Arena",
+    "objective": "Thrax, Cyclops of Trarthus",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "После победы забери Veronica. Заверши Dear Veronica у Cedrus или Elwynian и прочитай полученную книгу.",
+    "sources": [
+      "https://poe2db.tw/us/Dear_Veronica",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "blighted-revulsion",
+    "act": 5,
+    "area": "Blighted Crypt",
+    "objective": "Blighted Revulsion",
+    "kind": "boss",
+    "reward": "+40 к духу",
+    "passive_points": 0,
+    "weapon_set_points": 0,
+    "ascendancy_points": 0,
+    "condition": "Уничтожь Heart of the Blight, победи босса и используй Gemcrust Skull.",
+    "sources": [
+      "https://poe2db.tw/us/Quest",
+      "https://poe2db.tw/us/Act_5",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  },
+  {
+    "id": "armando",
+    "act": 5,
+    "area": "Den of Pleasure",
+    "objective": "Armando, the Showman",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "Победи Армандо и прочитай выпавшую Book of Specialisation.",
+    "sources": [
+      "https://poe2db.tw/us/Act_5",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "oriana",
+    "act": 6,
+    "area": "Oriana's Dream",
+    "objective": "Oriana, the Fractured",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "Победи Ориану в Church of the Fractured.",
+    "sources": [
+      "https://poe2db.tw/us/Act_6",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/"
+    ]
+  },
+  {
+    "id": "the-beast",
+    "act": 6,
+    "area": "Nexus of Nightmare",
+    "objective": "The Beast",
+    "kind": "boss",
+    "reward": "+2 очка пассивных умений для наборов оружия",
+    "passive_points": 2,
+    "weapon_set_points": 2,
+    "ascendancy_points": 0,
+    "condition": "После победы заверши задание у Дориани в The Ziggurat Refuge, чтобы получить последнюю пару очков.",
+    "sources": [
+      "https://poe2db.tw/us/The_Edge_of_Oblivion",
+      "https://poe2db.tw/us/Quest",
+      "https://conquestcapped.com/guides/path-of-exile-2/permanent-stats/",
+      "https://mobalytics.gg/poe-2/guides/0-5-campaign-checklist-stats-rewards-skillpoints-and-more"
+    ]
+  }
+]

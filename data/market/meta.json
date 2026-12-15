@@ -1,0 +1,41 @@
+[
+  {
+    "league": "Conquerors of Wraeclast",
+    "patch": "1.0",
+    "publisher": "9SKY",
+    "source": "https://ninthskygames.com/en/poe2/guides/poe2-1-0-most-played-builds",
+    "observed": "2026-12-12T17:00:00+00:00",
+    "retrieved": "2026-12-15",
+    "sample": 104459,
+    "shares": {
+      "Master at Arms": 15.2, "Infiltrator": 12.6, "Acolyte of Chayula": 8.2,
+      "Assassin": 7.8, "Infernalist": 6.3, "Knight": 5.7, "Deadeye": 5.1,
+      "Tactician": 3.0, "Lich": 2.6, "Martial Artist": 2.0
+    },
+    "skills": {
+      "main": {
+        "Charged Slash": 10138, "Freezing Trap": 9797, "Concussive Trap": 8296,
+        "Cyclone": 8077, "Bloodied Blade": 5918, "Ice Shot": 5586, "Snipe": 5091,
+        "Dart Traps": 4992, "Blade of Night": 4793, "Permafrost Bolts": 4723
+      },
+      "spirit": {
+        "Shroud": 32878, "Herald of Ice": 26828, "Herald of Ash": 17735,
+        "War Banner": 14363, "Herald of Blood": 13359
+      }
+    }
+  },
+  {
+    "league": "Conquerors of Wraeclast",
+    "patch": "1.0",
+    "publisher": "ARPG Meta",
+    "source": "https://arpgmeta.com/poe-2-builds-tier-list/",
+    "observed": "2026-12-14T00:55:00+00:00",
+    "retrieved": "2026-12-15",
+    "sample": 110551,
+    "shares": {
+      "Master at Arms": 17.68, "Infiltrator": 12.89, "Acolyte of Chayula": 10.40,
+      "Infernalist": 7.24, "Assassin": 7.03, "Deadeye": 6.99, "Knight": 4.80,
+      "Lich": 3.17, "Gemling Legionnaire": 3.03, "Tactician": 2.86
+    }
+  }
+]

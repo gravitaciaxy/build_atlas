@@ -1,0 +1,2139 @@
+[
+  {
+    "name": "Sandswept Marsh",
+    "aliases": [],
+    "act": 3,
+    "area_level": 33,
+    "zone_id": "G3_1",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Иди через болото в Ziggurat Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ziggurat Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Ziggurat Encampment",
+    "aliases": [],
+    "act": 3,
+    "area_level": null,
+    "zone_id": "G3_town",
+    "steps": [
+      {
+        "text": "Осмотри лагерь и поговори с Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Выйди из лагеря в Jungle Ruins.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Jungle Ruins"
+      },
+      {
+        "text": "Увидев закрытый канал, расспроси Servi о ядре.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Когда вода уйдёт, поговори с Alva и войди в The Drowned City.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Drowned City"
+      },
+      {
+        "text": "Покажи Alva идол и открой дверь в Temple of Kopec.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Temple of Kopec"
+      },
+      {
+        "text": "После ритуала пройди через Time Portal в прошлое и войди в Utzaal.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Utzaal"
+      },
+      {
+        "text": "После победы над Doryani поговори с ним и войди в Gateway.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Переживи Катаклизм и вернись через Gateway.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Поговори с Doryani и Alva. Отправляйся в Kingsmarch.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Jungle Ruins",
+    "aliases": [],
+    "act": 3,
+    "area_level": 34,
+    "zone_id": "G3_3",
+    "steps": [
+      {
+        "text": "Победи Mighty Silverfist и прочитай Book of Specialisation.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "mighty-silverfist",
+        "to": null
+      },
+      {
+        "text": "Зайди в The Venom Crypts за ядом для Servi.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Venom Crypts"
+      },
+      {
+        "text": "Найди Stone Altar у входа в канал. Позови Alva.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пока нет Large Soul Core, иди в Infested Barrens.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Infested Barrens"
+      },
+      {
+        "text": "Вернувшись с Large Soul Core, открой The Matlan Waterways у алтаря.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Matlan Waterways"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Jungle_Ruins"
+  },
+  {
+    "name": "The Venom Crypts",
+    "aliases": [
+      "Venom Crypts"
+    ],
+    "act": 3,
+    "area_level": 35,
+    "zone_id": "G3_4",
+    "steps": [
+      {
+        "text": "Обыщи тело и забери Corpse-snake Venom.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Отнеси яд в лагерь к Servi. Выбери и выпей одно зелье.",
+        "optional": true,
+        "reward": "Порог оглушения, состояний или регенерация маны",
+        "objective": "slithering-dead",
+        "to": null
+      },
+      {
+        "text": "Вернись в Jungle Ruins.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Jungle Ruins"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Slithering_Dead"
+  },
+  {
+    "name": "Infested Barrens",
+    "aliases": [],
+    "act": 3,
+    "area_level": 35,
+    "zone_id": "G3_2_1",
+    "steps": [
+      {
+        "text": "Пересеки пустоши и найди проход в Chimeral Wetlands.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Chimeral Wetlands"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Chimeral Wetlands",
+    "aliases": [],
+    "act": 3,
+    "area_level": 36,
+    "zone_id": "G3_5",
+    "steps": [
+      {
+        "text": "Победи Xyclucian, the Chimera.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Подбери Chimeral Inscribed Ultimatum и найди The Temple of Chaos.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Temple of Chaos"
+      },
+      {
+        "text": "Войди в Jiquani's Machinarium за ядром.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Jiquani's Machinarium"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "The Temple of Chaos",
+    "aliases": [
+      "Temple of Chaos"
+    ],
+    "act": 3,
+    "area_level": 38,
+    "zone_id": "G3_10_Airlock",
+    "steps": [
+      {
+        "text": "Помести Inscribed Ultimatum в Temple Offering.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Начни The Trial of Chaos.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Trial of Chaos"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Trials_of_Chaos"
+  },
+  {
+    "name": "The Trial of Chaos",
+    "aliases": [
+      "Trial of Chaos"
+    ],
+    "act": 3,
+    "area_level": 38,
+    "zone_id": "G3_10",
+    "steps": [
+      {
+        "text": "Пройди испытания Trialmaster.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Получи вторую пару очков, если ещё не взял её в Sekhemas.",
+        "optional": true,
+        "reward": "+2 очка восхождения",
+        "objective": "trials-of-chaos",
+        "to": null
+      },
+      {
+        "text": "Вернись в Chimeral Wetlands к проходу в Machinarium.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Chimeral Wetlands"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Trials_of_Chaos"
+  },
+  {
+    "name": "Jiquani's Machinarium",
+    "aliases": [
+      "Jiquani’s Machinarium"
+    ],
+    "act": 3,
+    "area_level": 37,
+    "zone_id": "G3_6_1",
+    "steps": [
+      {
+        "text": "Ищи Small Soul Core в боковых залах. Вставь ядро в Stone Altar.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дополнительным Small Soul Core открой зал Blackjaw.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Blackjaw и используй The Flame Core.",
+        "optional": true,
+        "reward": "+10% к сопротивлению огню",
+        "objective": "blackjaw",
+        "to": null
+      },
+      {
+        "text": "Открывай двери ядрами до прохода в Jiquani's Sanctum.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Jiquani's Sanctum"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Jiquani's Sanctum",
+    "aliases": [
+      "Jiquani’s Sanctum"
+    ],
+    "act": 3,
+    "area_level": 38,
+    "zone_id": "G3_6_2",
+    "steps": [
+      {
+        "text": "Позови Alva. Найди два Medium Soul Core.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Включи оба генератора и вернись к Alva.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Zicoatl и забери Large Soul Core.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Stone Altar в Jungle Ruins.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Jungle Ruins"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "The Matlan Waterways",
+    "aliases": [
+      "Matlan Waterways"
+    ],
+    "act": 3,
+    "area_level": 39,
+    "zone_id": "G3_2_2",
+    "steps": [
+      {
+        "text": "Вставай на плиты Pressure Plate, чтобы спускать воду.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В конце канала потяни Canal Lever, чтобы осушить город.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Зайди в The Azak Bog за духом.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Azak Bog"
+      },
+      {
+        "text": "Вернись к Alva в Ziggurat Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ziggurat Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Matlan_Waterways"
+  },
+  {
+    "name": "The Azak Bog",
+    "aliases": [
+      "Azak Bog"
+    ],
+    "act": 3,
+    "area_level": 40,
+    "zone_id": "G3_7",
+    "steps": [
+      {
+        "text": "Победи Ignagduk, the Bog Witch и используй её череп.",
+        "optional": true,
+        "reward": "+30 к духу",
+        "objective": "ignagduk",
+        "to": null
+      },
+      {
+        "text": "Если вода ещё не спущена, вернись в The Matlan Waterways.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Matlan Waterways"
+      },
+      {
+        "text": "После осушения города вернись к Alva в Ziggurat Encampment.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Ziggurat Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Azak_Bog"
+  },
+  {
+    "name": "The Drowned City",
+    "aliases": [
+      "Drowned City"
+    ],
+    "act": 3,
+    "area_level": 40,
+    "zone_id": "G3_8",
+    "steps": [
+      {
+        "text": "Позови Oswald и войди в The Molten Vault.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Molten Vault"
+      },
+      {
+        "text": "Найди дорогу к Apex of Filth за идолом.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Apex of Filth"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Treasures_of_Utzaal"
+  },
+  {
+    "name": "The Molten Vault",
+    "aliases": [
+      "Molten Vault"
+    ],
+    "act": 3,
+    "area_level": 41,
+    "zone_id": "G3_9",
+    "steps": [
+      {
+        "text": "Победи Mektul и забери The Hammer of Kamasa.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Передай молот Oswald в лагере.",
+        "optional": true,
+        "reward": "Верстак для перековки",
+        "objective": "mektul",
+        "to": null
+      },
+      {
+        "text": "Вернись в The Drowned City.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Drowned City"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Treasures_of_Utzaal"
+  },
+  {
+    "name": "Apex of Filth",
+    "aliases": [],
+    "act": 3,
+    "area_level": 41,
+    "zone_id": "G3_11",
+    "steps": [
+      {
+        "text": "Победи Queen of Filth. Забери Temple Door Idol.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Отнеси идол к Alva в Ziggurat Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ziggurat Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Temple of Kopec",
+    "aliases": [],
+    "act": 3,
+    "area_level": 42,
+    "zone_id": "G3_12",
+    "steps": [
+      {
+        "text": "Поднимись по храму и победи Ketzuli, High Priest of the Sun.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Позови Alva. Заверши ритуал и поговори с ней.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись на лифте в Ziggurat Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ziggurat Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Utzaal",
+    "aliases": [],
+    "act": 3,
+    "area_level": 43,
+    "zone_id": "G3_14",
+    "steps": [
+      {
+        "text": "Подбери Sacrificial Heart, если оно выпадет по пути.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Viper Napuatzi.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Иди в Aggorat за Alva.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Aggorat"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Aggorat",
+    "aliases": [],
+    "act": 3,
+    "area_level": 44,
+    "zone_id": "G3_16",
+    "steps": [
+      {
+        "text": "Если нет Sacrificial Heart, выбей его здесь или в Utzaal.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "На алтаре Blood Sacrifice принеси сердце в жертву кинжалом.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "blood-sacrifice",
+        "to": null
+      },
+      {
+        "text": "Ищи Doryani в The Black Chambers.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Black Chambers"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Act_3"
+  },
+  {
+    "name": "The Black Chambers",
+    "aliases": [
+      "Black Chambers"
+    ],
+    "act": 3,
+    "area_level": 45,
+    "zone_id": "G3_17",
+    "steps": [
+      {
+        "text": "Победи Doryani и его летающую конструкцию.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Doryani в Ziggurat Encampment.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ziggurat Encampment"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Legacy_of_the_Vaal"
+  },
+  {
+    "name": "Kingsmarch",
+    "aliases": [],
+    "act": 4,
+    "area_level": null,
+    "zone_id": "G4_town",
+    "steps": [
+      {
+        "text": "Поговори с Doryani и Alva. Возьми Boat Charter у Rog.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Отдай документ Makoru. Собери три Weapon Pieces в любом порядке.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "За частью из Singing Caverns плыви на Whakapanu Island.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Whakapanu Island"
+      },
+      {
+        "text": "За частью из Solitary Confinement плыви в Abandoned Prison.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Abandoned Prison"
+      },
+      {
+        "text": "Ещё одна часть на Shrike Island.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Shrike Island"
+      },
+      {
+        "text": "За заданием Dark Mists плыви в Kedge Bay.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Kedge Bay"
+      },
+      {
+        "text": "Чтобы спасти Matiki, начни с Isle of Kin.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Isle of Kin"
+      },
+      {
+        "text": "Спроси Farrow о задании The Runeseeker.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Отнеси четыре части карты Dannig. С Makoru плыви в Plunder's Point.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Plunder's Point"
+      },
+      {
+        "text": "С тремя частями поговори с Hooded One и плыви с Makoru в Arastas.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Arastas"
+      },
+      {
+        "text": "После The Excavation поговори с Rhodri и плыви в Ngakanu.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Ngakanu"
+      },
+      {
+        "text": "После Tavakai поговори с Hooded One и плыви с Makoru в Oriath Harbour.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Oriath Harbour"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Search"
+  },
+  {
+    "name": "Whakapanu Island",
+    "aliases": [],
+    "act": 4,
+    "area_level": 46,
+    "zone_id": "G4_3_1",
+    "steps": [
+      {
+        "text": "Забери Frayed Map Piece у Petrified Pirate.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Great White One и подбери Shark Fin.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Отдай плавник Kaimana в Ngakanu или Kingsmarch. Примени урок.",
+        "optional": true,
+        "reward": "Усиление защиты на выбор",
+        "objective": "great-white-one",
+        "to": null
+      },
+      {
+        "text": "Найди вход в Singing Caverns.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Singing Caverns"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Tribal_Medicine"
+  },
+  {
+    "name": "Singing Caverns",
+    "aliases": [],
+    "act": 4,
+    "area_level": 47,
+    "zone_id": "G4_3_2",
+    "steps": [
+      {
+        "text": "Победи Diamora, Song of Death.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дождись, пока Hooded One заберёт Weapon Piece.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Плыви за остальными частями или вернись в Kingsmarch.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Act_4"
+  },
+  {
+    "name": "Abandoned Prison",
+    "aliases": [],
+    "act": 4,
+    "area_level": 46,
+    "zone_id": "G4_5_1",
+    "steps": [
+      {
+        "text": "В часовне выбери благословение Goddess of Justice.",
+        "optional": true,
+        "reward": "Флаконы восстанавливают на 30% больше здоровья или маны",
+        "objective": "goddess-of-justice",
+        "to": null
+      },
+      {
+        "text": "Пройди через тюрьму в Solitary Confinement.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Solitary Confinement"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Abandoned_Prison"
+  },
+  {
+    "name": "Solitary Confinement",
+    "aliases": [],
+    "act": 4,
+    "area_level": 47,
+    "zone_id": "G4_5_2",
+    "steps": [
+      {
+        "text": "Открой Fortified Door и победи The Prisoner.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дождись, пока Hooded One заберёт Weapon Piece.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Плыви за остальными частями или вернись в Kingsmarch.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Abandoned_Prison"
+  },
+  {
+    "name": "Shrike Island",
+    "aliases": [],
+    "act": 4,
+    "area_level": 46,
+    "zone_id": "G4_7",
+    "steps": [
+      {
+        "text": "В Corpse Nest забери Ragged Map Piece.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Scourge of the Skies.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дождись, пока Hooded One заберёт Weapon Piece.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Плыви за остальными частями или вернись в Kingsmarch.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Shrike_Island"
+  },
+  {
+    "name": "Kedge Bay",
+    "aliases": [],
+    "act": 4,
+    "area_level": 46,
+    "zone_id": "G4_2_1",
+    "steps": [
+      {
+        "text": "Найди Ripped Map Piece в Dead Man's Chest.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "По заданию Dark Mists войди в Journey's End.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Journey's End"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Dark_Mists"
+  },
+  {
+    "name": "Journey's End",
+    "aliases": [
+      "Journey’s End"
+    ],
+    "act": 4,
+    "area_level": 47,
+    "zone_id": "G4_2_2",
+    "steps": [
+      {
+        "text": "Позови Tujen. Победи Captain Hartlin и забери Verisium Ingots.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "У Dannig в Kingsmarch обменяй слитки на Verisium Spikes.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      },
+      {
+        "text": "Вернись к Freya Hartlin. Освободи её и победи Omniphobia.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В Kingsmarch возьми у Tujen Mist-shrouded Tome и прочитай его.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "omniphobia",
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/Dark_Mists"
+  },
+  {
+    "name": "Isle of Kin",
+    "aliases": [],
+    "act": 4,
+    "area_level": 46,
+    "zone_id": "G4_1_1",
+    "steps": [
+      {
+        "text": "На берегу обыщи Flayed Sailor. Забери Torn Map Piece.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В поисках Matiki пройди в Volcanic Warrens.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Volcanic Warrens"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Land_of_the_Kin"
+  },
+  {
+    "name": "Volcanic Warrens",
+    "aliases": [],
+    "act": 4,
+    "area_level": 47,
+    "zone_id": "G4_1_2",
+    "steps": [
+      {
+        "text": "Победи Krutog, Lord of Kin.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Выпусти Matiki из клетки и поговори с ним.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Плыви к Eye of Hinekora.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Eye of Hinekora"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Trial_of_the_Ancestors"
+  },
+  {
+    "name": "Eye of Hinekora",
+    "aliases": [],
+    "act": 4,
+    "area_level": 46,
+    "zone_id": "G4_4_1",
+    "steps": [
+      {
+        "text": "Поговори с Matiki и загляни в Well of Passing.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пройди три испытания Tests of Mettle.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "На развилке найди The Silent Hall и отдай дань уважения Navali.",
+        "optional": true,
+        "reward": "+5% к максимуму маны",
+        "objective": "silent-hall",
+        "to": null
+      },
+      {
+        "text": "Вернись к развилке и пройди в Halls of the Dead.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Halls of the Dead"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Trial_of_the_Ancestors"
+  },
+  {
+    "name": "Halls of the Dead",
+    "aliases": [],
+    "act": 4,
+    "area_level": 47,
+    "zone_id": "G4_4_2",
+    "steps": [
+      {
+        "text": "Пройди испытание Tawhoa и примени татуировку.",
+        "optional": true,
+        "reward": "+5 ловкости или +5% сопротивления молнии",
+        "objective": "tawhoa",
+        "to": null
+      },
+      {
+        "text": "Пройди испытание Tasalio и примени татуировку.",
+        "optional": true,
+        "reward": "+5 интеллекта или +5% сопротивления холоду",
+        "objective": "tasalio",
+        "to": null
+      },
+      {
+        "text": "Пройди испытание Ngamahu и примени татуировку.",
+        "optional": true,
+        "reward": "+5 силы или +5% сопротивления огню",
+        "objective": "ngamahu",
+        "to": null
+      },
+      {
+        "text": "Победи Yama the White и подбери Silver Coin.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пройди через портал в Trial of the Ancestors.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Trial of the Ancestors"
+      },
+      {
+        "text": "За монету возьми у Navali Tattoo of Hinekora и примени её.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "yama",
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/Trial_of_the_Ancestors"
+  },
+  {
+    "name": "Trial of the Ancestors",
+    "aliases": [],
+    "act": 4,
+    "area_level": 51,
+    "zone_id": "G4_4_3",
+    "steps": [
+      {
+        "text": "Получи у Navali за Silver Coin татуировку Hinekora и примени её.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись на корабль или в Kingsmarch.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Trial_of_the_Ancestors"
+  },
+  {
+    "name": "Plunder's Point",
+    "aliases": [
+      "Plunder’s Point"
+    ],
+    "act": 4,
+    "area_level": 53,
+    "zone_id": "G4_13",
+    "steps": [
+      {
+        "text": "Позови Dannig и пройди экспедицию.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В Deserted Post позови Farrow и изучи изготовление рун.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись к Farrow в Kingsmarch и используй Verisium Anvil.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Runeseeker"
+  },
+  {
+    "name": "Arastas",
+    "aliases": [],
+    "act": 4,
+    "area_level": 52,
+    "zone_id": "G4_8b",
+    "steps": [
+      {
+        "text": "Расспроси Preacher и следуй за ним к церкви.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "У церкви Arastas разрушь силовое поле и отбей засаду.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Torvian, Hand of the Saviour.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Спустись в The Excavation.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Excavation"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Search"
+  },
+  {
+    "name": "The Excavation",
+    "aliases": [
+      "Excavation"
+    ],
+    "act": 4,
+    "area_level": 52,
+    "zone_id": "G4_10",
+    "steps": [
+      {
+        "text": "Найди Kanu. Победи Benedictus, First Herald of Utopia.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Войди в Excavated Site и дождись Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Поговори с Hooded One и вернись в Kingsmarch.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Search"
+  },
+  {
+    "name": "Ngakanu",
+    "aliases": [],
+    "act": 4,
+    "area_level": 53,
+    "zone_id": "G4_11_1b",
+    "steps": [
+      {
+        "text": "Если есть Shark Fin, отдай его Kaimana и примени урок.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Преследуй Tavakai до Heart of the Tribe.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Heart of the Tribe"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Search"
+  },
+  {
+    "name": "Heart of the Tribe",
+    "aliases": [],
+    "act": 4,
+    "area_level": 53,
+    "zone_id": "G4_11_2",
+    "steps": [
+      {
+        "text": "Победи Tavakai и дождись, пока Hooded One ему поможет.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в Kingsmarch к Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Kingsmarch"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Search"
+  },
+  {
+    "name": "Oriath Harbour",
+    "aliases": [],
+    "act": 5,
+    "area_level": 54,
+    "zone_id": "G5_1",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One и доберись до City Walls.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Освободи Cedrus и поговори с ним.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Odyg, the Watch Sergeant.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Пройди с Cedrus в The Hideaway.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Hideaway"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "The Hideaway",
+    "aliases": [
+      "Hideaway"
+    ],
+    "act": 5,
+    "area_level": null,
+    "zone_id": "G5_town",
+    "steps": [
+      {
+        "text": "Иди за Cedrus. Поговори с ним и с Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Расспроси Elwynian о колодце для Restoring the Supply.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Выйди в Slums of Theopolis.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Slums of Theopolis"
+      },
+      {
+        "text": "После ремонта колеса выпей Mysterious Vial от Elwynian.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "За Veronica получи книгу у Cedrus или Elwynian и прочитай её.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Slums of Theopolis",
+    "aliases": [],
+    "act": 5,
+    "area_level": 54,
+    "zone_id": "G5_2",
+    "steps": [
+      {
+        "text": "Найди в трущобах спуск в The Cisterns.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Cisterns"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "The Cisterns",
+    "aliases": [
+      "Cisterns"
+    ],
+    "act": 5,
+    "area_level": 55,
+    "zone_id": "G5_3_1",
+    "steps": [
+      {
+        "text": "Уничтожь Roach Nests на колесе Waterwheel.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В The Hideaway забери Mysterious Vial у Elwynian и выпей его.",
+        "optional": true,
+        "reward": "+5% к максимуму здоровья",
+        "objective": "restoring-the-supply",
+        "to": null
+      },
+      {
+        "text": "Победи The Vermin Lord.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Найди выход на Plaza of Patrons.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Plaza of Patrons"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Restoring_the_Supply"
+  },
+  {
+    "name": "Plaza of Patrons",
+    "aliases": [],
+    "act": 5,
+    "area_level": 55,
+    "zone_id": "G5_5",
+    "steps": [
+      {
+        "text": "Позови Cedrus и найди The Grand Arena для задания Dear Veronica.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Grand Arena"
+      },
+      {
+        "text": "Продолжай путь в Eternal Pantheon.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Eternal Pantheon"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Dear_Veronica"
+  },
+  {
+    "name": "The Grand Arena",
+    "aliases": [
+      "Grand Arena"
+    ],
+    "act": 5,
+    "area_level": 56,
+    "zone_id": "G5_6",
+    "steps": [
+      {
+        "text": "Победи Thrax, Cyclops of Trarthus. Подбери Veronica.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в The Hideaway и поговори с Cedrus или Elwynian.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Hideaway"
+      },
+      {
+        "text": "Забери и прочитай Book of Specialisation.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "thrax",
+        "to": null
+      },
+      {
+        "text": "Вернись на Plaza of Patrons.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Plaza of Patrons"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Dear_Veronica"
+  },
+  {
+    "name": "Eternal Pantheon",
+    "aliases": [],
+    "act": 5,
+    "area_level": 56,
+    "zone_id": "G5_7",
+    "steps": [
+      {
+        "text": "Найди Temple of Innocence. Позови Cedrus и Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Следуй за ними и поговори с Innocence.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Спустись в The Hallowed Tombs.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Hallowed Tombs"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "The Hallowed Tombs",
+    "aliases": [
+      "Hallowed Tombs"
+    ],
+    "act": 5,
+    "area_level": 56,
+    "zone_id": "G5_8_1",
+    "steps": [
+      {
+        "text": "Зайди в Blighted Crypt за духом.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Blighted Crypt"
+      },
+      {
+        "text": "Найди проход в Gardens of Cecilia.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Gardens of Cecilia"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Blighted Crypt",
+    "aliases": [],
+    "act": 5,
+    "area_level": 58,
+    "zone_id": "G5_8_2",
+    "steps": [
+      {
+        "text": "Позови Elwynian и найди Heart of the Blight.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Уничтожь Heart of the Blight и отбей волны монстров.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Blighted Revulsion и используй Gemcrust Skull.",
+        "optional": true,
+        "reward": "+40 к духу",
+        "objective": "blighted-revulsion",
+        "to": null
+      },
+      {
+        "text": "Вернись в The Hallowed Tombs.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Hallowed Tombs"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Blighted"
+  },
+  {
+    "name": "Gardens of Cecilia",
+    "aliases": [],
+    "act": 5,
+    "area_level": 57,
+    "zone_id": "G5_9",
+    "steps": [
+      {
+        "text": "Пересеки сады и найди выход в Fallen Estates.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Fallen Estates"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Fallen Estates",
+    "aliases": [],
+    "act": 5,
+    "area_level": 57,
+    "zone_id": "G5_10",
+    "steps": [
+      {
+        "text": "Если найдёшь вход в Den of Pleasure, зайди за книгой.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Den of Pleasure"
+      },
+      {
+        "text": "У ворот позови Cedrus и Elwynian. Поговори с Cedrus.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Войди в Estate of the High Templar.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Estate of the High Templar"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Estate of the High Templar",
+    "aliases": [],
+    "act": 5,
+    "area_level": 58,
+    "zone_id": "G5_11",
+    "steps": [
+      {
+        "text": "Поговори с Elwynian. Обыщи поместье и собери четыре бюста.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "В Dining Room расставь бюсты по постаментам.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Siro, the Tortured Beast.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Спустись в The Undercroft.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Undercroft"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "The Undercroft",
+    "aliases": [
+      "Undercroft"
+    ],
+    "act": 5,
+    "area_level": 58,
+    "zone_id": "G5_12",
+    "steps": [
+      {
+        "text": "Если ещё нет книги от Armando, загляни в Den of Pleasure.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Den of Pleasure"
+      },
+      {
+        "text": "Найди выход в Cradle of the Nine.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Cradle of the Nine"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Den of Pleasure",
+    "aliases": [],
+    "act": 5,
+    "area_level": 59,
+    "zone_id": "G5_4",
+    "steps": [
+      {
+        "text": "Победи Armando, the Showman и прочитай Book of Specialisation.",
+        "optional": true,
+        "reward": "+2 очка пассивок",
+        "objective": "armando",
+        "to": null
+      },
+      {
+        "text": "Если ещё не прошёл поместье, вернись в Fallen Estates.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "Fallen Estates"
+      },
+      {
+        "text": "Если уже победил Siro, вернись в The Undercroft.",
+        "optional": true,
+        "reward": "",
+        "objective": null,
+        "to": "The Undercroft"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Pleasure_and_Pain"
+  },
+  {
+    "name": "Cradle of the Nine",
+    "aliases": [],
+    "act": 5,
+    "area_level": 59,
+    "zone_id": "G5_13",
+    "steps": [
+      {
+        "text": "Позови Cedrus и посмотри Choosing Ceremony.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "У саркофага поговори с Essie. Победи Paulius, Protector of the Nine.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Осмотри Ancient Sarcophagus и поговори с Innocence.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дождись Transference. Поговори с Hooded One и Innocence.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Войди в The Procession Hall.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Procession Hall"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "The Procession Hall",
+    "aliases": [
+      "Procession Hall"
+    ],
+    "act": 5,
+    "area_level": 59,
+    "zone_id": "G5_14",
+    "steps": [
+      {
+        "text": "Победи Nero, Pontifex of Utopia.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Найди выход на Noble Terraces.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Noble Terraces"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Noble Terraces",
+    "aliases": [],
+    "act": 5,
+    "area_level": 60,
+    "zone_id": "G5_15",
+    "steps": [
+      {
+        "text": "Найди Sea Gate и выслушай Lumerius.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Magnus, Gavel of the Saviour.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Открой Sea Gate рычагом и выйди на Square of the Saviour.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Square of the Saviour"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "Square of the Saviour",
+    "aliases": [],
+    "act": 5,
+    "area_level": 60,
+    "zone_id": "G5_16",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One и подойди к The Beast.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Lumerius, the Saviour. Дождись сцены с Oriana.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Перейди в All That Remains.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "All That Remains"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Siege_of_Oriath"
+  },
+  {
+    "name": "All That Remains",
+    "aliases": [],
+    "act": 6,
+    "area_level": null,
+    "zone_id": "G6_town",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Войди в Corrupted Expanse.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Corrupted Expanse"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Edge_of_Oblivion"
+  },
+  {
+    "name": "Corrupted Expanse",
+    "aliases": [],
+    "act": 6,
+    "area_level": 61,
+    "zone_id": "G6_1",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One. Пройди три сна в любом порядке.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Освободи Asala в Asala's Dream.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Asala's Dream"
+      },
+      {
+        "text": "Освободи Doryani в Doryani's Dream.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Doryani's Dream"
+      },
+      {
+        "text": "Освободи Tavakai в Tavakai's Dream.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Tavakai's Dream"
+      },
+      {
+        "text": "После трёх спасений поговори с Hooded One и войди в Oriana's Dream.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Oriana's Dream"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Edge_of_Oblivion"
+  },
+  {
+    "name": "Asala's Dream",
+    "aliases": [
+      "Asala’s Dream"
+    ],
+    "act": 6,
+    "area_level": 61,
+    "zone_id": "G6_2",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One. Победи Asala, the Divine Sekhema.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Открой кокон и поговори с Asala.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в Corrupted Expanse.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Corrupted Expanse"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Saving_the_Sekhema"
+  },
+  {
+    "name": "Doryani's Dream",
+    "aliases": [
+      "Doryani’s Dream"
+    ],
+    "act": 6,
+    "area_level": 61,
+    "zone_id": "G6_3",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One. Победи Doryani, the Prodigium.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Открой кокон и поговори с Doryani.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в Corrupted Expanse.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Corrupted Expanse"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Saving_the_Thaumaturge"
+  },
+  {
+    "name": "Tavakai's Dream",
+    "aliases": [
+      "Tavakai’s Dream"
+    ],
+    "act": 6,
+    "area_level": 61,
+    "zone_id": "G6_4",
+    "steps": [
+      {
+        "text": "Поговори с Hooded One. Победи Tavakai, the Ngakuramakoi.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Открой кокон и поговори с Tavakai.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вернись в Corrupted Expanse.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Corrupted Expanse"
+      }
+    ],
+    "source": "https://poe2db.tw/us/Saving_the_Chieftain"
+  },
+  {
+    "name": "Oriana's Dream",
+    "aliases": [
+      "Oriana’s Dream"
+    ],
+    "act": 6,
+    "area_level": 63,
+    "zone_id": "G6_5",
+    "steps": [
+      {
+        "text": "Найди Oriana в Church of the Fractured и выслушай её.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Победи Oriana, the Fractured.",
+        "optional": false,
+        "reward": "+2 очка пассивок",
+        "objective": "oriana",
+        "to": null
+      },
+      {
+        "text": "Войди в Domain of the Beast.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Domain of the Beast"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Edge_of_Oblivion"
+  },
+  {
+    "name": "Domain of the Beast",
+    "aliases": [],
+    "act": 6,
+    "area_level": 64,
+    "zone_id": "G6_6_1",
+    "steps": [
+      {
+        "text": "По следам The Beast пройди в Nexus of Nightmare.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "Nexus of Nightmare"
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Edge_of_Oblivion"
+  },
+  {
+    "name": "Nexus of Nightmare",
+    "aliases": [],
+    "act": 6,
+    "area_level": 64,
+    "zone_id": "G6_6_2",
+    "steps": [
+      {
+        "text": "Найди и победи The Beast.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Дождись сцены с Hooded One и поговори с Doryani.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Через карту мира переместись в The Ziggurat Refuge.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": "The Ziggurat Refuge"
+      },
+      {
+        "text": "В убежище возьми у Doryani Book of Specialisation и прочитай её.",
+        "optional": false,
+        "reward": "+2 очка пассивок",
+        "objective": "the-beast",
+        "to": null
+      }
+    ],
+    "source": "https://poe2db.tw/us/The_Edge_of_Oblivion"
+  },
+  {
+    "name": "The Ziggurat Refuge",
+    "aliases": [
+      "Ziggurat Refuge"
+    ],
+    "act": 6,
+    "area_level": null,
+    "zone_id": null,
+    "steps": [
+      {
+        "text": "Забери у Doryani книгу и Waystone. Прочитай книгу.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      },
+      {
+        "text": "Вставь Waystone в Map Device, чтобы открыть первую карту.",
+        "optional": false,
+        "reward": "",
+        "objective": null,
+        "to": null
+      }
+    ],
+    "source": "https://www.pathofexile2guide.com/campaign-walkthrough/"
+  }
+]

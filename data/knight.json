@@ -1,0 +1,47 @@
+{
+  "name": "[1.0] Duelist Levelling Build",
+  "author": "madarapoe",
+  "source": "https://mobalytics.gg/poe-2/profile/bold-shadow-3njee3/builds/34619ce4-84f4-4332-8b09-b52b3d1da37b?ws-ngf5-f7d82102-7e77-4a44-ad24-33b67e8ae7bf=activeVariantId%2C1",
+  "original": "https://mobalytics.gg/poe-2/profile/bold-shadow-3njee3/builds/34619ce4-84f4-4332-8b09-b52b3d1da37b#4b46748c-2c9b-4cb5-b49e-7d4dddb609b6-equipment-0",
+  "updated": "2026-12-13",
+  "act": 2,
+  "from_level": 16,
+  "to_level": 28,
+  "review_interval": [
+    5,
+    10
+  ],
+  "vendor_regex": "\"!(uiv)\" \"sword|mov|[egdl] da.* to a\"",
+  "groups": [
+    [
+      "Bloodied Blade",
+      "Rapid Attacks I",
+      "Rage I"
+    ],
+    [
+      "Charged Slash",
+      "Elemental Armament I",
+      "Lightning Attunement",
+      "Rapid Attacks I"
+    ],
+    [
+      "War Banner",
+      "Prolonged Duration I",
+      "Magnified Area I"
+    ],
+    [
+      "Cyclone",
+      "Burgeon I",
+      "Close Combat I"
+    ],
+    [
+      "Intimidate",
+      "Tireless",
+      "Infernal Empowerment"
+    ],
+    [
+      "Pounce",
+      "Cooldown Recovery I"
+    ]
+  ]
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "author": "Cliptis",
+    "target": "Knight",
+    "source": "https://mobalytics.gg/poe-2/profile/cliptis/builds/1-0-league-start-duelist-leveling",
+    "retrieved": "2026-12-15",
+    "stages": [
+      {
+        "title": "Начало кампании",
+        "groups": [
+          ["Bloodied Blade", "Rapid Attacks I", "Rage I"],
+          ["Charged Slash", "Lightning Attunement", "Elemental Armament I"],
+          ["Intimidate", "Tireless"],
+          ["War Banner", "Prolonged Duration I"]
+        ]
+      },
+      {
+        "title": "Акт 3 · основные комбинации",
+        "groups": [["Bloodied Blade"], ["Charged Slash"], ["War Banner"], ["Cyclone"], ["Blood Rage"], ["Gladiator's Prowess"]]
+      }
+    ]
+  },
+  {
+    "author": "Big Ducks",
+    "target": "Knight",
+    "source": "https://mobalytics.gg/poe-2/builds/bigducks-duelist-cyclone",
+    "retrieved": "2026-12-15",
+    "stages": [
+      {
+        "title": "До покупки Greentusk",
+        "groups": [["Charged Slash"]]
+      },
+      {
+        "title": "После покупки · обычные группы врагов",
+        "groups": [["Engage"], ["Gladiator's Prowess"], ["Cyclone"]],
+        "items": [["Greentusk", "Sanctuary Sword"]]
+      }
+    ]
+  },
+  {
+    "author": "Ronarray",
+    "target": "Master at Arms",
+    "source": "https://mobalytics.gg/poe-2/builds/cyclone-duelist-build-leveling-starter?ws-ngf5-f7d82102-7e77-4a44-ad24-33b67e8ae7bf=activeVariantId%2Cdefault-variant",
+    "retrieved": "2026-12-15",
+    "stages": [
+      {
+        "title": "Ранняя прокачка",
+        "groups": [["Bloodied Blade"], ["Charged Slash"]]
+      },
+      {
+        "title": "Переход на Cyclone · вариант с одним Greentusk",
+        "groups": [["Engage"], ["Gladiator's Prowess"], ["Cyclone", "Ancestral Call I"]],
+        "items": [["Greentusk", "Sanctuary Sword"], ["Wake of Destruction", "Secured Leggings"]]
+      }
+    ]
+  }
+]

@@ -1,0 +1,540 @@
+"""Isolated Windows worker for fixed calculations against the pinned PoB2 engine."""
+
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+_POB = Path(__file__).resolve().parents[1] / ".cache" / "pob"
+_DLL = _POB / "runtime" / "lua51.dll"
+_SHA256 = "b11ad41b03d7aabe379fc38c1a490cfc53d7ab7d4d99c5bfadbbb27c09883e29"
+_BOOT = b"""
+arg = {}
+package.path = './?.lua;../runtime/lua/?.lua;../runtime/lua/?/init.lua'
+package.cpath = ''
+package.preload['lua-utf8'] = open_utf8
+open_utf8 = nil
+-- Ignore local profile settings, including any previous build or account.
+local open = io.open
+io.open = function(path, mode)
+    if path:match("Settings%.xml$") then return nil end
+    return open(path, mode)
+end
+dofile('HeadlessWrapper.lua')
+assert(newBuild, 'PoB initialization failed')
+"""
+_BASELINES = _BOOT + b"""
+local requested = ...
+local first = requested == 0 and 1 or requested
+local last = requested == 0 and 100 or requested
+newBuild()
+build.characterLevelAutoMode = false
+build.characterLevel = first
+-- PoB checks the campaign reward boxes even on a new level-one character.
+for key in pairs(build.configTab.input) do
+    if key:match("^quest") then build.configTab.input[key] = false end
+end
+build.configTab:BuildModList()
+local results = {}
+for id, class in pairs(build.spec.tree.classes) do
+    build.spec:SelectClass(id)
+    local rows = {}
+    for level = first, last do
+        build.characterLevel = level
+        build.configTab:UpdateLevel()
+        local stats = build.calcsTab.calcs.buildOutput(build, "MAIN").player.output
+        assert(stats.Life and stats.Str and stats.Dex and stats.Int, class.name)
+        rows[#rows + 1] = {Life=stats.Life, Str=stats.Str, Dex=stats.Dex, Int=stats.Int}
+    end
+    results[class.name] = rows
+end
+return require('dkjson').encode(results)
+"""
+
+_EQUIPMENT = _BOOT + b"""
+local json = require('dkjson')
+-- No profile, saved builds or external downloads are needed for this calculation.
+io.open = function() return nil end
+local fields = {
+    'Life', 'LifeUnreserved', 'Mana', 'ManaUnreserved', 'EnergyShield', 'Armour',
+    'Evasion', 'Spirit', 'SpiritUnreserved', 'BlockChance', 'EvadeChance',
+    'Str', 'Dex', 'Int', 'ReqStr', 'ReqDex', 'ReqInt', 'FireResist', 'ColdResist',
+    'LightningResist', 'ChaosResist', 'FireResistOverCap', 'ColdResistOverCap',
+    'LightningResistOverCap', 'ChaosResistOverCap', 'TotalDPS', 'CombinedDPS',
+    'FullDPS', 'TotalDot', 'AverageDamage', 'AverageHit', 'CritChance', 'CritMultiplier',
+    'HitChance', 'Speed', 'ManaCost', 'ManaCostPerSecond', 'ManaRegen', 'LifeRegen',
+    'TotalEHP', 'PhysicalMaximumHitTaken', 'FireMaximumHitTaken', 'ColdMaximumHitTaken',
+    'LightningMaximumHitTaken', 'ChaosMaximumHitTaken', 'EffectiveMovementSpeedMod',
+}
+-- Item:BuildModList skips the whole line if the parser leaves any 'extra'
+-- text, even when it recognized part of the modifier. Match its variant check.
+local function checkMods(item, slotName, unsupported)
+    for _, lines in ipairs({item.buffModLines, item.enchantModLines, item.runeModLines,
+                            item.implicitModLines, item.explicitModLines}) do
+        for _, line in ipairs(lines) do
+            if line.extra and not line.disabled and item:GetModLineVariantCount(line) > 0 then
+                table.insert(unsupported, {
+                    slot=slotName, line=line.line, partial=#line.modList > 0,
+                })
+            end
+        end
+    end
+end
+-- Export operands at the boundary between PoB's modifier engine and its final
+-- aggregation. Python recomputes pools and per-hand hit DPS from these values.
+local function operands(player)
+    local db, out, skill = player.modDB, player.output, player.mainSkill
+    local pools, hits = {}, {}
+    for _, key in ipairs({'Life', 'Mana', 'Spirit'}) do
+        pools[key] = {
+            base=db:Sum('BASE', nil, key), extra=db:Sum('BASE', nil, 'Extra'..key),
+            total=db:Sum('BASE', nil, key..'Total'), inc=db:Sum('INC', nil, key),
+            more=db:More(nil, key), override=db:Override(nil, key),
+            converted=db:Sum('BASE', nil, key..'ConvertToEnergyShield',
+                             key..'ConvertToArmour', key..'ConvertToEvasion'),
+        }
+    end
+    local function hit(row)
+        if not row or not row.AverageDamage then return end
+        local components = {}
+        for _, name in ipairs({'Physical','Lightning','Cold','Fire','Chaos'}) do
+            components[name] = {ordinary=row[name..'HitAverage'], critical=row[name..'CritAverage']}
+        end
+        hits[#hits+1] = {
+            components=components, crit=row.CritChance, hit=row.HitChance,
+            mult=row.DpsMultiplier, averageHit=row.AverageHit,
+        }
+    end
+    local flags = skill.activeEffect.statSet.skillFlags
+    if flags.attack then
+        hit(out.MainHand)
+        hit(out.OffHand)
+    else
+        hit(out)
+    end
+    return {
+        pools=pools, chaosInoculation=out.ChaosInoculation, hands=hits,
+        speed=out.HitSpeed or out.Speed, quantity=out.QuantityMultiplier or 1,
+        fakeHit=flags.fakeHit, combined=skill.skillData.combinesHitsWhenDualWielding,
+    }
+end
+local function snapshot(warnings)
+    local tab = build.itemsTab
+    local env = build.calcsTab.mainEnv
+    local skill = env.player.mainSkill
+    local stats = {}
+    for _, key in ipairs(fields) do
+        local value = env.player.output[key]
+        if type(value) == 'number' and math.abs(value) < math.huge then
+            stats[key] = value
+        end
+    end
+    local items = setmetatable({}, {__jsontype='object'})
+    local weaponTypes = setmetatable({}, {__jsontype='object'})
+    local selected, allocated = setmetatable({}, {__jsontype='object'}), {}
+    for id in pairs(build.spec.allocNodes) do allocated[#allocated+1] = id end
+    local unsupported = {}
+    local current, required = tab.activeItemSet.weaponSet, 0
+    for key, control in pairs(tab.slots) do
+        local equip = tab.items[control.selItemId]
+        if equip and not control.nodeId and (not control.weaponSet or control.weaponSet == current) then
+            local slotName = baseWeaponSlotName(key)
+            selected[key] = control.selItemId
+            items[slotName] = equip.name or equip.baseName
+            if slotName == 'Weapon 1' or slotName == 'Weapon 2' then
+                weaponTypes[slotName] = equip.base.type
+            end
+            required = math.max(required, equip.requirements.level or 0)
+            checkMods(equip, slotName, unsupported)
+        end
+    end
+    for _, warning in ipairs(build.controls.warnings.lines) do
+        if type(warning) == 'string' then
+            table.insert(warnings, (warning:gsub('%^x%x%x%x%x%x%x', ''):gsub('%^%d', '')))
+        end
+    end
+    if skill.disableReason then table.insert(warnings, skill.disableReason) end
+    local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
+    return {
+        stats=stats, items=items, unsupported=unsupported, skill=skill.activeEffect.grantedEffect.name,
+        allocated=allocated, selected=selected, skillId=skill.activeEffect.grantedEffect.id,
+        weaponTypes=weaponTypes, mainGroup=build.mainSocketGroup,
+        groupSkill=group and group.mainActiveSkill or 1,
+        requiredLevel=required, disabled=skill.disableReason or false, operands=operands(env.player),
+        className=build.spec.curClassName, level=build.characterLevel, weaponSet=current,
+        enemyLevel=env.enemyLevel, enemy=build.configTab.input.enemyIsBoss,
+        showAverage=skill.activeEffect.statSet.skillFlags.showAverage or false,
+        ascendancy=build.spec.curAscendClassId ~= 0 and build.spec.curAscendClassName or '',
+    }
+end
+local function loadOriginal(xml)
+    wipeGlobalCache()
+    loadBuildFromXML(xml, 'Local calculator')
+    return not __mainObject__.promptMsg and build.spec and build.targetVersion == liveTargetVersion
+end
+-- Main hand must be selected before the off-hand slot is validated.
+local function equip(swaps, layout)
+    local tab = build.itemsTab
+    local ids = {}
+    local protected = {}
+    local off = weaponSetSlotName('Weapon 2', tab.activeItemSet.weaponSet)
+    if layout then
+        local main = weaponSetSlotName('Weapon 1', tab.activeItemSet.weaponSet)
+        if not tab.slots[main] or not tab.slots[off] then return 'slot' end
+        -- Replace the entire active pair in this disposable copy. In particular,
+        -- do not depend on PopulateSlots to drop the previous second item.
+        for key, control in pairs(tab.slots) do
+            if key ~= main and key ~= off and (control.selItemId or 0) > 0 then
+                protected[key] = control.selItemId
+            end
+        end
+        tab.slots[off]:SetSelItemId(0)
+        tab.slots[main]:SetSelItemId(0)
+    end
+    for _, swap in ipairs(swaps) do
+        local item = new('Item'):Item(swap.item)
+        if not item.base then return 'item' end
+        if layout and item.base.type ~= swap.expectedType then return swap.role end
+        local target = weaponSetSlotName(swap.slot, tab.activeItemSet.weaponSet)
+        if not tab.slots[target] or not tab:IsItemValidForSlot(item, target) then
+            return 'slot'
+        end
+        tab:AddItem(item, true)
+        tab.slots[target]:SetSelItemId(item.id)
+        ids[target] = item.id
+    end
+    tab:PopulateSlots()
+    wipeGlobalCache()
+    build.calcsTab:BuildOutput(true)
+    build:RefreshStatList()
+    for key, id in pairs(ids) do
+        if tab.slots[key].selItemId ~= id or not tab:IsItemValidForSlot(tab.items[id], key) then
+            return 'slot'
+        end
+    end
+    if layout == 'twoHand' and tab.slots[off].selItemId ~= 0 then return 'occupied' end
+    for key, id in pairs(protected) do
+        if not tab.slots[key] or tab.slots[key].selItemId ~= id then return 'lost' end
+    end
+end
+"""
+
+_CHARACTER = _EQUIPMENT + b"""
+-- Data only, no calls to the account, profile or download controls.
+local raw = ...
+local character = assert(json.decode(raw))
+newBuild()
+local tree = build.spec.tree
+if not (tree.classNameMap[character.class] or tree.ascendNameMap[character.class]
+        or tree.internalAscendNameMap[character.class]) then
+    return json.encode({error='class'})
+end
+local notices = {}
+main.OpenMessagePopup = function(_, title, message)
+    if title == 'Unrecognised Gems' then table.insert(notices, message) end
+end
+local tab = build.importTab
+tab.controls.charImportItemsIgnoreWeaponSwap.state = false
+for _, jewel in ipairs(character.jewels) do
+    if jewel.inventoryId == 'PassiveJewels' and not build.latestTree.jewelSlots[jewel.x + 1] then
+        return json.encode({error='jewel'})
+    end
+end
+tab:ImportPassiveTreeAndJewels(character)
+-- Some game versions send quest flags in hashes instead of quest_stats.
+-- Use PoB's own switches (never add a second copy as a custom modifier).
+local config = build.configTab
+local rewards, unresolvedRewards = {}, {}
+local spirit = {["King In The Mists"]=true, Ignagduk=true, Lythara=true}
+local flags = character.questFlags
+local exactSpirit = flags["King In The Mists"] or flags.Ignagduk or flags.Lythara
+for _, quest in ipairs(data.questRewards) do
+    local info = quest.Info
+    if quest.useConfig and (flags[info] or (exactSpirit and spirit[info])) then
+        local key = "quest" .. quest.Description .. quest.Area .. info
+        if quest.Stat then
+            config.input[key] = flags[info] == true
+        end
+        if flags[info] and config.input[key] and config.input[key] ~= "None" then
+            rewards[info] = config.input[key]
+        end
+    end
+end
+for info in pairs(flags) do
+    if not rewards[info] then unresolvedRewards[#unresolvedRewards+1] = info end
+end
+-- Build.lua reports "Act N", whereas the upstream importer only recognises
+-- numeric acts. Do not apply a level 82 Pinnacle encounter to a campaign hero.
+local act = tonumber(tostring(build.Act):match("^Act (%d+)$"))
+if act and act >= 1 and act <= 6 and character.level < build.acts[build.maxActs].level then
+    config.input.resistancePenalty = -10 * (act - 1)
+    config.input.enemyIsBoss = "None"
+    config.input.enemyLevel = character.level
+else
+    act = nil
+end
+if next(flags) or act then
+    config:BuildModList()
+    config:UpdateControls()
+    config.modFlag = true
+end
+tab:ImportItemsAndSkills(character)
+wipeGlobalCache()
+build.calcsTab:BuildOutput(true)
+build:RefreshStatList()
+local warnings, imported, groups, unresolved = {}, {}, {}, {}
+for key, override in pairs(character.passives.skill_overrides) do
+    local node = build.spec.nodes[tonumber(key)]
+    if not node or node.dn ~= override.name then unresolved[#unresolved+1] = key end
+end
+for _, slot in pairs(build.itemsTab.slots) do
+    local equip = build.itemsTab.items[slot.selItemId]
+    if equip and equip.uniqueID then imported[equip.uniqueID] = slot.slotName end
+end
+for index, group in ipairs(build.skillsTab.socketGroupList) do
+    local gems = {}
+    for _, gem in ipairs(group.gemList) do
+        gems[#gems+1] = gem.nameSpec
+    end
+    groups[#groups+1] = {index=index, name=gems[1] or group.label, gems=gems, enabled=group.enabled}
+end
+local before = snapshot(warnings)
+return json.encode({xml=build:SaveDB('Atlas'), snapshot=before, unresolvedRewards=unresolvedRewards, act=act,
+                    imported=imported, groups=groups, notices=notices, unresolved=unresolved})
+"""
+
+_COMPARE = _EQUIPMENT + b"""
+local xml, raw, slot = ...
+if not loadOriginal(xml) then return json.encode({error='load'}) end
+local warnings = {}
+local before = snapshot(warnings)
+local after = json.null
+if #raw > 0 then
+    local err = equip({{slot=slot, item=raw}})
+    if err then return json.encode({error=err}) end
+    after = snapshot(warnings)
+    if after.requiredLevel > build.characterLevel then
+        table.insert(warnings, 'Required level: ' .. after.requiredLevel)
+    end
+end
+return json.encode({before=before, after=after, warnings=warnings})
+"""
+
+_BATCH = _EQUIPMENT + b"""
+local xml, other, raw = ...
+local job = assert(json.decode(raw))
+-- Restrict one-step search to standard, shared, single-choice nodes.
+local function ordinary(node)
+    return node and (node.type == 'Normal' or node.type == 'Notable')
+        and not node.ascendancyName and not node.isAttribute and not node.isFreeAllocate
+        and not node.isGrantedPassive and not node.isMultipleChoice and not node.isMultipleChoiceOption
+        and not node.isMultipleChoiceVariant and not node.variantRequirement and not node.unlockConstraint
+        and not node.containJewelSocket and not node.conqueredBy and not node.expansionJewel
+        and not node.expansionJewelNode and (node.allocMode or 0) == 0
+        and #(node.intuitiveLeapLikesAffecting or {}) == 0
+end
+local function refundable(node)
+    return ordinary(node) and node.alloc and #node.depends == 1 and node.depends[1] == node
+end
+local function accessible(node)
+    if not ordinary(node) or node.alloc or not node.path then return false end
+    local path = build.spec:GetEffectiveAllocationPath(node)
+    return path and #path == 1 and path[1] == node
+end
+local function describe(node)
+    return {id=node.id, name=node.dn, stats=node.sd, kind=node.type}
+end
+local function passives(scan)
+    local spec = build.spec
+    local points, asc, secondary, _, a, b, c = spec:CountAllocNodes()
+    local spent = points - a - b - c + math.max(a,b,c)
+    local extra = build.calcsTab.mainEnv.player.output.ExtraPoints or 0
+    local result = {spent=spent, asc=asc, secondary=secondary, extra=extra,
+                    weapon={a,b,c}, paid={}, connected=true}
+    for id, node in pairs(spec.allocNodes) do
+        if not node.isFreeAllocate and node.type ~= 'ClassStart' and node.type ~= 'AscendClassStart' then
+            result.paid[#result.paid+1] = id
+            if not node.connectedToStart then result.connected = false end
+        end
+    end
+    table.sort(result.paid)
+    if scan then
+        result.targets, result.refunds = {}, {}
+        for id, node in pairs(spec.nodes) do
+            if accessible(node) then result.targets[#result.targets+1] = describe(node) end
+            if refundable(node) then result.refunds[#result.refunds+1] = describe(node) end
+        end
+        local function byId(a,b) return a.id < b.id end
+        table.sort(result.targets, byId)
+        table.sort(result.refunds, byId)
+    end
+    return result
+end
+local function changeTree(move)
+    local spec = build.spec
+    spec.allocMode = 0
+    if move.refund then
+        local node = spec.nodes[move.refund]
+        if not refundable(node) then return false end
+        spec:DeallocNode(node)
+    end
+    local node = spec.nodes[move.target]
+    if not accessible(node) then return false end
+    spec:AllocNode(node)
+    return node.alloc and node.connectedToStart
+end
+local function evaluate(source, ids, move, layout)
+    -- Reload for each proposal, including its original equipment and config.
+    -- A failed swap must not change the baseline of any later proposal.
+    if not loadOriginal(source) then return {error='load'} end
+    if move and not changeTree(move) then return {error='passive'} end
+    if #ids > 0 or move then
+        local swaps = {}
+        for _, i in ipairs(ids) do swaps[#swaps+1] = job.items[i] end
+        local err = equip(swaps, layout)
+        if err then return {error=err} end
+    end
+    local warnings = {}
+    local result = snapshot(warnings)
+    result.passives = passives(job.scan)
+    result.warnings = warnings
+    if job.export then result.xml = build:SaveDB('Atlas') end
+    return result
+end
+local results = {}
+for i, ids in ipairs(job.combinations) do
+    local move = job.moves and job.moves[i]
+    local layout = job.layouts and job.layouts[i]
+    local row = {evaluate(xml, ids, move, layout)}
+    if #other > 0 then row[2] = evaluate(other, ids, move, layout) end
+    results[#results+1] = row
+    collectgarbage('step', 500)
+end
+return json.encode({results=results})
+"""
+
+
+def _worker_stream(stream, mode):
+    """Keep the request and response binary, even in a windowed executable."""
+    if stream is not None:
+        return stream.buffer
+    # A GUI bootloader may skip Python's standard streams. subprocess.run
+    # still supplies the child with two inheritable Windows pipe handles.
+    import msvcrt
+    get_handle = ctypes.windll.kernel32.GetStdHandle
+    get_handle.restype = ctypes.c_void_p
+    handle = get_handle(-10 if mode == "rb" else -11)
+    if not handle or handle == ctypes.c_void_p(-1).value:
+        raise OSError("Missing PoB2 worker pipe")
+    flags = os.O_BINARY | (os.O_RDONLY if mode == "rb" else os.O_WRONLY)
+    return os.fdopen(msvcrt.open_osfhandle(handle, flags), mode)
+
+
+def _run(level: int) -> str:
+    if Path.cwd() != _POB / "src" or not -3 <= level <= 100:
+        raise ValueError("Invalid PoB2 worker context")
+    if hashlib.sha256(_DLL.read_bytes()).hexdigest() != _SHA256:
+        raise RuntimeError("Unexpected PoB2 lua51.dll")
+    with os.add_dll_directory(str(_DLL.parent)):
+        lua = ctypes.CDLL(str(_DLL))
+        # PyInstaller redirects the Windows DLL search path away from the
+        # worker's cwd. Load by absolute Unicode path and register with Lua.
+        utf8 = ctypes.CDLL(str(_DLL.with_name("lua-utf8.dll")))
+        ptr = ctypes.c_void_p
+        integer = ctypes.c_int
+        lua.luaL_newstate.argtypes = []
+        lua.luaL_newstate.restype = ptr
+        lua.luaL_openlibs.argtypes = [ptr]
+        lua.luaL_openlibs.restype = None
+        lua.lua_pushcclosure.argtypes = [ptr, ptr, integer]
+        lua.lua_pushcclosure.restype = None
+        lua.lua_setfield.argtypes = [ptr, integer, ctypes.c_char_p]
+        lua.lua_setfield.restype = None
+        lua.luaL_loadstring.argtypes = [ptr, ctypes.c_char_p]
+        lua.lua_pushinteger.argtypes = [ptr, ctypes.c_ssize_t]
+        lua.lua_pushinteger.restype = None
+        lua.lua_pushlstring.argtypes = [ptr, ctypes.c_char_p, ctypes.c_size_t]
+        lua.lua_pushlstring.restype = None
+        lua.lua_pcall.argtypes = [ptr, integer, integer, integer]
+        lua.lua_tolstring.argtypes = [ptr, integer, ptr]
+        lua.lua_tolstring.restype = ctypes.c_char_p
+        lua.lua_close.argtypes = [ptr]
+        lua.lua_close.restype = None
+        state = lua.luaL_newstate()
+        if not state:
+            raise MemoryError("Cannot initialize Lua")
+        try:
+            lua.luaL_openlibs(state)
+            lua.lua_pushcclosure(state, utf8.luaopen_utf8, 0)
+            lua.lua_setfield(state, -10002, b"open_utf8")  # LUA_GLOBALSINDEX in 5.1
+            script = {-3: _CHARACTER, -2: _BATCH, -1: _COMPARE}.get(level, _BASELINES)
+            status = lua.luaL_loadstring(state, script)
+            if not status:
+                if level < 0:
+                    args = _worker_stream(sys.stdin, "rb").read().split(b"\0")
+                    if len(args) != (1 if level == -3 else 3):
+                        raise ValueError("Invalid worker request")
+                    for arg in args:
+                        lua.lua_pushlstring(state, arg, len(arg))
+                else:
+                    lua.lua_pushinteger(state, level)
+                status = lua.lua_pcall(state, len(args) if level < 0 else 1, 1, 0)
+            result = (lua.lua_tolstring(state, -1, None) or b"").decode("utf-8", "replace")
+            if status:
+                raise RuntimeError(result)
+            return result
+        finally:
+            lua.lua_close(state)
+
+
+def baseline(level: int) -> dict[str, dict[str, int | float]]:
+    """Calculate stats at level 1–100 with a fresh build inside a child process."""
+    if type(level) is not int or not 1 <= level <= 100:
+        raise ValueError("level must be an integer from 1 to 100")
+    return {name: rows[0] for name, rows in _calculate(level).items()}
+
+
+def baselines() -> dict[str, list[dict[str, int | float]]]:
+    """Run PoB once and return stats for levels 1 through 100 in ascending order."""
+    return _calculate(0)
+
+
+def _calculate(level: int, payload: bytes = b"") -> dict:
+    if os.name != "nt" or not _DLL.is_file():
+        raise RuntimeError("The pinned Windows PoB2 runtime is required")
+    args = ["--pob-worker"] if getattr(sys, "frozen", False) else ["-I", str(Path(__file__).resolve())]
+    process = subprocess.run(
+        [sys.executable, *args, str(level)],
+        cwd=_POB / "src", input=payload, capture_output=True, timeout=60,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        env={k: v for k, v in os.environ.items() if k not in {"CI", "REGENERATE_MOD_CACHE"}},
+    )
+    if process.returncode:
+        raise RuntimeError(f"PoB2 exited with {process.returncode}: {process.stdout} {process.stderr}")
+    for line in process.stdout.splitlines():
+        if line.startswith(b"POB_RESULT:"):
+            return json.loads(line.removeprefix(b"POB_RESULT:"))
+    raise RuntimeError(f"No PoB2 output: {process.stdout} {process.stderr}")
+
+
+def worker_main(level: int) -> int:
+    """Dispatch before starting the desktop UI or its local server."""
+    try:
+        result = _run(level).encode("utf-8")
+        output = _worker_stream(sys.stdout, "wb")
+        output.write(b"\nPOB_RESULT:" + result + b"\n")
+        output.flush()
+    except Exception:
+        if not getattr(sys, "frozen", False):
+            raise
+        # Let the parent report a failed calculation without a GUI crash dialog.
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(worker_main(int(sys.argv[1])))

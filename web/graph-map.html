@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Карта связей · Build Atlas</title>
+  <link rel="stylesheet" href="graph-map.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 42 46"><path d="M21 1 4 14v16l17 14 17-14V14zM4 14l17 6 17-6M21 20v24M4 30l17-10 17 10M13 17l8-16 8 16"/></svg>Build Atlas</div>
+    <div class="lookup">
+      <div class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="query" type="search" autocomplete="off" placeholder="Найти узел по имени или ID" aria-label="Поиск по всему графу" aria-controls="matches"><kbd>/</kbd>
+      </div>
+      <div hidden id="results"><select id="type" aria-label="Ограничить поиск по типу"></select><div id="matches"></div></div>
+    </div>
+    <div id="version"></div>
+  </header>
+  <main>
+    <section id="stage" aria-label="Интерактивная карта">
+      <canvas aria-label="Граф связей. Выбрать узел также можно через поиск и список." id="map"></canvas>
+      <div class="tools">
+        <button id="back" title="Назад" aria-label="Назад" disabled><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
+        <button id="overview">Обзор</button>
+        <div id="depth" role="group" aria-label="Глубина окружения">
+          <span>Шагов</span>
+          <button data-level="1">1</button><button data-level="2">2</button><button data-level="3">3</button>
+        </div>
+      </div>
+      <div class="zoom">
+        <button id="plus" title="Приблизить" aria-label="Приблизить">+</button>
+        <button id="minus" title="Отдалить" aria-label="Отдалить">−</button>
+        <button id="fit" title="Вписать граф" aria-label="Вписать граф"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+      </div>
+      <div id="tip" hidden></div>
+      <div id="status" role="status">Загружаю граф…</div>
+      <div id="legend"></div>
+    </section>
+    <aside aria-label="Узлы и связи">
+      <div class="summary">
+        <div id="section"></div><h1 id="title">Карта связей</h1>
+        <div id="description"></div><div id="actions"></div>
+      </div>
+      <div class="browse">
+        <div id="listTitle"></div>
+        <div id="filterRow"><input type="search" id="filter" placeholder="Фильтр списка" aria-label="Фильтр списка"></div>
+      </div>
+      <div id="list"></div>
+      <div id="help">Клик выбирает узел. Двойной клик открывает его окружение. Тяни за узел или за фон.</div>
+    </aside>
+  </main>
+  <noscript>Для просмотра карты включи JavaScript.</noscript>
+  <script id="atlas-data" type="application/json"></script>
+  <script src="graph-map.js"></script>
+</body>
+</html>

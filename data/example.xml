@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="17" className="Duelist" ascendClassName="None" targetVersion="0_1" viewMode="TREE" mainSocketGroup="1" characterLevelAutoMode="false"/>
+  <Tree activeSpec="1">
+    <Spec title="Demo Duelist 17" treeVersion="1_0" classId="3" classInternalId="3" ascendClassId="0" ascendancyInternalId="" nodes="59779,97,14254,52442,11311,38057,34061,56910,42350,61438,28510,47150,44836,14926,50609,29328">
+      <Overrides>
+        <AttributeOverride strNodes="42350,61438" dexNodes="28510" intNodes=""/>
+      </Overrides>
+    </Spec>
+  </Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1" title="Demo Charged Slash">
+      <Skill enabled="true" includeInFullDPS="true" set1="true" set2="true" mainActiveSkill="1">
+        <Gem nameSpec="Charged Slash" skillId="ChargedSlashPlayer" gemId="Metadata/Items/Gems/SkillGemChargedSlash" variantId="ChargedSlash" level="5" quality="0" enabled="true"/>
+        <Gem nameSpec="Rapid Attacks I" skillId="SupportRapidAttacksPlayer" gemId="Metadata/Items/Gems/SupportGemMartialTempo" variantId="RapidAttacksSupport" level="1" quality="0" enabled="true"/>
+      </Skill>
+    </SkillSet>
+  </Skills>
+  <Items activeItemSet="1">
+    <Item id="1">
+Rarity: NORMAL
+Bastard Sword
+Quality: 0
+Item Level: 8
+Implicits: 0
+    </Item>
+    <Item id="2">
+Rarity: NORMAL
+Iron Ring
+Item Level: 7
+Implicits: 1
+Adds 1 to 4 Physical Damage to Attacks
+    </Item>
+    <Item id="3">
+Rarity: NORMAL
+Amber Amulet
+Item Level: 10
+Implicits: 1
++12 to Strength
+    </Item>
+    <Item id="4">
+Rarity: MAGIC
+Rusted Cuirass
+Quality: 0
+Item Level: 10
+Implicits: 0
++18 to maximum Life
++10% to Fire Resistance
+    </Item>
+    <ItemSet id="1" title="Demo" weaponSet="1">
+      <Slot name="Weapon 1" itemId="1"/>
+      <Slot name="Ring 1" itemId="2"/>
+      <Slot name="Amulet" itemId="3"/>
+      <Slot name="Body Armour" itemId="4"/>
+    </ItemSet>
+  </Items>
+  <Config activeConfigSet="1">
+    <ConfigSet id="1" title="Demo Act 2">
+      <Input name="enemyIsBoss" string="None"/>
+      <Input name="enemyLevel" number="17"/>
+      <Input name="resistancePenalty" number="-10"/>
+      <Input name="questAct 1ClearfellBeira" boolean="true"/>
+      <Input name="questAct 1FreythornKing In The Mists" boolean="true"/>
+      <Input name="questAct 1Ogham ManorCandlemass" boolean="true"/>
+      <Input name="questAct 2Spires of DesharSisters of Garukhan Shrine" boolean="false"/>
+      <Input name="questAct 3Azak BogIgnagduk" boolean="false"/>
+      <Input name="questAct 3Jiquani's MachinariumBlackjaw" boolean="false"/>
+      <Input name="questAct 4Eye of HinekoraSilent Hall" boolean="false"/>
+      <Input name="questInterlude 2Khari CrossingMolten Shrine" boolean="false"/>
+      <Input name="questInterlude 3Kriar VillageLythara" boolean="false"/>
+    </ConfigSet>
+  </Config>
+</PathOfBuilding2>

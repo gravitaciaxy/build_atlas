@@ -1,0 +1,21 @@
+.mech-panel{margin:16px 0;padding:16px 18px;background:#12171e;border:1px solid #374454;border-radius:9px;font-size:14px;overflow-wrap:anywhere;min-width:0}
+.mech-panel[aria-busy=true]{cursor:progress;opacity:.8}
+.mech-panel .btn,.mech-panel select,.mech-panel input{padding:7px 10px;font-size:14px}
+.mech-add{display:grid;grid-template-columns:1fr 1.15fr auto;gap:8px;margin:12px 0}
+.mech-add select,.mech-add input{max-width:100%;min-width:0}
+.mech-check,.mech-rule{padding:10px 0;border-top:1px solid var(--line)}
+.mech-check .btn{font-size:13px;padding:4px 8px}
+.mech-rule>small,.mech-rule small,.mech-panel details,.mech-expression{color:var(--muted);font-size:13px}
+.mech-rule .flex{gap:4px 15px}
+.mech-rule .link{font-size:13px}
+.mech-when{color:var(--blue);font-size:13px}
+.mech-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:15px 0 10px}
+.mech-panel details{padding:6px 0}
+.mech-panel details+details{border-top:1px solid var(--line)}
+.mech-panel summary{color:#c3d6e4}
+.mech-panel p.sub{margin:7px 0 10px}
+#mech-level{font-size:13px;gap:6px 14px}
+#mech-level label{display:flex;align-items:center;gap:5px;color:#c5cfdd}
+#mech-level input[type=number]{width:65px}
+#mech-level input[type=checkbox]{width:17px;height:17px;accent-color:var(--jade)}
+@media(max-width:980px){.mech-add{grid-template-columns:1fr auto}.mech-add input{grid-column:span 2}.mech-panel{padding:12px}}

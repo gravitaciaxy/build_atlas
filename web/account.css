@@ -1,0 +1,37 @@
+#characterSync{padding-bottom:17px;margin-bottom:17px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#characterSync summary{color:var(--blue)}
+#characterSync details:not(#charConnect){margin-top:8px}
+#characterSync [hidden],#characterSync .charImport:has(#charLast[hidden]),
+#personalBuild:not(:has(.mbReadout)) #charConnect[open]>summary{display:none}
+#charConnect>summary{font-size:14px}
+#charConnect[open]>summary{margin-bottom:14px}
+#characterSync .charOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:22px;margin-bottom:16px}
+#characterSync .charOptions>div,#charFindForm{display:flex;flex-direction:column;min-width:0}
+#characterSync .charOptions .sub{font-size:14px;margin:6px 0 15px;color:var(--muted)}
+#characterSync .charOptions .flex{margin-top:auto}
+#characterSync .charImport:has(#charLast[hidden])+#charFindForm .btn{background:var(--gold);color:var(--bg)}
+#characterSync .charOptions .flex .btn,#charName{min-height:44px}
+#charName{flex:1 1 152px}
+#charFindForm{max-width:570px}
+#characterSync summary:hover{text-decoration:underline}
+#characterSync details p,#characterSync ol{margin:8px 0;color:#c5cfdd;font-size:14px}
+#characterSync ol{padding-left:22px}
+#characterSync li+li{margin-top:6px}
+#characterSync input,#characterSync select{max-width:100%;font-size:14px}
+#characterSync select{display:block}
+#characterSync label{min-width:0;max-width:100%}
+#characterSync .charGroups,#charAuth .flex{margin-top:9px;align-items:flex-end}
+#characterSync [disabled]{opacity:.64;cursor:default}
+#charName{background:#10141a}
+#charAuth>p,#charMessage:not(:empty){font-size:13px;margin:6px 0 0;color:var(--muted)}
+#charAuth a{font-size:inherit}
+#charAuth p.remove,#charMessage[data-tone="error"]{color:#eda8a8}
+#charMessage[data-tone="warn"]{color:var(--gold)}
+#charMessage[data-tone="ok"]{color:var(--jade)}
+#characterSync .charSummary{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border:1px solid #384948;border-radius:8px;background:#192627}
+#characterSync .charSummary>div{flex:1 1 270px;min-width:0}
+#charMore label,#characterSync .charGroups label,#charAuth label{color:var(--muted);font-size:13px}
+@media(max-width:620px){
+  #characterSync .btn{flex-grow:1}
+  #characterSync .charGroups label,#charGroup{width:100%}
+}

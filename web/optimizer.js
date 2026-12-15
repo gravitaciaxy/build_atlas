@@ -1,0 +1,598 @@
+'use strict';
+(() => {
+  const units={divine:'div',chaos:'chaos',exalted:'ex',vaal:'vaal'}
+  const blank = (currency='divine') => ({slot:'Ring 2', cost:'', currency, item:''})
+  const state = {build:'', budget:'0', budgetCurrency:'divine', rates:{}, demo:false, source:'', mode:'gear', codeOpen:false,
+                 weapons:{dualMain:'',dualOff:'',twoHand:''}, weaponResult:null, examples:null, objective:'TotalDPS', enemy:'', strict:true, items:[blank()], tree:null,
+                 limits:[], running:'', error:'', notice:'', result:null}
+  const goals = {
+    TotalDPS:'DPS основного умения', AverageDamage:'Средний урон за действие',
+    FullDPS:'Full DPS по группам PoB', TotalDot:'Урон со временем / с',
+    Life:'Здоровье', EnergyShield:'Энергетический щит', TotalEHP:'Эффективное здоровье',
+    PhysicalMaximumHitTaken:'Макс. физический удар', EffectiveMovementSpeedMod:'Скорость бега ×'
+  }
+  const limits = {...goals, FireResist:'Огонь %', ColdResist:'Холод %', LightningResist:'Молния %',
+    ChaosResist:'Хаос %', Armour:'Броня', Evasion:'Уклонение', ManaUnreserved:'Свободная мана',
+    SpiritUnreserved:'Свободный дух', LifeUnreserved:'Свободное здоровье', HitChance:'Шанс попадания %',
+    BlockChance:'Блок %', FireMaximumHitTaken:'Макс. удар огнём', ColdMaximumHitTaken:'Макс. удар холодом',
+    LightningMaximumHitTaken:'Макс. удар молнией', ChaosMaximumHitTaken:'Макс. удар хаосом'}
+  const enemies = {'':'Только условия экспорта',None:'Экспорт и обычный враг', Boss:'Экспорт и босс',
+                   Pinnacle:'Экспорт и Pinnacle', Uber:'Экспорт и Uber'}
+  const selected=(entries, key)=>Object.entries(entries).map(([v,label])=>
+    `<option value="${esc(v)}" ${v===key?'selected':''}>${esc(label)}</option>`).join('')
+  const price = n=>n.toLocaleString('ru-RU',{maximumFractionDigits:10})
+  let exchange, exchangeRequest
+  const unitName=id=>units[id]??exchange.names[id]
+  const rate=id=>id==='divine'?1:Number(state.rates[id]||exchange?.rates[id])
+  const rounded=value=>Number(value.toFixed(10))
+  function currencyOptions(id){
+    return selected(units,id)+(exchange?.extra?
+      `<optgroup label="Другие валюты">${selected(exchange.extra,id)}</optgroup>`:'')
+  }
+  function loadExchange(){
+    // Keep quotes and their exchange rate on the same local market snapshot.
+    return exchangeRequest??=api('market',{rates:1}).then(({key,groups})=>{
+      const {unit,rates,names={},rows=[],observed}=groups.Currency
+      if(unit!=='divine')throw new Error('В снимке другая базовая валюта.')
+      // Servers already running before the compact rates API return the full table.
+      for(const row of rows){
+        if(row.value>0)rates[row.id]??=1/row.value
+        names[row.id]=row.name
+      }
+      const extra=Object.entries(names).filter(([id])=>!Object.hasOwn(units,id)&&
+        /^[a-z0-9-]+$/.test(id)&&Number.isFinite(rates[id])&&rates[id]>0)
+      extra.sort((a,b)=>a[1].localeCompare(b[1],'en'))
+      exchange={key,rates,names,observed,extra:extra.length?Object.fromEntries(extra):null}
+    }).catch(()=>{exchange={rates:{},names:{}}}).then(()=>{
+      document.querySelectorAll('#optimizer .optPrice select').forEach(field=>{
+        field.innerHTML=currencyOptions(field.value)
+      })
+      syncPrices()
+    })
+  }
+  function syncPrices(redraw=true){
+    const box=$('#optExchange')
+    if(!box)return
+    const s=state, needed=new Set()
+    for(const row of s.items){
+      if(row.currency!==s.budgetCurrency)needed.add(s.budgetCurrency).add(row.currency)
+      if(row.quote)needed.add(row.currency)
+    }
+    needed.delete('divine')
+    const currencies=[...needed]
+    box.hidden=!currencies.length
+    if(redraw)$('#optRates').innerHTML=currencies.map(id=>{
+      const label=esc(unitName(id)), known=exchange?.rates[id]
+      const hint=known?known.toLocaleString('ru-RU',{maximumSignificantDigits:7}):'Курс'
+      return `<label>1 div = <input id="${id==='chaos'?'optRate':'optRate-'+id}" data-rate="${id}"
+        type="number" step="any" min="0.0000000001" max="1000000000000" placeholder="${hint}"
+        aria-label="Курс в ${label} за 1 div" value="${esc(s.rates[id])}"> ${label}</label>`
+    }).join('')
+    const info=$('#optRateInfo')
+    const missing=currencies.filter(id=>!(rate(id)>0))
+    if(!exchange)info.textContent='Загружаю курс…'
+    else if(missing.length)info.textContent=`Укажи курс за 1 div для ${missing.map(unitName).join(', ')}.`
+    else if(currencies.some(id=>s.rates[id]))info.textContent=exchange.observed?
+      'Чтобы вернуть курс из снимка, очисти поле.':'Используется введённый курс.'
+    else info.textContent=`Снимок poe.ninja · ${new Date(exchange.observed).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}`
+    s.items.forEach((row,i)=>{
+      if(!row.quote)return
+      const value=rounded(row.quote.value*rate(row.currency))
+      row.cost=Number.isFinite(value)&&value>0?String(value):''
+      $(`[data-index="${i}"] [data-cost]`).value=row.cost
+    })
+  }
+  const fmt = n=>Number.isFinite(n)?num(n):'—'
+  const ids = row=>{
+    const parts=row.ids.map(i=>'№'+i)
+    if(row.tree){
+      const source=row.tree.refund?row.tree.refund.id+' → ':''
+      parts.push('узел '+source+row.tree.target.id)
+    }
+    return parts.join(' + ')||'Без замен'
+  }
+  const nodeLabel = n=>esc(`${n.name} · ${n.id} · ${(n.stats||[]).join(', ')}`)
+  function resetTree(){
+    state.tree=null
+    if(!state.items.length)state.items.push(blank(state.budgetCurrency))
+  }
+  async function inspectTree(){
+    if(!ensureBuild())return
+    await run('PoB проверяет пути и зависимости узлов…',async()=>{
+      const {tree}=await post('optimize',{build:state.build,tree:{mode:'inspect'}})
+      if(!tree.targets.length)throw new Error('В текущем дереве нет доступных соседних узлов для такого поиска.')
+      state.tree={...tree,mode:tree.refunds.length?'swap':'add',limit:tree.spent,target:'',refund:String(tree.refunds[0]?.id||'')}
+      if(state.items.length===1&&!state.items[0].item&&!state.items[0].cost)state.items=[]
+      if(!state.budget)state.budget='0'
+    })
+  }
+  function treeFields(t){
+    if(!t)return `<div class="flex mtop"><h3>Дерево пассивок</h3>
+      <button class="btn" type="button" id="optInspect">Найти соседние узлы</button></div>
+      <p class="sub">Сравни одно новое очко или перенос одного очка. Можно оставить экипировку без изменений.</p>`
+    const choices=(rows,id,label)=>`<option value="">${label} · ${rows.length}</option>`+
+      rows.map(n=>`<option value="${n.id}" ${String(n.id)===id?'selected':''}>${nodeLabel(n)}</option>`).join('')
+    return `<div class="optTree note mtop">
+      <div class="flex"><h3>Дерево · потрачено ${t.spent} очк.</h3>
+        <button id="optTreeOff" type="button" class="btn">Отключить подбор узлов</button></div>
+      <div class="optGrid mtop">
+        <label>Действие<select id="optMode">${selected(t.refunds.length?
+          {swap:'Вернуть одно и взять соседнее',add:'Взять за свободное очко'}:{add:'Взять за свободное очко'},t.mode)}</select></label>
+        <label>Всего доступно очков, включая потраченные
+          <input required id="optPoints" type="number" step="1" min="${t.spent}" max="${t.maximum}" value="${esc(t.limit)}"></label>
+        ${t.mode==='swap'?`<label>Снять без потери зависимых узлов<select id="optRefund">${choices(t.refunds,t.refund,'Любой')}</select></label>`:''}
+        <label>Взять<select id="optTarget">${choices(t.targets,t.target,'Любой доступный')}</select></label>
+      </div>
+      <p class="sub">Укажи реальный бюджет очков с учётом полученных наград. ${t.maximum} — верхняя граница со всеми наградами. Поиск меняет один общий узел типа Normal или Notable без выбора эффекта. Стоимость возврата в золоте в бюджет вещей не входит.</p>
+    </div>`
+  }
+  const showError = text=>{
+    state.error=text
+    const box=$('#optError')
+    if(box){box.textContent=text;if(text)box.scrollIntoView({block:'nearest'})}
+  }
+  function invalidate(scope=state.mode){
+    if(scope==='item')calcState.result=null
+    if(scope==='gear'||scope==='fight')state.result=null
+    if(scope==='weapons'||scope==='fight')state.weaponResult=null
+    state.notice=''
+    showError('')
+    if(state.mode==='item'&&$('#out'))$('#out').innerHTML=''
+    else $('#optReport').innerHTML=''
+    $('#optInfo').textContent=''
+  }
+  function candidate(row,i){
+    return `<div class="optCandidate" data-index="${i}">
+      <div class="flex">
+        <b class="warm">№${i+1}</b>
+        <select data-slot aria-label="Слот №${i+1}">${gearSlots.map(s=>`<option ${s===row.slot?'selected':''}>${s}</option>`).join('')}</select>
+        <div class="optPrice">
+          <label>Цена <input type="number" step="any" min="0" max="1000000000000" required data-cost
+            aria-label="Цена №${i+1}" value="${esc(row.cost)}" placeholder="—"></label>
+          <select id="optCurrency${i}" data-currency aria-label="Валюта цены №${i+1}">${currencyOptions(row.currency)}</select>
+        </div>
+        ${state.items.length>1||state.tree?`<button class="btn" type="button" data-remove="${i}" aria-label="Удалить №${i+1}">Убрать</button>`:''}
+      </div>
+      <textarea required data-item aria-label="Предмет №${i+1}" spellcheck="false"
+        placeholder="Текст предмета на английском с Rarity">${esc(row.item)}</textarea>
+      <p class="small" data-quote>${row.quote?`poe.ninja · ${esc(row.quote.league)} · ${esc(row.quote.observed)} · предложений ${num(row.quote.listings)}`:''}</p>
+    </div>`
+  }
+  function threshold(row,i){
+    return `<div class="flex optLimit" data-limit="${i}">
+      <select aria-label="Порог ${i+1}">${selected(limits,row.key)}</select>
+      <label>≥ <input type="number" required step="any" min="-1000000" max="1000000000000" value="${esc(row.value)}" aria-label="Минимум ${i+1}"></label>
+      <button class="btn" type="button" aria-label="Убрать порог ${i+1}" data-drop="${i}">×</button></div>`
+  }
+  async function run(status,job){
+    if(state.running)return
+    state.running=status
+    invalidate()
+    render()
+    try{await job()}catch(err){state.error=err.message}
+    finally{
+      state.running=''
+      if(pendingPersonal){pendingPersonal=false;syncPersonal()}
+      render()
+      if(state.error)$('#optError')?.scrollIntoView({block:'nearest'})
+    }
+  }
+  async function sample(){
+    if((state.build||state.items.some(i=>i.item)||calcState.item||Object.values(state.weapons).some(Boolean))&&!window.confirm('Заменить билд, настройки и предметы во всех трёх режимах учебным примером?'))return
+    await run('Загружаю пример…',async()=>{
+      const {build,sets}=await api('example')
+      Object.assign(calcState,{item:sampleItem,slot:'Weapon 1',result:null})
+      Object.assign(state,{build,demo:true,source:'Пример',codeOpen:false,weapons:{...sets},examples:sets,weaponResult:null,result:null, budget:'0.3', objective:'TotalDPS', enemy:'Boss', strict:true,tree:null,
+        budgetCurrency:'divine',rates:{},limits:[{key:'Life',value:'360',example:true}],
+        items:[
+          {slot:'Ring 2',cost:'0.1',item:'Rarity: Magic\nIron Ring\nItem Level: 7\nImplicits: 1\nAdds 1 to 4 Physical Damage to Attacks\n+20 to maximum Life'},
+          {slot:'Body Armour',cost:'0.2',item:'Rarity: Magic\nRusted Cuirass\nItem Level: 12\nImplicits: 0\n+35 to maximum Life\n+12% to Fire Resistance'},
+          {slot:'Ring 2',cost:'0.2',item:'Rarity: Magic\nIron Ring\nItem Level: 7\nImplicits: 1\nAdds 1 to 4 Physical Damage to Attacks\nAdds 2 to 4 Physical Damage to Attacks'}
+        ].map(row=>({...row,currency:'divine',example:true})),notice:'В полях учебные предметы и условные цены.'})
+    })
+  }
+  async function quote(){
+    const matches=[]
+    for(const row of state.items){
+      const lines=row.item.trim().split(/\r?\n/).map(s=>s.trim())
+      const n=lines.findIndex(s=>/^Rarity: Unique$/i.test(s))
+      if(row.cost===''&&n>=0&&lines[n+1]&&lines[n+2])
+        matches.push({row, fields:{name:lines[n+1],base:lines[n+2],corrupted:lines.includes('Corrupted')}})
+    }
+    if(!matches.length)return showError('Нужны уникальные предметы с пустым полем цены, английским именем и базой.')
+    await run('Проверяю локальный снимок…',async()=>{
+      await loadExchange()
+      const {quotes}=await post('quotes',{key:exchange.key,items:matches.map(m=>m.fields)})
+      quotes.forEach((q,i)=>{
+        if(q)matches[i].row.quote=q
+      })
+      state.notice=`Цены найдены для ${quotes.filter(Boolean).length} из ${matches.length}. Проверь лигу и свойства вручную. Для остальных укажи цену сам.`
+    })
+  }
+  async function submit(){
+    const t=state.tree
+    const tree=t?{mode:t.mode,limit:Number(t.limit)}:undefined
+    if(t?.mode==='swap'&&t.refund)tree.refund=Number(t.refund)
+    if(t?.target)tree.target=Number(t.target)
+    const minima = Object.fromEntries(state.limits.map(l=>[l.key,Number(l.value)]))
+    if(Object.keys(minima).length!==state.limits.length)return showError('Выбери разные показатели для всех порогов.')
+    await run('PoB проверяет сочетания и повторно загружает лучший комплект. Это может занять минуту…',async()=>{
+      // Use the smallest traded unit to retain precision in the optimizer's
+      // decimal sums. A single-currency search does not need an exchange rate.
+      const used=new Set([state.budgetCurrency])
+      for(const row of state.items)if(Number(row.cost)>0)used.add(row.currency)
+      let scale=1, budgetFactor=1
+      if(used.size>1){
+        await loadExchange()
+        for(const id of used){
+          if(!Number.isFinite(rate(id))||rate(id)<=0)throw new Error(`Укажи курс ${unitName(id)} за 1 div.`)
+        }
+        scale=Math.max(...[...used].map(rate))
+        budgetFactor=scale/rate(state.budgetCurrency)
+      }
+      const amount=(value,unit)=>{
+        if(used.size===1||!Number(value)||rate(unit)===scale)return Number(value)
+        const cost=rounded(value*(scale/rate(unit)))
+        if(!Number.isFinite(cost)||cost>1e12)throw new Error('Слишком большая сумма после пересчёта. Проверь цену и курс.')
+        return cost
+      }
+      const result=await post('optimize',{
+        build:state.build, objective:state.objective, enemy:state.enemy, strict:state.strict,
+        budget:amount(state.budget,state.budgetCurrency), minima, tree,
+        items:state.items.map(({slot,item,cost,currency})=>({slot,item,cost:amount(cost,currency)}))
+      })
+      state.result={...result,budgetFactor}
+    })
+  }
+  function checkTable(snapshot,stage=''){
+    const c=snapshot.crosscheck
+    if(!c)return ''
+    return `<details class="mtop"><summary>Сверка формул${stage} · проверено ${c.checks.length} · пропущено ${c.skipped.length}</summary>
+      <p>Python заново считает ресурсы и урон из сумм модификаторов и отдельных типов урона PoB. Порядок конвертации, разбор текста, Full DPS и EHP остаются за PoB.</p>
+      ${c.skipped.length?`<p>Пропущено — ${esc(c.skipped.join(', '))}</p>`:''}
+      <div class="tablewrap"><table><thead><tr><th>Стат</th><th>Python</th><th>PoB</th></tr></thead><tbody>
+      ${c.checks.map(line=>`<tr><td>${esc(line.stat)}</td><td>${fmt(line.python)}</td><td class="${line.ok?'add':'remove'}">${fmt(line.pob)}</td></tr>`).join('')}
+      </tbody></table></div></details>`
+  }
+  function comparison(row,report){
+    const stats=Array.from(new Set([report.objective,...state.limits.map(l=>l.key),'Life','TotalEHP','EnergyShield',
+        'FireResist','ColdResist','LightningResist','ChaosResist','TotalDPS','AverageDamage','PhysicalMaximumHitTaken']))
+    return `<div class="optCompare">
+      ${row.scenarios.map((after,i)=>{
+        const before=report.original[i]
+        const enemy=after.enemy==='None'?'Обычный противник':after.enemy==='Boss'?'Босс':after.enemy
+        return `<div><h3>${i?'Второй бой':'Экспорт'} · ${esc(enemy||'по умолчанию')} · ур. ${esc(after.enemyLevel)}</h3>
+        <div class="tablewrap"><table><thead><tr><th>Показатель</th><th>Было</th><th>Стало</th><th>Δ</th></tr></thead><tbody>
+        ${stats.map(key=>{
+          const a=before.stats[key],b=after.stats[key],diff=b-a
+          return `<tr><td>${limits[key]}</td><td>${fmt(a)}</td><td>${fmt(b)}</td>
+            <td class="${diff>0?'add':diff<0?'remove':''}">${diff>0?'+':''}${fmt(diff)}</td></tr>`
+        }).join('')}</tbody></table></div>${checkTable(after)}</div>`
+      }).join('')}</div>`
+  }
+  function reportHTML(r){
+    const best=r.ranked[0], base=r.original[0]
+    const unit=esc(unitName(state.budgetCurrency)), total=cost=>price(cost/r.budgetFactor)
+    return `<div class="optResults">
+      <div class="eyebrow">${esc(base.className)} · ${esc(base.level)} ур. · ${esc(base.skill)} · ${goals[r.objective]}</div>
+      <h2>${!best?'Подходящих комплектов нет':best.ids.length||best.tree?'Лучший комплект · '+ids(best):'Лучше оставить текущий билд'}</h2>
+      <p class="sub">Сочетаний ${num(r.total)} · сверх бюджета ${num(r.overBudget)} · проверено ${num(r.evaluated)} · подходит ${num(r.ranked.length)}</p>
+      ${!state.strict?'<p class="remove">Разрешены комплекты с предупреждениями PoB. Результаты предварительные.</p>':''}
+      ${base.showAverage?'<p class="sub">В PoB для этого умения показан средний урон за действие. TotalDPS рассчитан отдельно.</p>':''}
+      ${best?`<div class="optBest">
+        <div class="flex"><strong>${fmt(best.score)}</strong> ${esc(goals[r.objective])} · ${total(best.cost)} ${unit} · повторный расчёт и импорт совпали</div>
+        ${best.tree?`<p>Потрачено очков · ${base.passives.spent} → ${best.scenarios[0].passives.spent} · возвратов ${best.tree.refund?1:0}</p>
+        ${best.tree.refund?`<p>Снять · ${nodeLabel(best.tree.refund)}</p>`:''}
+        <p>Взять · ${nodeLabel(best.tree.target)}</p>`:''}
+        ${best.ids.map(id=>{
+          const c=state.items[id-1]
+          return `<p>№${id} · ${c.slot} · ${esc(base.items[c.slot]||'пусто')} → <b>${esc(best.scenarios[0].items[c.slot])}</b> · ${price(Number(c.cost))} ${esc(unitName(c.currency))}</p>`
+        }).join('')}
+        ${best.warnings.map(w=>`<p class="remove">${esc(w)}</p>`).join('')}
+        ${r.code?`<details><summary>Код проверенного билда для PoB 2</summary>
+          <p>Активное дерево и исходный бой. Скопируй код в Import/Export Build.</p>
+          <textarea aria-label="Код PoB 2" readonly id="optCode">${esc(r.code)}</textarea>
+          <button type="button" class="btn" id="optCopy">Скопировать код</button></details>`:'<p>Код превышает лимит 512 КиБ.</p>'}
+      </div>
+      ${comparison(best,r)}
+      <details class="mtop"><summary>Все подходящие комплекты · ${r.ranked.length}</summary>
+      <p>Звёздочкой отмечены варианты, где рост цены даёт новый максимум. В двух боях сравнивается худший результат. При равенстве предпочтительны меньшая цена, сохранение дерева и меньше замен.</p>
+      <div class="tablewrap"><table><thead><tr><th>Комплект</th><th>${unit}</th><th>Экспорт</th>
+      ${r.original.length===2?'<th>Второй бой</th>':''}<th>Итог</th></tr></thead><tbody>
+      ${r.ranked.map(row=>`<tr><td>${row.frontier?'★ ':''}${ids(row)}${row.warnings.length?' ⚠':''}</td><td>${total(row.cost)}</td>
+      ${row.values.map(n=>`<td>${fmt(n)}</td>`).join('')}<td class="warm">${fmt(row.score)}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${r.ranked.slice(1).map(row=>`<details><summary>Разобрать · ${ids(row)}</summary>${row.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}${comparison(row,r)}</details>`).join('')}</details>`:''}
+      ${r.rejected.length?`<details class="mtop" ${best?'':'open'}><summary>Причины исключения · ${r.rejected.length}</summary>
+        ${r.rejected.map(row=>`<p><b>${ids(row)}</b> · ${[...row.reasons,...row.warnings].map(esc).join(' ')}</p>`).join('')}</details>`:''}
+    </div>`
+  }
+  const modes={
+    gear:['Предметы и пассивки','Подобрать комплект'],
+    weapons:['Комплекты оружия','Сравнить комплекты'],
+    item:['Один предмет','Рассчитать в PoB']
+  }
+  function changeBuild(build,source,demo=false){
+    const s=state
+    if(s.build!==build||s.demo!==demo){
+      resetTree()
+      s.result=null
+      s.weaponResult=null
+      calcState.result=null
+    }
+    if(s.demo&&!demo){
+      s.items=s.items.filter(row=>!row.example)
+      if(!s.items.length)s.items=[blank(s.budgetCurrency)]
+      if(calcState.item===sampleItem)calcState.item=''
+      for(const field of Object.keys(s.weapons)){
+        if(s.weapons[field]===s.examples?.[field])s.weapons[field]=''
+      }
+      if(s.budget==='0.3')s.budget='0'
+      s.limits=s.limits.filter(row=>!row.example)
+      s.examples=null
+    }
+    Object.assign(s,{build,source,demo,notice:'',error:'',codeOpen:!build})
+  }
+  function buildPanel(s){
+    const active=window.personalExport?.()
+    const personal=active?.build&&s.build===active.build
+    const name=personal?active.label:s.demo?'Duelist · 17 ур. · Charged Slash':s.source
+    return `<section class="optSource">
+      <div class="bet"><div class="optOrigin">
+        <div class="eyebrow">${s.demo?'Учебный пример':personal?'Мой билд':'Исходный билд'}</div>
+        <h2 id="optName">${s.build?esc(name||'Код PoB 2'):'Выбери персонажа или код PoB'}</h2>
+      </div>
+      <div class="flex">
+        ${active?.build&&!personal?'<button type="button" class="btn" id="optPersonal">Взять мой билд</button>':
+          `<a class="btn" href="#character">${personal?'К персонажу':'Мой билд'} →</a>`}
+        <label class="filelink btn">Открыть XML<input id="optFile" type="file" accept=".xml,.txt"></label>
+        <button type="button" class="btn" id="optEdit" aria-controls="optCodeField" aria-expanded="${s.codeOpen}">${s.codeOpen?'Свернуть код':s.build?'Изменить код':'Вставить код'}</button>
+      </div></div>
+      <div id="optCodeField" ${s.codeOpen?'':'hidden'}>
+        <textarea id="optBuild" aria-label="Экспорт PoB 2" spellcheck="false" placeholder="Код из Build Sharing или XML с деревом 1.0"></textarea>
+        <div class="small">Один билд для всех режимов. Для автосохранения подключи персонажа через «Мой билд». Черновики расчёта остаются до перезагрузки.</div>
+      </div>
+    </section>`
+  }
+  function gearFields(s){
+    return `<div class="bet"><h2>Подбор комплекта</h2>
+      <button class="btn" type="button" id="optAdd" ${s.items.length>=20?'disabled':''}>+ Предмет</button></div>
+      <p class="sub">Скопируй вещи из английского клиента. Варианты одного слота конкурируют. Для своих вещей поставь цену 0.</p>
+      <div class="optGrid mtop">${s.items.map(candidate).join('')}</div>
+      <div class="flex mtop">
+        <button class="btn" type="button" id="optQuotes">Заполнить цены уникальных</button>
+        <span class="small">Только для пустых цен · <a class="link" href="#market">снимок poe.ninja</a></span>
+      </div>
+      <div id="optExchange" class="mtop" hidden>
+        <div class="flex" id="optRates"></div>
+        <p class="sub" id="optRateInfo"></p>
+      </div>
+      <div class="optBelow${s.tree?' hasTree':''}">
+        <section>${treeFields(s.tree)}</section>
+        <section>
+          <div class="flex mtop"><h3>Минимальные показатели</h3><button class="btn" type="button" id="optLimit" ${s.limits.length===Object.keys(limits).length?'disabled':''}>+ Порог</button></div>
+          <div class="flex">${s.limits.map(threshold).join('')}</div>
+        </section>
+      </div>`
+  }
+  function controls(s){
+    if(s.mode==='item')return ''
+    return `<div class="optControls">
+      ${s.mode==='gear'?`<label>Цель<select id="optGoal">${selected(goals,s.objective)}</select></label>
+        <div class="optBudget"><label for="optBudget">Бюджет</label>
+          <div class="optPrice">
+            <input id="optBudget" type="number" min="0" max="1000000000000" step="any" required value="${esc(s.budget)}">
+            <select id="optBudgetCurrency" aria-label="Валюта бюджета">${currencyOptions(s.budgetCurrency)}</select>
+          </div>
+        </div>`:''}
+      <label>Противник<select id="optEnemy">${selected(enemies,s.enemy)}</select></label>
+      <label class="flex"><input type="checkbox" class="tick" id="optStrict" ${s.strict?'checked':''}>Отсеивать варианты с предупреждениями PoB</label>
+      </div>
+      <details class="optRules"><summary>Как сравниваем варианты</summary>
+        <p>Если выбраны два боя, оцениваем каждый вариант по худшему результату. Во втором бою меняется только тип врага. Настройки противника и предупреждений общие для подбора и оружия.</p>
+        <p>Уровень, атрибуты, доступность умения и расхождения формул проверяем всегда. При строгой проверке даже нераспознанное свойство текущего предмета может исключить вариант.</p>
+        ${s.mode==='gear'?'<p>До 20 предметов и 64 расчётов с исходным билдом. Для двух боёв можно проверить до 32 комплектов. В режиме оружия цена и пороги не применяются.</p>':''}
+      </details>`
+  }
+  function strictHint(s,report){
+    if(!s.strict||!report||s.mode==='item')return ''
+    const blocked=s.mode==='gear'?report.rejected:report.variants
+    if(!blocked.some(row=>row.reasons.some(text=>text.includes('Есть предупреждения PoB'))))return ''
+    return `<p class="note mtop">Есть варианты с предупреждениями PoB. Для предварительного сравнения сними флажок «Отсеивать варианты с предупреждениями PoB» и повтори расчёт.</p>`
+  }
+  function render(){
+    const root=$('#optimizer')
+    if(!root)return
+    const s=state, gear=s.mode==='gear', item=s.mode==='item'
+    const result=gear?s.result:item?calcState.result:s.weaponResult
+    root.innerHTML=`<div class="bet pageHead">
+      <div><div class="eyebrow">Локальный расчёт · PoB ${esc(cur.pob)}</div><h1>Минмакс билда</h1></div>
+      <button type="button" class="btn" id="optSample" ${s.running?'disabled':''}>Пример</button>
+    </div>
+    <form id="optForm"><fieldset ${s.running?'disabled':''}>
+      ${buildPanel(s)}
+      <div class="optModes" role="group" aria-label="Задача минмакса">
+        ${Object.entries(modes).map(([key,[label]])=>`<a href="#optimizer${key==='gear'?'':'/'+key}" ${s.mode===key?'aria-current="page"':''}>${label}</a>`).join('')}
+      </div>
+      <section class="panel optTask">
+        ${gear?gearFields(s):item?singleItemFields():window.weaponComparison.inputs(s.weapons)}
+        <div class="optFooter">${controls(s)}
+        <div class="flex optRun">
+          <button type="submit" class="btn main">${modes[s.mode][1]}</button>
+          ${item?'<button id="toOpt" type="button" class="btn">Добавить в подбор</button>':''}
+        </div></div>
+        <p id="optInfo" class="sub" role="status">${esc(s.running||s.notice)}</p>
+        <p id="optError" role="alert" class="remove">${esc(s.error)}</p>
+      </section>
+    </fieldset></form>
+    <div id="optReport" aria-live="polite">
+      ${strictHint(s,result)}
+      ${item?'<div id="out"></div>':result?(gear?reportHTML(result):window.weaponComparison.report(result,s)):''}
+    </div>
+    ${item?'<div id="reports" class="mtop"></div>':''}`
+    $('#optBuild').value=s.build
+    $('#optSample').onclick=sample
+    if($('#optPersonal'))$('#optPersonal').onclick=()=>usePersonal()
+    $('#optEdit').onclick=()=>{
+      s.codeOpen=$('#optCodeField').hidden
+      $('#optCodeField').hidden=!s.codeOpen
+      $('#optEdit').textContent=s.codeOpen?'Свернуть код':s.build?'Изменить код':'Вставить код'
+      $('#optEdit').setAttribute('aria-expanded',s.codeOpen)
+      if(s.codeOpen)$('#optBuild').focus()
+    }
+    if(item){
+      renderReport();historyList()
+      $('#toOpt').onclick=()=>window.fromCalculator({build:s.build,demo:s.demo,item:calcState.item,slot:calcState.slot})
+    }
+    if(gear){
+      $('#optQuotes').onclick=quote
+      loadExchange()
+      syncPrices()
+    }
+    if($('#optInspect'))$('#optInspect').onclick=inspectTree
+    if($('#optTreeOff'))$('#optTreeOff').onclick=()=>{invalidate();resetTree();render()}
+    $('#optForm').oninput=e=>{
+      const t=e.target, card=t.closest('[data-index]'), limit=t.closest('[data-limit]')
+      if(t.id==='optFile')return
+      invalidate(['optEnemy','optStrict'].includes(t.id)?'fight':s.mode)
+      if(card){
+        const row=s.items[+card.dataset.index]
+        if(t.hasAttribute('data-slot'))row.slot=t.value
+        else if(t.hasAttribute('data-currency')){row.currency=t.value;syncPrices()}
+        else{
+          if(t.hasAttribute('data-item')){
+            row.item=t.value
+            delete row.example
+            if(row.quote){card.querySelector('[data-cost]').value='';row.cost=''}
+          }else row.cost=t.value
+          if(row.quote){
+            delete row.quote;card.querySelector('[data-quote]').textContent=''
+            syncPrices()
+          }
+        }
+      }else if(limit){
+        const row=s.limits[+limit.dataset.limit]
+        delete row.example
+        row[t.tagName==='SELECT'?'key':'value']=t.value
+      }else if(t.id==='optBuild'){
+        const pos=t.selectionStart
+        const redraw=s.demo||s.tree||s.source!=='Код PoB 2'
+        changeBuild(t.value,'Код PoB 2')
+        s.codeOpen=true
+        if(redraw){render();$('#optBuild').focus();$('#optBuild').setSelectionRange(pos,pos)}
+        else $('#optName').textContent=s.build?'Код PoB 2':'Выбери персонажа или код PoB'
+      }
+      else if(t.dataset.weapon)s.weapons[t.dataset.weapon]=t.value
+      else if(t.id==='item')calcState.item=t.value
+      else if(t.id==='slot')calcState.slot=t.value
+      else if(t.id==='optMode'){s.tree.mode=t.value;render();$('#optMode').focus()}
+      else if(t.id==='optRefund')s.tree.refund=t.value
+      else if(t.id==='optTarget')s.tree.target=t.value
+      else if(t.id==='optPoints')s.tree.limit=t.value
+      else if(t.id==='optGoal')s.objective=t.value
+      else if(t.id==='optBudget')s.budget=t.value
+      else if(t.id==='optBudgetCurrency'){s.budgetCurrency=t.value;syncPrices()}
+      else if(t.dataset.rate){s.rates[t.dataset.rate]=t.value;syncPrices(false)}
+      else if(t.id==='optEnemy')s.enemy=t.value
+      else if(t.id==='optStrict')s.strict=t.checked
+    }
+    $('#optFile').onchange=async e=>{
+      const file=e.target.files[0]
+      if(!file)return
+      if(file.size>2097152)return showError('Файл превышает лимит в 2 МиБ.')
+      await run('Читаю XML…',async()=>changeBuild(await file.text(),file.name))
+    }
+    if(gear){
+      $('#optLimit').onclick=()=>{
+        invalidate()
+        const key=['Life',...Object.keys(limits)].find(k=>!s.limits.some(l=>l.key===k))
+        if(key)s.limits.push({key,value:''})
+        render();$('#optimizer .optLimit:last-child input')?.focus()
+      }
+      $('#optAdd').onclick=()=>{
+        invalidate();s.items.push(blank(s.budgetCurrency));render();$('#optimizer .optCandidate:last-child select')?.focus()
+      }
+      root.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{invalidate();s.items.splice(+btn.dataset.remove,1);render()})
+      root.querySelectorAll('[data-drop]').forEach(btn=>btn.onclick=()=>{invalidate();s.limits.splice(+btn.dataset.drop,1);render()})
+    }
+    $('#optForm').onsubmit=async e=>{
+      e.preventDefault()
+      if(s.running||!ensureBuild())return
+      const mode=s.mode
+      if(gear)await submit()
+      else if(item)await run('PoB пересчитывает билд…',()=>calculateItem(s.build,s.demo))
+      else await run('Сравниваю оба комплекта и проверяю повторный импорт…',async()=>{
+        s.weaponResult=await post('optimize',{mode:'sets',build:s.build,...s.weapons,enemy:s.enemy,strict:s.strict})
+      })
+      if(mode===s.mode&&!s.error)$('#optReport')?.scrollIntoView({block:'start'})
+    }
+    if($('#optCopy'))$('#optCopy').onclick=()=>copyCode($('#optCode'))
+    root.querySelectorAll('[data-copy-set]').forEach(btn=>btn.onclick=()=>copyCode(btn.parentNode.querySelector('textarea')))
+  }
+  async function copyCode(input){
+    try{await navigator.clipboard.writeText(input.value);toast('Код скопирован')}
+    catch{input.select();toast('Нажми Ctrl+C, чтобы скопировать код')}
+  }
+  function ensureBuild(){
+    if(state.build.trim())return true
+    if($('#optCodeField').hidden)$('#optEdit').click()
+    $('#optBuild').focus()
+    showError('Сначала подключи персонажа или вставь код PoB 2.')
+    return false
+  }
+  function usePersonal(){
+    const active=window.personalExport?.()
+    if(!active?.build){location.hash='character';return}
+    if(state.build&&state.build!==active.build&&!confirm('Заменить исходный билд во всех режимах? Твои предметы сохранятся.'))return
+    changeBuild(active.build,'Мой билд',active.demo)
+    render()
+  }
+  window.optimizerChecks=checkTable
+  window.optimizerBusy=()=>!!state.running
+  let pendingPersonal=false
+  function syncPersonal(){
+    if(state.running){pendingPersonal=true;return}
+    if(state.source!=='Мой билд'&&(state.build||state.source))return
+    const active=window.personalExport()
+    if(state.build===active.build&&state.demo===active.demo)return
+    const focused=document.activeElement
+    const field=focused?.closest('#optimizer')?focused:null
+    const selector=field?.id?'#'+field.id:field?.dataset.weapon?'[data-weapon="'+field.dataset.weapon+'"]':null
+    const card=field?.closest('[data-index]')
+    const slot=card?.dataset.index
+    const pos=field?.selectionStart
+    changeBuild(active.build,active.build?'Мой билд':'',active.demo)
+    state.notice=active.build?'Билд обновлён. Повтори расчёт для новых характеристик.':''
+    render()
+    const target=selector?$(selector):card?$('#optimizer [data-index="'+slot+'"] '+field.tagName):null
+    target?.focus({preventScroll:true})
+    if(target&&typeof pos==='number')target.setSelectionRange(pos,pos)
+  }
+  window.addEventListener('personalbuildchange',syncPersonal)
+  window.fromCalculator=({build,item='',slot='Weapon 1',demo=false})=>{
+    if(state.running)return toast('Дождись завершения расчёта')
+    if(!build.trim())return $('#optimizer')?ensureBuild():toast('Сначала загрузи билд')
+    if(state.build&&state.build!==build&&!confirm('Заменить исходный билд во всех режимах? Твои предметы сохранятся.'))return
+    if(state.build!==build||state.demo!==demo)changeBuild(build,'Мой билд',demo)
+    else if(!item&&window.personalExport().build===build)state.source='Мой билд'
+    if(item.trim()&&!state.items.some(row=>row.item===item&&row.slot===slot)){
+      const empty=state.items.find(row=>!row.item&&!row.cost)
+      if(empty)Object.assign(empty,{item,slot})
+      else if(state.items.length<20)state.items.push({...blank(state.budgetCurrency),item,slot})
+      else return toast('В подборе уже 20 предметов. Убери один и повтори.')
+      state.result=null
+      state.notice='Предмет добавлен. Укажи его цену или поставь 0 для своей вещи.'
+    }
+    if(location.hash==='#optimizer')render()
+    else location.hash='optimizer'
+  }
+  window.renderOptimizer=mode=>{
+    const active=window.personalExport?.()
+    if(!state.running&&active?.build&&(!state.build||state.source==='Мой билд'&&state.build!==active.build))
+      changeBuild(active.build,'Мой билд',active.demo)
+    const next=Object.hasOwn(modes,mode)?mode:'gear'
+    if(state.mode!==next){state.notice='';state.error=''}
+    state.mode=next
+    render()
+  }
+})()

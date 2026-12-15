@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0.4",
+  "revision": "70f3cab9de23ffec9f1f514741074f02380405ab",
+  "tables": {
+    "skills": {
+      "observed_utc": "2026-12-15T10:38:44+00:00",
+      "sha256": "40d2f14c057fb11c91f3f26e7e99d6cf5b8b0075e867795b6460f7216397dac2"
+    },
+    "skill_gems": {
+      "observed_utc": "2026-12-15T10:38:45+00:00",
+      "sha256": "34b7419b3d46008d2f8b06f08adc1013f6afe946faf75482fba044f1a8720545"
+    }
+  }
+}

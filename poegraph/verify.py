@@ -1,0 +1,131 @@
+"""Offline integrity, provenance and regression checks for all pinned snapshots."""
+import argparse
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
+import json
+
+from .audit import audit
+from .build import ARCHIVE, CURRENT, INTERIM, PREVIOUS
+from .history import releases, history
+from .market import market_report
+from .store import ROOT, connect, latest, encode
+
+
+def digest(db, stamp):
+    """Recompute the original Graph.save hash directly from ordered SQLite rows."""
+    sid = stamp["sid"]
+    checksum = hashlib.sha256(encode([stamp["patch"], stamp["pob"], stamp["revision"]]).encode())
+    for key, kind, name, props, source in db.execute(
+            "SELECT id,kind,name,props,source FROM nodes WHERE sid=? ORDER BY id", (sid,)):
+        checksum.update(encode([key, [kind, name, props, source]]).encode())
+    for src, rel, dst, props, source in db.execute(
+            "SELECT src,rel,dst,props,source FROM edges WHERE sid=? ORDER BY src,rel,dst,props", (sid,)):
+        checksum.update(encode([[src, rel, dst, props], source]).encode())
+    return checksum.hexdigest()
+
+
+def verify(db):
+    failures = []
+    def check(ok, issue):
+        if not ok:
+            failures.append(issue)
+    check([row[0] for row in db.execute("PRAGMA quick_check")] == ["ok"], "SQLite quick_check")
+    check(db.execute("PRAGMA foreign_key_check").fetchone() is None, "foreign keys")
+    pinned = [(patch, CURRENT.revision) for patch in ARCHIVE]
+    pinned += [(rel.game,rel.revision) for rel in (PREVIOUS,INTERIM,CURRENT)]
+    versions = releases(db)
+    known = {(s["patch"],s["revision"]):s for s in versions}
+    reports = []
+    for patch, rev in pinned:
+        stamp = known.get((patch,rev))
+        if not stamp:
+            failures.append("No snapshot for " + patch + " " + rev)
+            continue
+        sid = stamp["sid"]
+        check(digest(db,stamp)==stamp["digest"], f"#{sid} SHA-256")
+        counts = dict(db.execute("SELECT kind,COUNT(*) FROM nodes WHERE sid=? GROUP BY kind", (sid,)))
+        edges = db.execute("SELECT COUNT(*) FROM edges WHERE sid=?", (sid,)).fetchone()[0]
+        if patch in ARCHIVE:
+            check(not set(counts)-{"class","ascendancy","passive","option"}, f"#{sid} mixed sources")
+        if rev != CURRENT.revision:
+            check(not set(counts)&{"guide","db_card","atlas_map"}, f"#{sid} mixed observations")
+        report = audit(db,sid)
+        checks = {r["code"]:r for r in report["checks"]}
+        if patch not in ARCHIVE:
+            for code in ("weights","base_mods","trade","query"):
+                check(code in checks and checks[code]["gaps"]==0, f"#{sid} {code}")
+            check(counts.get("atlas_passive")=={"1.0":281,"0.5":575}[patch], f"#{sid} Atlas")
+        if patch==CURRENT.game and rev==CURRENT.revision:
+            for kind,total in (("external_effect",9963),("external_gem",1492),("game_mod",18697),
+                               ("game_base",5921),("game_level",100),("world_record",544)):
+                check(counts.get(kind)==total, f"#{sid} {kind}")
+            for code in ("spectre","minion","gem","pair","mod","base","rune",
+                         "craft","verisium","levels","world"):
+                check(checks.get("ext_"+code,{}).get("gaps")==0, f"#{sid} RePoE {code}")
+            for field,code in (("level","ext_mod_level"),("name","ext_base_name")):
+                num = sum(r["count"] for r in report["repoeDifferences"] if r["field"]==field)
+                check(num==checks.get(code,{}).get("gaps"), f"#{sid} missing differences for {code}")
+            for code, total, linked in (("gem",1243,1235),("unique",443,442),("poe2db",667,667),
+                                        ("treeId",5422,5422),("spectre",609,169)):
+                row=checks.get(code,{})
+                check(row.get("total")==total and row.get("linked",-1)>=linked, f"#{sid} {code}")
+            check(sid==latest(db)["sid"], "Unexpected active snapshot")
+            check(bool(history(db,sid,"skill:ArcPlayer")["observations"][-1]["fields"]),
+                  "Missing Arc history")
+            market = market_report(db,sid,{})
+            check(bool(market["before"]) and len(market["catalogue"])>=2,"Market archive")
+        reports.append({**stamp,"counts":counts,"nodes":sum(counts.values()),"edges":edges,
+                        "checks":report["checks"],"discrepancies":report["discrepancies"],
+                        "repoeDifferences":report["repoeDifferences"],
+                        "missingGemEffects":report["missingGemEffects"],
+                        "missingSpectreSkills":report["missingSpectreSkills"]})
+    return {"verified_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "failures":failures, "observations":reports}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report",action="store_true",help="Save var/verification.json")
+    parser.add_argument("--full",action="store_true",help="Run tests and all single-support / level comparisons")
+    args = parser.parse_args()
+    extra = {}
+    if args.full:
+        import unittest
+        import traceback
+        from tests.test_mechanics import exhaustive_checks
+        suite = unittest.defaultTestLoader.discover(str(ROOT/"tests"))
+        result = unittest.TextTestRunner(verbosity=2).run(suite)
+        extra["tests"] = {"run":result.testsRun, "failures":len(result.failures), "errors":len(result.errors),
+                          "skipped":len(result.skipped), "successful":result.wasSuccessful()}
+        try:
+            extra["lua"] = exhaustive_checks()
+        except Exception:
+            traceback.print_exc()
+            extra["lua"] = None
+    print("Checking SQLite, SHA-256 and source coverage...",flush=True)
+    with closing(connect(readonly=True)) as db:
+        db.execute("BEGIN")
+        report = verify(db)
+    if args.full:
+        report.update(extra)
+        if not (result.wasSuccessful() and result.testsRun and not result.skipped):
+            report["failures"].append("Test suite failed, empty or skipped")
+        if not extra["lua"]:
+            report["failures"].append("Lua comparison failed")
+    for row in report["observations"]:
+        print(f"#{row['sid']} {row['patch']} / {row['pob']}    {row['nodes']} nodes, "
+              f"{row['edges']} edges, {len(row['discrepancies'])} PoE2DB differences, "
+              f"{sum(x['count'] for x in row['repoeDifferences'])} RePoE differences")
+    if args.report:
+        filename=ROOT/"var/verification.json"
+        tmp=filename.with_suffix(".tmp")
+        tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n","utf8")
+        tmp.replace(filename)
+    if report["failures"]:
+        raise SystemExit(", ".join(report["failures"]))
+    print("Integrity and regression checks passed. See the audit for coverage gaps.")
+
+
+if __name__=="__main__":
+    main()

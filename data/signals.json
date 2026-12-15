@@ -1,0 +1,20 @@
+[
+  {"zone":"G2_10_2","id":"RisuA2WildKillRudja","npc":"Risu, Faridun Defector","lines":["Quickly, break the lock!"],"steps":[0,2],"source":"https://poe2db.tw/us/Risu%2C_Faridun_Defector"},
+  {"zone":"G2_10_2","id":"RisuA2WildUnlockCage","npc":"Risu, Faridun Defector","lines":["Winds praise you!"],"steps":[0,2,3],"source":"https://poe2db.tw/us/Risu%2C_Faridun_Defector"},
+  {"zone":"G2_3","id":"AsalaA2AncientGatesAfterKingSandsConjured","npc":"Sekhema Asala","lines":["Quickly! He conjures the very sands against us!"],"steps":[2],"source":"https://poe2db.tw/us/Sekhema_Asala"},
+  {"zone":"G2_12","id":"AsalaA2DreadnoughtCutOffHisHead","npc":"Sekhema Asala","lines":["It is done."],"steps":[1],"source":"https://poe2db.tw/us/Sekhema_Asala"},
+  {"zone":"G2_12","id":"AsalaA2DreadnoughtSentenceToDeath","npc":"Sekhema Asala","lines":["Jamanra! I return you to the embrace of death!"],"steps":[1],"source":"https://poe2db.tw/us/Sekhema_Asala"},
+  {"zone":"G1_15","id":"HoodedOneGeonorDeathSequenceFirst","npc":"The Hooded One","lines":["Allow me to clear your mind, if only for a moment."],"steps":[1],"source":"https://poe2db.tw/us/The_Hooded_One"},
+  {"zone":"G1_15","id":"HoodedOneGeonorDeathSequenceSecond","npc":"The Hooded One","lines":["Where has she taken the Beast?"],"steps":[1],"source":"https://poe2db.tw/us/The_Hooded_One"},
+  {"zone":"G2_13","id":"BalbalaAfterRattlecageFight","npc":"Balbala, the Advisor","lines":["I knew you would succeed!"],"steps":[2],"source":"https://poe2db.tw/us/Balbala%2C_the_Advisor"},
+  {"zone":"G2_13","id":"BalbalaAfterRattlecageFight2","npc":"Balbala, the Advisor","lines":["Victory is found one move at a time!"],"steps":[2],"source":"https://poe2db.tw/us/Balbala%2C_the_Advisor"},
+  {"zone":"G2_4_3","id":"WaterGoddessKilled","npc":"The Water Goddess","lines":["At last... death... Thank you..."],"steps":[1],"source":"https://poe2db.tw/us/The_Water_Goddess"},
+  {"zone":"G1_6","id":"UnaFeySpirits","npc":"Una","lines":["The old magicks still thrive! The way is open. Please, hurry."],"steps":[0],"source":"https://poe2db.tw/us/Una"},
+  {"zone":"G3_14","id":"ViperNapuatzi_Death_A","npc":"Viper Napuatzi","lines":["A voice... calls to me..."],"steps":[1],"source":"https://poe2db.tw/us/Viper_Napuatzi"},
+  {"zone":"G3_14","id":"ViperNapuatzi_Death_B","npc":"Viper Napuatzi","lines":["A vast hand... reaches out..."],"steps":[1],"source":"https://poe2db.tw/us/Viper_Napuatzi"},
+  {"zone":"G3_14","id":"Napuatzi_Death_Random","npc":"Viper Napuatzi","lines":["My war... is not over!"],"steps":[1],"source":"https://poe2db.tw/us/Viper_Napuatzi"},
+  {"zone":"G3_14","id":"Napuatzi_Death_3","npc":"Viper Napuatzi","lines":["No... I'm not ready...!"],"steps":[1],"source":"https://poe2db.tw/us/Viper_Napuatzi"},
+  {"zone":"G3_14","id":"Napuatzi_DeathAlt_Random","npc":"Viper Napuatzi","lines":["Do not let them... leave alive..."],"steps":[1],"source":"https://poe2db.tw/us/Viper_Napuatzi"},
+  {"zone":"G4_town","id":"Farrow_A4_ArrivingInKingsmarch_B2_Wild","npc":"Farrow","lines":["Let's see what we can discover together!"],"steps":[7],"source":"https://poe2db.tw/us/Farrow"},
+  {"zone":"G5_town","id":"elwynian_a5_onlimitedsupply_03","npc":"Elwynian","lines":["But you look pretty tough. I'm sure you can handle it!"],"steps":[1],"source":"https://poe2db.tw/us/Elwynian"}
+]

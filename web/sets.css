@@ -1,0 +1,17 @@
+#personalBuild{margin-bottom:22px}
+#launchPob[hidden],#charLast[hidden]{display:none}
+#setsRoot .setField{display:block;font-size:14px;color:#c6d0dc;margin-top:10px}
+#setsRoot textarea{display:block;min-height:120px;margin:6px 0 0}
+.weaponGrid,.weaponPair{display:grid;gap:14px;grid-template-columns:2fr 1fr}
+.weaponGrid section{min-width:0;padding:16px;border:1px solid var(--line);border-radius:9px;background:#14181e}
+.weaponGrid h3{display:flex;align-items:center;gap:10px}
+.weaponGrid h3 span{font-size:13px;font-weight:600;border:1px solid #705638;color:var(--gold);background:#31291e;border-radius:6px;padding:2px 7px}
+.weaponGrid section+section h3 span{color:var(--blue);border-color:#3a5975;background:#1a2939}
+.weaponPair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#optReport details textarea{display:block}
+@media(max-width:850px){.weaponGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+  .weaponPair{display:block}
+  #setsRoot textarea{min-height:82px}
+  .weaponGrid section{padding:12px}
+}

@@ -1,0 +1,270 @@
+[
+  {
+    "source": "https://poe2db.tw/us/Two-Stone_Ring",
+    "observed_utc": "2026-12-15T10:24:30+00:00",
+    "bases": [
+      {
+        "base": "Two-Stone Ring",
+        "req": {
+          "level": 35
+        },
+        "implicit": "+(12-16)% to Fire and Cold Resistances",
+        "baseTypeId": "Metadata/Items/Rings/FourRing13a"
+      },
+      {
+        "base": "Two-Stone Ring",
+        "req": {
+          "level": 35
+        },
+        "implicit": "+(12-16)% to Fire and Lightning Resistances",
+        "baseTypeId": "Metadata/Items/Rings/FourRing13b"
+      },
+      {
+        "base": "Two-Stone Ring",
+        "req": {
+          "level": 35
+        },
+        "implicit": "+(12-16)% to Cold and Lightning Resistances",
+        "baseTypeId": "Metadata/Items/Rings/FourRing13c"
+      }
+    ],
+    "uniques": [
+      {
+        "source": "https://poe2db.tw/us/Bereks_Grip",
+        "observed_utc": "2026-12-15T10:30:48+00:00",
+        "base": "Two-Stone Ring",
+        "req": {
+          "level": 42
+        },
+        "implicit": "+(12-16)% to Cold and Lightning Resistances",
+        "name": "Berek's Grip",
+        "quality": 20
+      },
+      {
+        "source": "https://poe2db.tw/us/Bereks_Pass",
+        "observed_utc": "2026-12-15T10:30:49+00:00",
+        "base": "Two-Stone Ring",
+        "req": {
+          "level": 42
+        },
+        "implicit": "+(12-16)% to Fire and Cold Resistances",
+        "name": "Berek's Pass",
+        "quality": 20
+      },
+      {
+        "source": "https://poe2db.tw/us/Bereks_Respite",
+        "observed_utc": "2026-12-15T10:30:50+00:00",
+        "base": "Two-Stone Ring",
+        "req": {
+          "level": 42
+        },
+        "implicit": "+(12-16)% to Fire and Lightning Resistances",
+        "name": "Berek's Respite",
+        "quality": 20
+      }
+    ]
+  },
+  {
+    "source": "https://poe2db.tw/us/Shrine_Sceptre",
+    "observed_utc": "2026-12-15T10:24:33+00:00",
+    "bases": [
+      {
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 26,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Fire",
+        "baseTypeId": "Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre6a"
+      },
+      {
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 26,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Ice",
+        "baseTypeId": "Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre6b"
+      },
+      {
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 26,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Lightning",
+        "baseTypeId": "Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre6c"
+      },
+      {
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 26,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Impurity",
+        "baseTypeId": "Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptreUnique1"
+      }
+    ],
+    "uniques": [
+      {
+        "source": "https://poe2db.tw/us/Sacred_Flame",
+        "observed_utc": "2026-12-15T10:30:54+00:00",
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 55,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Fire",
+        "name": "Sacred Flame",
+        "quality": 20
+      },
+      {
+        "source": "https://poe2db.tw/us/Guiding_Palm_of_the_Heart",
+        "observed_utc": "2026-12-15T10:30:51+00:00",
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 65,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Fire",
+        "name": "Guiding Palm of the Heart",
+        "quality": 20
+      },
+      {
+        "source": "https://poe2db.tw/us/Guiding_Palm_of_the_Eye",
+        "observed_utc": "2026-12-15T10:30:50+00:00",
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 65,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Ice",
+        "name": "Guiding Palm of the Eye",
+        "quality": 20
+      },
+      {
+        "source": "https://poe2db.tw/us/Guiding_Palm_of_the_Mind",
+        "observed_utc": "2026-12-15T10:30:53+00:00",
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 65,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Purity of Lightning",
+        "name": "Guiding Palm of the Mind",
+        "quality": 20
+      },
+      {
+        "source": "https://poe2db.tw/us/Palm_of_the_Dreamer",
+        "observed_utc": "2026-12-15T10:30:53+00:00",
+        "base": "Shrine Sceptre",
+        "req": {
+          "level": 65,
+          "str": 17,
+          "int": 38
+        },
+        "implicit": "Grants Skill: Impurity",
+        "name": "Palm of the Dreamer",
+        "quality": 20
+      }
+    ]
+  },
+  {
+    "source": "https://poe2db.tw/us/Ornate_Buckler",
+    "observed_utc": "2026-12-15T10:24:36+00:00",
+    "bases": [
+      {
+        "base": "Ornate Buckler",
+        "req": {
+          "level": 54,
+          "dex": 77
+        },
+        "implicit": "Grants Skill: Parry",
+        "evasion": 124,
+        "baseTypeId": "Metadata/Items/Armours/Shields/FourShieldDex11"
+      },
+      {
+        "base": "Ornate Buckler",
+        "req": {
+          "level": 65,
+          "dex": 91
+        },
+        "implicit": "Grants Skill: Parry",
+        "evasion": 148,
+        "baseTypeId": "Metadata/Items/Armours/Shields/FourShieldDex3Endgame"
+      }
+    ],
+    "uniques": [
+      {
+        "source": "https://poe2db.tw/us/Calgyras_Arc",
+        "observed_utc": "2026-12-15T10:30:40+00:00",
+        "base": "Ornate Buckler",
+        "req": {
+          "level": 54,
+          "dex": 77
+        },
+        "implicit": "Grants Skill: Parry",
+        "name": "Calgyra's Arc",
+        "quality": 20,
+        "evasion": [
+          238,
+          297
+        ],
+        "evasionMod": "(60-100)% increased Evasion Rating"
+      }
+    ]
+  },
+  {
+    "source": "https://poe2db.tw/us/Studded_Boots",
+    "observed_utc": "2026-12-15T10:30:38+00:00",
+    "bases": [
+      {
+        "base": "Studded Boots",
+        "req": {
+          "level": 28,
+          "dex": 39
+        },
+        "implicit": "",
+        "evasion": 102,
+        "baseTypeId": "Metadata/Items/Armours/Boots/FourBootsDex4"
+      },
+      {
+        "base": "Studded Boots",
+        "req": {
+          "level": 54,
+          "dex": 72
+        },
+        "implicit": "",
+        "evasion": 186,
+        "baseTypeId": "Metadata/Items/Armours/Boots/FourBootsDex4Cruel"
+      }
+    ],
+    "uniques": [
+      {
+        "source": "https://poe2db.tw/us/Thunderstep",
+        "observed_utc": "2026-12-15T10:30:39+00:00",
+        "base": "Studded Boots",
+        "req": {
+          "level": 28,
+          "dex": 39
+        },
+        "implicit": "Grants Skill: Level 8 Thunderous Impact",
+        "name": "Thunderstep",
+        "quality": 20,
+        "evasion": [
+          220,
+          244
+        ],
+        "evasionMod": "(80-100)% increased Evasion Rating"
+      }
+    ]
+  }
+]
