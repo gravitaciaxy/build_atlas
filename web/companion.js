@@ -3,7 +3,7 @@ let live, zones=[], offline=false
 async function post(path,payload){
   const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Atlas':'1'},body:JSON.stringify(payload)})
   const result=await res.json()
-  if(!res.ok)throw new Error(result.error||'Ошибка сервера')
+  if(!res.ok)throw Object.assign(new Error(result.error||'Ошибка сервера'),{status:res.status})
   return result
 }
 function syncLive(s){

@@ -1,8 +1,9 @@
-"""Screen single-slot upgrades against the active PoB export, entirely locally."""
+"""Simulate single-slot upgrades locally from the selected market source."""
 import math
 import re
 
 from . import optimizer as opt
+from . import pob_trader, trade_listings
 from .calculator import SLOTS, _attribute_warnings, _mod_warnings
 from .market import _batch, _catalogue
 from .mathcheck import check_snapshot
@@ -90,6 +91,12 @@ def _unique_url(item, league, level, budget, currency):
     })
 
 
+def _price_key(item):
+    # Keep seller prices intact. Only compare amounts expressed in the same unit.
+    amount = item.get("equivalent", item["cost"])
+    return amount if amount is not None else math.inf
+
+
 def _shortlist(xml, items, objective, minima, strict, limit):
     """Use transient PoB swaps to catch indirect effects before the slower full rebuilds."""
     if len(items) <= limit:
@@ -100,23 +107,38 @@ def _shortlist(xml, items, objective, minima, strict, limit):
     except RuntimeError:
         # A timed-out preview can fall back to the slot-diverse template order.
         return items[:limit], 0
-    ranked = [(score, item) for score, item in zip(scores, items, strict=True)
-              if type(score) in (float, int) and math.isfinite(score)]
-    ranked.sort(key=lambda pair: (-pair[0], pair[1]["cost"]))
-    picks = [item for _, item in ranked[:limit]]
-    if len(picks) < limit:
-        picks.extend([item for item in items if item not in picks][:limit-len(picks)])
-    return picks, len(ranked)
+
+    def priority(pair):
+        score, item = pair
+        # A missing quick estimate is not a rejection. Keep the original
+        # ordering among such templates if there is room for a full check.
+        if type(score) not in (float, int) or not math.isfinite(score):
+            return (math.inf, 0)
+        return (-score, _price_key(item))
+
+    ordered = sorted(zip(scores, items, strict=True), key=priority)
+    return [item for _, item in ordered[:limit]], len(items)
 
 
 def _scenario(s):
     return {"stats": s["stats"], "enemy": s.get("enemy"), "enemyLevel": s["enemyLevel"]}
 
 
-def _compare(xml, other, items, objective, minima, strict, enemy, before):
+def _auto_floors(stats, objective, minima):
+    floors = minima.copy()
+    protect = "TotalDPS" if objective == "TotalEHP" else "TotalEHP"
+    for key in ("FireResist", "ColdResist", "LightningResist", protect):
+        if key in stats:
+            floor = stats[key] * (0.95 if key == protect else 1)
+            floors[key] = max(floors.get(key, floor), floor)
+    return floors
+
+
+def _compare(xml, other, items, objective, minima, strict, enemy, before, *, automatic=False):
     # Exactly one swap at a time. Never charge for, or credit, a second change.
-    choices, _, costs = opt._gear_options(items)
-    plans = [{"ids": [], "cost": 0}] + [{"ids": [i], "cost": float(cost)} for i, cost in costs.items()]
+    choices, _, _ = opt._gear_options(items)
+    plans = [{"ids": [], "cost": 0}] + [{"ids": [i], "cost": _price_key(item)}
+                                       for i, item in enumerate(items, 1)]
     rows = opt._run(xml, other, choices, plans)
     original = rows[0]
     if (any(s.get("error") or objective not in s["stats"] or s["crosscheck"]["failed"] for s in original)
@@ -125,7 +147,9 @@ def _compare(xml, other, items, objective, minima, strict, enemy, before):
             or not math.isclose(original[0]["stats"][objective], before["stats"][objective], rel_tol=1e-8, abs_tol=1e-6)):
         raise ValueError("Не удалось воспроизвести условия боя в PoB.")
     base = min(s["stats"][objective] for s in original)
-    eligible, rejected = opt._rank(plans, rows, objective, minima, strict)
+    # Boss DPS can be much lower than export DPS even before an item swap.
+    floors = [_auto_floors(s["stats"], objective, minima) for s in original] if automatic else None
+    eligible, rejected = opt._rank(plans, rows, objective, minima, strict, per_scenario=floors)
     upgrades = []
     for row in eligible:
         if not row["ids"] or row["score"] <= base or math.isclose(row["score"], base, abs_tol=1e-6):
@@ -139,18 +163,39 @@ def _compare(xml, other, items, objective, minima, strict, enemy, before):
                 original=[_scenario(s) for s in original])
 
 
-def trade_advice(db, payload, folder=None):
+def trade_advice(db, payload, folder=None, *, trader=None, progress=None):
     required = {"build", "need", "league", "budget", "currency"}
     if (not isinstance(payload, dict) or not required <= payload.keys()
-            or payload.keys() - required - {"objective", "minima", "enemy", "strict"}):
+            or payload.keys() - required - {"objective", "minima", "enemy", "strict", "live", "priceMode"}
+            or type(payload.get("live", False)) is not bool):
         raise ValueError("Проверь поля запроса оптимизации.")
-    budget, currency = payload["budget"], payload["currency"]
-    league = _validate_trade(payload["league"], budget, currency)
-    objective = _objective(payload["need"], payload.get("objective"))
+    live = payload.get("live", False)
+    mode = payload.get("priceMode", "fixed")
+    if mode not in ("fixed", "any", "unlimited") or not live and mode != "fixed":
+        raise ValueError("Проверь поля запроса оптимизации.")
+    budget = None if mode == "unlimited" else payload["budget"]
+    currency = payload["currency"]
+    if mode != "fixed" and (not isinstance(currency, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", currency)):
+        raise ValueError("Проверь поля запроса оптимизации.")
+    league = _validate_trade(payload["league"], 1 if mode == "unlimited" else budget,
+                             currency if mode == "fixed" else "exalted")
+    need = payload["need"]
+    automatic = isinstance(need, str) and len(need) <= 160 and (
+        need.strip().casefold() in ("авто", "auto") or live and not need.strip())
+    objective = "TotalEHP" if automatic else _objective(need, payload.get("objective"))
     xml, _, minima, strict, enemy = opt._settings({**payload, "objective": objective})
     other = opt._alternative(xml, enemy)
-    scan = _generate(xml, dict(slots=SLOTS, objective=objective, budget=budget, currency=currency))
+    rates, maximum, rate_date = None, budget, None
+    if mode != "fixed":
+        rates, maximum, rate_date = trade_listings.pricing(league, folder, mode, budget, currency)
+    if progress:
+        progress("scan")
+    scan = _generate(xml, dict(slots=SLOTS, objective=objective, budget=maximum,
+                               currency=currency if mode == "fixed" else None,
+                               automatic=automatic))
     before, warnings = scan["before"], scan["warnings"]
+    if automatic:
+        objective = scan["objective"]
     if objective not in before["stats"]:
         raise ValueError(f"PoB не вернул {objective}.")
     warnings.extend(check_snapshot(before))
@@ -160,21 +205,50 @@ def trade_advice(db, payload, folder=None):
     summary = {k: before[k] for k in ("stats", "items", "className", "level", "skill", "weaponSet")}
     report = dict(objective=objective, before=summary, warnings=warnings, slots=slots,
                   observed=None, upgrades=[], rejected=[], evaluated=0, screened=0)
-    snapshot = _batch(_catalogue(folder), None, league)
-    if not snapshot:
-        return report
-    report["observed"] = snapshot["observed"]
-    items = candidates(db, snapshot=snapshot, budget=budget, currency=currency, level=before["level"],
-                       objective=objective, slots=[s["slot"] for s in slots], limit=300, include_indirect=True,
-                       weapon_types=before["weaponTypes"], stats=before["stats"])
-    if items:
-        items, report["screened"] = _shortlist(xml, items, objective, minima, strict, 8 if other else 12)
+    if automatic:
+        report.update(automatic=True, gaps=scan["gaps"], floors=_auto_floors(before["stats"], objective, minima))
+    if live:
+        report.update(live=True, league=league, priceMode=mode, ratesObserved=rate_date,
+                      budgetCurrency=currency)
+        if progress:
+            progress("listings")
         try:
-            report.update(_compare(xml, other, items, objective, minima, strict, enemy, before))
+            items, exact = trade_listings.listings(trader, league, scan["slots"], report, budget, currency,
+                                                   rates=rates, max_exalted=maximum)
+        except pob_trader.TraderUnavailable as exc:
+            report["traderState"] = str(exc)
+            return report
+        except OSError:
+            report["traderState"] = "failed"
+            return report
+    else:
+        if progress:
+            progress("snapshot")
+        snapshot = _batch(_catalogue(folder), None, league)
+        if not snapshot:
+            return report
+        report["observed"] = snapshot["observed"]
+        items = candidates(db, snapshot=snapshot, budget=budget, currency=currency, level=before["level"],
+                           objective=objective, slots=[s["slot"] for s in slots], limit=300, include_indirect=True,
+                           weapon_types=before["weaponTypes"], stats=before["stats"])
+    if items:
+        limit = 8 if other else 12
+        if progress and len(items) > limit:
+            progress("preview", len(items))
+        items, report["screened"] = _shortlist(xml, items, objective, report.get("floors", minima), strict, limit)
+        if progress:
+            progress("simulate", len(items))
+        try:
+            report.update(_compare(xml, other, items, objective, minima, strict, enemy, before, automatic=automatic))
         except (ValueError, RuntimeError) as exc:
             # A failed comparison must not discard the independently generated
             # weighted searches, or present a partial list of verified upgrades.
             report["error"] = str(exc)
-        for item in report["upgrades"]:
-            item["url"] = _unique_url(item, league, before["level"], budget, currency)
+        if live:
+            if progress and report["upgrades"]:
+                progress("verify")
+            trade_listings.verify(trader, league, report, exact)
+        else:
+            for item in report["upgrades"]:
+                item["url"] = _unique_url(item, league, before["level"], budget, currency)
     return report

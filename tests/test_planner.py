@@ -66,6 +66,39 @@ class RollingPlanner(unittest.TestCase):
         del self.t.weights[2]
         self.assertFalse(planner._ordinary(self.t, 2, BASE, None, False, False))
 
+    def test_shared_first_step_does_not_hide_a_better_fork(self):
+        t = self.t
+        t.target = True
+        t.nodes[7]["isNotable"] = True
+        t.weights[7] = .5
+        t.links[7] = {2}
+        t.links[1].remove(7)
+        t.links[2].add(7)
+        plans = planner._ordinary(t, 2, BASE, None, False, False)
+        paths = [tuple(m["id"] for m in plan.moves) for plan in plans]
+        self.assertCountEqual(paths, [(2, 3), (2, 7)])
+        rows = [simulated([BASE, dict(BASE, TotalDPS=150 if p[-1] == 7 else 102)]) for p in paths]
+        routes, _, _ = planner._rank(plans, dict(base=BASE, spent=2, extra=0, candidates=rows), {}, "", {})
+        self.assertEqual(routes[0]["path"][-1]["id"], 7)
+        # A fork beyond the current horizon should still be simulated just once.
+        t.links[2].remove(7)
+        t.links[3].add(7)
+        t.links[7] = {3}
+        self.assertEqual(len(planner._ordinary(t, 2, BASE, None, False, False)), 1)
+
+    def test_ascendancy_never_substitutes_an_unrelated_path_for_an_exhausted_guide(self):
+        t = self.t
+        t.nodes[2].update(ascendancyName="Knight", isAscendancyStart=True)
+        t.nodes[3].update(ascendancyName="Knight", isNotable=True)
+        t.nodes[4].update(ascendancyName="Knight", isNotable=True)
+        data = dict(ascendancy="Knight", trees=[[2, 3]], sources=[{"author": "A"}])
+        self.assertFalse(planner._asc_candidates(t, ["Knight"], {2, 3}, None, data))
+        # Repeated early trials in different guides should not crowd out later distinct paths.
+        data["trees"] = [[2, 3]] * 12 + [[2, 3, 4]]
+        data["sources"] = [{"author": str(i)} for i in range(13)]
+        plans = planner._asc_candidates(t, ["Knight"], set(), None, data)
+        self.assertEqual([p.reference for p in plans], ["0", "12"])
+
     def test_protection_on_intermediate_steps_and_weighted_progress(self):
         plans = planner._ordinary(self.t, 2, BASE, None, False, False)
         path, greedy = simulated([BASE, dict(BASE, TotalDPS=105)]), simulated([dict(BASE, TotalDPS=104)]*2)
@@ -80,7 +113,7 @@ class RollingPlanner(unittest.TestCase):
         self.assertTrue(reasons)
 
     def test_malformed_options_are_rejected_before_pob(self):
-        for bad in (dict(points=True), dict(points=1), dict(points=7), dict(focus=[]), dict(guide="own"),
+        for bad in ({}, dict(points=True), dict(points=1), dict(points=7), dict(focus=[]), dict(guide="own"),
                     dict(refund="yes"), dict(attribute=1), dict(weaponSet=4), dict(stats=[])):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 planner.plan_build(None, bad)

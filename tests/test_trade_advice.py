@@ -7,7 +7,7 @@ from unittest.mock import patch
 from poegraph.i18n import CYRILLIC, english
 from poegraph.optimizer import OBJECTIVES
 from poegraph.store import ROOT
-from poegraph.trade_advice import _compare, _objective, _slots, _unique_url, trade_advice
+from poegraph.trade_advice import _compare, _objective, _shortlist, _slots, _unique_url, trade_advice
 
 
 REQUEST = dict(build=(ROOT / "data/example.xml").read_text("utf8"), need="выживаемость",
@@ -79,6 +79,20 @@ class TradeAdviceTests(unittest.TestCase):
         self.assertEqual(report["baseline"], 9)
         self.assertEqual([(i["cost"], i["score"]) for i in report["upgrades"]], [(0.3, 15), (0.9, 15)])
         self.assertEqual(len(report["rejected"]), 3)
+        self.assertEqual(report["upgrades"][0]["scenarios"][1]["enemy"], "Boss")
+        self.assertEqual(report["upgrades"][0]["scenarios"][1]["enemyLevel"], 17)
+
+    def test_preview_orders_by_simulation_then_price_and_never_awards_a_score(self):
+        items = [dict(slot="Belt", item=str(i), cost=c) for i, c in enumerate([1, 0.9, 0.8, 0.7])]
+        args = (b"example", items, "Life", {"ColdResist": 10}, True, 2)
+        with patch("poegraph.trade_advice._generate", return_value={"preview": [14, False, 21, 21]}) as worker:
+            picks, total = _shortlist(*args)
+        self.assertEqual(picks, [items[3], items[2]])
+        self.assertEqual(total, 4)
+        self.assertEqual(worker.call_args.args[1]["minima"], {"ColdResist": 10})
+        self.assertTrue(all("score" not in p for p in picks))
+        with patch("poegraph.trade_advice._generate", side_effect=RuntimeError):
+            self.assertEqual(_shortlist(*args), (items[:2], 0))
 
     def test_link_does_not_send_build_or_template(self):
         url = _unique_url(dict(name="Example", base="Iron Ring", item="secret"), "My League", 17, 7, "exalted")

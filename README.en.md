@@ -6,9 +6,11 @@
 
 Build Atlas helps you plan your next level, compare gear and track campaign progress in Path of Exile 2. Import your character from Path of Building 2 (PoB 2) or start with an example for your class. Calculations run on your computer.
 
-[Version 0.4.0](https://github.com/gravitaciaxy/build_atlas/releases/tag/v0.4.0) includes campaign routes for all 10 classes, 67 public builds to compare and 11 snapshots of game data. Open an item, skill or passive in the knowledge graph to trace its connections, check the source and see what changed between versions.
+[Version 0.5.0](https://github.com/gravitaciaxy/build_atlas/releases/tag/v0.5.0) includes campaign routes for all 10 classes, 67 public builds to compare and 11 snapshots of game data. Open an item, skill or passive in the knowledge graph to trace its connections, check the source and see what changed between versions.
 
 [Leveling plan](#getting-started) · [Gear upgrades](#economy-calculations-and-optimization) · [Overlay](#campaign-overlay) · [Interactive map](#interactive-map) · [Run from source](#run-in-a-browser-from-source)
+
+**New in 0.5.0** · Open **My build**, find the suggested supports for your current stage and select **Compare supports in PoB**. Each trial adds one support to the original links and compares single-target damage and mana cost against a normal enemy and a boss. Check for a free socket in game. See the [simulation results and review](docs/review/README.md) and [source catalogue](docs/review/sources.md) in Russian.
 
 ## Windows x64 app
 
@@ -51,18 +53,20 @@ To load your character, open [My Build](http://127.0.0.1:8726/#character) and ch
 
 Once connected, select **Refresh character** to switch sources or check [auto-refresh](docs/pob-sync.md). See the [GGG account guide](docs/account.md) for character access requirements.
 
+Open **My Build → Combat conditions** to see Rage, charges and their sources. Game imports default to damage after ramp-up. XML files and PoB codes keep their exported settings. Change the scenario to recalculate DPS and use it in equipment and passive comparisons. Your original PoB file stays unchanged.
+
 ### Reading your plan
 
 1. **Now** marks your stage based on the latest import. Select a later stage to preview its requirements. Your character stays at the same level.
 2. **Next step** suggests one action. Expand the gem links to see requirements. A check mark means that support is enabled in this group in the active PoB skill set. Check sockets and compatibility separately.
-3. **Passives** shows a path from an allocated node to the nearest notable on the shared tree, without refunding points. The plan ranks nodes by their bonus text. Expand the single-point check to compare nearby nodes numerically. Guide stages change your skill and gear targets. Passive paths always start from your current tree.
+3. **Passives** can identify a clearing skill and a boss skill from your active links and guides. When it finds a pair, Build Atlas automatically compares up to 12 paths from your current tree in PoB and shows each skill’s damage change at each step. Ascendancy and single-point checks are available separately. A short path based on passive descriptions is available while PoB runs.
 4. **Change goal** lets you choose a guide tree for your class or load a target PoB XML file or code. With a guide, early stages follow your current gem’s progression and the final stage shows the author’s target. With your own export, Build Atlas compares active sets and trees, matching items by name in each slot. It remembers your goal for that character, except in examples.
 
 The [leveling guide](docs/leveling.md) lists sample characters, recommendation sources and the scope of pre-release testing.
 
 ### Choosing a plan for any of the 10 classes
 
-**Follow your current skill.** On your first import without a saved goal, Build Atlas uses your active skill group and weapon set in PoB to identify your main skill. This applies to the Duelist too. For a standard skill gem, you’ll see the stage available at your level, upcoming upgrades and attribute requirements. In **Gear → Vendor search · EN**, copy the search string for your stage.
+**Follow your build.** Your saved goal takes priority. For a recognized pair, Build Atlas looks for an endgame goal matching your class, Ascendancy and boss skill. If the pairing is ambiguous, the planner keeps your main PoB skill. For a standard skill gem, you’ll see the stage available at your level, upcoming upgrades and attribute requirements. In **Gear → Vendor search · EN**, copy the search string for your stage.
 
 Build Atlas selects supports from RePoE recommendations using effect types, gem family and your current links. A support’s tier alone can’t tell you the exact level when you can get it. Check damage and available sockets in PoB. For a basic attack, an item-granted skill or an unknown variant, Build Atlas keeps your current links and suggests checking your tree and gear. To see gem progression, select an active skill gem in PoB and refresh the import.
 
@@ -294,7 +298,7 @@ Run [`build-desktop.cmd`](build-desktop.cmd) on Windows x64 with Python 3.12, Tk
 The packager exports the visible graph versions to a fresh SQLite database and includes local price snapshots, the UI, examples and the calculation engine. It excludes the working `var` folder, logs and user profile. It checks the new archive before replacing the previous one.
 
 1. Bump `__version__` in [poegraph/__init__.py](poegraph/__init__.py), commit the changes and build the ZIP.
-2. In [GitHub Releases](https://github.com/gravitaciaxy/build_atlas/releases/new), tag that commit with the same version prefixed by `v`, for example `v0.4.0`.
+2. In [GitHub Releases](https://github.com/gravitaciaxy/build_atlas/releases/new), tag that commit with the same version prefixed by `v`, for example `v0.5.0`.
 3. Attach `dist/BuildAtlas-Windows-x64.zip` and `dist/BuildAtlas-Windows-x64.zip.sha256`. Publish the stable release as **Latest**. Users on older versions will see the update on their next check. The app skips drafts and prereleases.
 
 ## License

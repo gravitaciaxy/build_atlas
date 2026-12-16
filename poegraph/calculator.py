@@ -8,6 +8,7 @@ import subprocess
 from xml.etree import ElementTree as ET
 import zlib
 
+from . import combat as combat_config
 from .engine import _calculate
 from .mathcheck import check_snapshot
 
@@ -133,6 +134,9 @@ def _prepare(build: str) -> bytes:
     tree[:] = [spec]
     tree.set("activeSpec", "1")
     character.set("viewMode", "TREE")
+    # Compare every variant at the exported level. PoB's editor auto mode
+    # derives a new level from allocated points, even during a passive swap.
+    character.set("characterLevelAutoMode", "false")
     # Saved statistics are display caches. Never let a stale value into the worker.
     character[:] = [node for node in character if node.tag not in {"PlayerStat", "MinionStat"}]
     nodes = spec.get("nodes").split(",") if spec.get("nodes") else []
@@ -202,12 +206,14 @@ def _validate_item(item: str, slot: str) -> str:
     return item
 
 
-def calculate(build: str, item: str = "", slot: str = "Weapon 1") -> dict:
+def calculate(build: str, item: str = "", slot: str = "Weapon 1", *, combat=None) -> dict:
     """Run one private PoB process and return independent before/after snapshots."""
     xml = _prepare(build)
     item = _validate_item(item, slot)
-    # Three data arguments, passed with lua_pushlstring. No user text in Lua source.
+    # Data arguments passed with lua_pushlstring. No user text in Lua source.
     payload = b"\0".join((xml, item.encode("utf-8"), slot.encode("ascii")))
+    if combat is not None:
+        payload += b"\0" + combat_config.encode(combat)
     try:
         result = _calculate(-1, payload)
     except subprocess.TimeoutExpired:
@@ -216,6 +222,8 @@ def calculate(build: str, item: str = "", slot: str = "Weapon 1") -> dict:
         raise RuntimeError("Ошибка расчёта PoB2. Проверь экспорт и наличие локального движка.") from None
     if result.get("error"):
         raise ValueError(_MESSAGES.get(result["error"], _MESSAGES["load"]))
+    if combat is not None:
+        result["cleanBuild"] = combat_config.configured_xml(xml, combat, result.pop("combatInputs", {}))
     warnings = result["warnings"]
     before, after = result["before"], result["after"]
     _verify_import(xml, before)

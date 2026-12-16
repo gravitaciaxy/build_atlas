@@ -8,6 +8,7 @@ import re
 from xml.etree import ElementTree as ET
 
 from .calculator import _prepare
+from .leveling_guides import active_gems
 from .market_data import ALL, STASH, MARKET, digest, number, prices, utc
 from .passive_meta import TREE_VERSION, observations, public_data
 
@@ -301,15 +302,19 @@ def build_summary(payload):
     root = ET.fromstring(_prepare(payload.get("build")))
     character = root.find("Build")
     tree = root.find("Tree/Spec")
-    nodes = tree.get("nodes", "").split(",") if tree.get("nodes") else []
+    nodes = [n.strip() for n in tree.get("nodes").split(",")] if tree.get("nodes") else []
     if len(nodes) > 2048 or any(not re.fullmatch(r"[0-9]{1,10}", n) for n in nodes):
         raise ValueError("Некорректные ID пассивных умений.")
     groups, levels = [], []
+    equipment = _active(root, "Items", "ItemSet")
+    weapon_set = equipment.get("weaponSet", "1") if root.find("Items") is not None else "1"
+    if weapon_set not in ("1", "2", "3"):
+        raise ValueError("Неизвестный набор оружия.")
     for skill in _active(root, "Skills", "SkillSet"):
-        if skill.tag != "Skill" or skill.get("enabled") == "false":
+        if skill.tag != "Skill":
             continue
-        gems = [g for g in skill.findall("Gem") if g.get("enabled") != "false"]
-        group = [g.get("nameSpec") or g.get("skillId") for g in gems]
+        gems = active_gems(skill, int(weapon_set))
+        group = [g.get("nameSpec", "").strip() or g.get("skillId", "").strip() for g in gems]
         if group:
             if len(group) > 32 or not all(n and len(n) <= 120 for n in group):
                 raise ValueError("Проверь названия камней в PoB.")
@@ -317,7 +322,7 @@ def build_summary(payload):
             levels.append([[g.get("level", "")[:5], g.get("quality", "")[:5]] for g in gems])
     items = {item.get("id"): (item.text or "").strip() for item in root.findall("Items/Item")}
     gear, uniques = {}, {}
-    for pos, slot in enumerate(_active(root, "Items", "ItemSet")):
+    for pos, slot in enumerate(equipment):
         if pos > 256:
             raise ValueError("Слишком много слотов в наборе.")
         key, name = slot.get("itemId"), slot.get("name")

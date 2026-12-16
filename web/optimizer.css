@@ -1,7 +1,8 @@
 #optimizer {overflow-wrap:anywhere}
 #optimizer .bet {flex-wrap:wrap}
 #optimizer fieldset {border:0;padding:0;min-width:0;margin:0}
-#optimizer fieldset:disabled {opacity:.65}
+#optimizer fieldset:disabled:not(:has(.tradeLoader)) {opacity:.65}
+#optimizer fieldset:disabled:has(.tradeLoader) :is(input,textarea,select,button):not([aria-busy=true]){opacity:.65}
 #optimizer select {max-width:100%;padding:6px 10px}
 #optimizer input[type=number] {width:106px;max-width:100%;padding:6px 10px}
 #optimizer .optGrid,#optimizer .optCompare {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:16px}
@@ -12,6 +13,16 @@
 #optimizer .optControls .tick{margin-top:0}
 #optimizer .optControls select,#optimizer .optControls input[type=number]{background:#141920;color:var(--ink);height:38px}
 #optimizer .optTrade{padding-bottom:20px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+#optimizer .optTrade .optModes{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border:0}
+#optimizer .optTrade .optModes button{white-space:normal;overflow-wrap:normal;padding:8px 10px}
+#optimizer .optTrade .btn[aria-pressed=true]{background:#293c42;border-color:#62978e;color:#b5eddb}
+#optimizer .optTrade .optListing{overflow-wrap:anywhere}
+#optTrader{background:#171f28;border-left:3px solid #527f87;margin-top:12px;padding:10px 14px}
+#optTrader label.flex{font-size:14px;color:#cfdae8;margin-top:8px;cursor:pointer;flex-wrap:nowrap}
+#optimizer .tradePricing{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:14px}
+#optimizer .tradePricing label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#cfdae8;font-size:14px}
+#optimizer .tradePricing select{background:#141920;color:var(--ink);height:38px}
+#optimizer .tradePricing .sub{flex:1 1 270px;margin:0}
 #optimizer .optTrade .optControls{display:grid;grid-template-columns:1.6fr 196px 1.3fr auto;margin-top:12px;gap:12px}
 #optimizer .optTrade .optTradeManual{grid-template-columns:minmax(0,320px) minmax(0,160px) auto;justify-content:start}
 #optimizer .optTrade label{grid-template-columns:minmax(0,1fr)}
@@ -20,6 +31,32 @@
 #optimizer #optTradeSearch{background:#283545;color:#d9ecff;border-color:#44617f}
 #optimizer #optTradeSearch:hover{background:#354a62;border-color:var(--blue)}
 #optimizer #optTradeResult:not(:empty){margin-top:16px;border-top:1px solid var(--line);padding-top:16px;scroll-margin-top:24px}
+#optimizer #optTradeResult:has(.tradeLoader){padding-top:0;border:0}
+#optimizer .optTrade button[aria-busy=true]{cursor:progress;opacity:1}
+#optimizer .optTrade button[aria-busy=true]::before{
+  content:"";width:13px;height:13px;flex:none;border:2px solid currentColor;border-right-color:transparent;
+  border-radius:50%;animation:tradeSpin .85s linear infinite
+}
+.tradeLoader{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 16px;
+  padding:15px 16px;border-radius:8px;background:#1a252c;border:1px solid #354952;
+  color:#e4edf2;font-size:15px;line-height:1.4
+}
+#mbTrade .tradeLoader{margin-bottom:16px}
+.tradeLoader strong{font-weight:550}
+.tradeLoader [data-trade-time]{color:var(--jade);font-variant-numeric:tabular-nums;font-weight:600}
+.tradeTrack{grid-column:1/-1;height:4px;border-radius:4px;overflow:hidden;background:#35444d}
+.tradeTrack::before{
+  content:"";display:block;width:40%;height:100%;border-radius:inherit;
+  background:linear-gradient(90deg,transparent,var(--jade),#abe8da,transparent);
+  animation:tradeSweep 1.8s ease-in-out infinite
+}
+@keyframes tradeSpin{to{transform:rotate(360deg)}}
+@keyframes tradeSweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){
+  #optimizer .optTrade button[aria-busy=true]::before,.tradeTrack::before{animation:none}
+  .tradeTrack::before{width:100%;background:repeating-linear-gradient(120deg,#75bfa6 0 7px,transparent 7px 12px)}
+}
 #optimizer .optUpgrade{background:#181f27;border:1px solid var(--line);border-radius:8px;margin-top:12px;padding:14px 16px}
 #optimizer #optTradeResult>.optUpgrade{background:linear-gradient(112deg,#25322e,#1d262e);border-color:#495146}
 #optimizer .optUpgrade .bet{gap:6px 14px}

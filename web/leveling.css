@@ -1,4 +1,11 @@
 /* Character guide */
+.lvTrials{border-top:1px solid var(--lv-border);margin-top:14px;padding-top:14px}
+.lvTrials [role=status]{font-size:14px;line-height:1.55}
+.lvTrial{padding:9px 0;border-top:1px solid var(--lv-border);font-variant-numeric:tabular-nums}
+.lvTrial>div{display:grid;grid-template-columns:1fr 1.15fr .75fr;gap:2px 12px;color:var(--lv-copy)}
+.lvTrial>div span:not(:first-child){text-align:right}
+.lvTrial>div span.warm{grid-column:2/-1}
+@media(max-width:1050px){.lvTrial>div{grid-template-columns:1.55fr 1fr;margin-top:6px}.lvTrial>div span:first-child,.lvTrial>div span.warm{grid-column:1/-1}.lvTrial>div span:nth-child(2){text-align:left}}
 #personalBuild{--lv-gap:18px;--lv-border:#343c48;--lv-copy:#c5cfdb;overflow-wrap:anywhere}
 main.wrap:has(#personalBuild){padding-top:24px}
 #personalBuild :is(button,input,select,textarea):focus-visible,#personalBuild [tabindex="-1"]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}

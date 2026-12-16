@@ -4,7 +4,7 @@
 (() => {
   const cache=new WeakMap()
   const key='build-atlas:planner:1'
-  let busy=false
+  let busy=false,autoRunning=false
   window.plannerBusy=()=>busy
   let pollTimer,requesting=false
   const timestamp=t=>new Date(t*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
@@ -70,6 +70,128 @@
       refund:s?.refund!==false,attribute:s?.attribute!==false}
   }
 
+  // PoB keeps disabled groups in the index, but moves removed groups to a
+  // separate collection. The compact gem list on the character card omits both.
+  const skillCache=new WeakMap()
+  function skillGroups(b){
+    if(skillCache.has(b))return skillCache.get(b)
+    const root=new DOMParser().parseFromString(b.build,'application/xml').documentElement
+    const children=(parent,tag)=>Array.from(parent?.children||[]).filter(n=>n.tagName===tag)
+    function active(section,tag){
+      const parent=children(root,section)[0], sets=children(parent,tag)
+      const id=parent?.getAttribute('active'+tag)||'1'
+      return sets.length?sets.find(n=>n.getAttribute('id')===id):parent
+    }
+    const weapon=Number(active('Items','ItemSet')?.getAttribute('weaponSet')||b.base.weaponSet||1)
+    const included=n=>n.getAttribute('removed')!=='true'
+    const groups=[]
+    children(active('Skills','SkillSet'),'Skill').filter(included).forEach((group,i)=>{
+      const read=k=>group.getAttribute(k)
+      if(read('source')||read('active')!=='true'&&read('enabled')!=='true')return
+      const sets=['set1','set2'].map(k=>(read(k)??'true')==='true')
+      sets.push(read('set3')===null?sets.every(Boolean):read('set3')==='true')
+      if(sets.some(Boolean)&&!sets[weapon-1])return
+      const gem=children(group,'Gem')[0]
+      const name=gem?.getAttribute('nameSpec')?.trim()
+      if(!name||name.length>120||(gem.getAttribute('enabled')??'true')!=='true'||
+          gem.getAttribute('gemId')?.includes('/SupportGem')||gem.getAttribute('skillId')?.startsWith('Support'))return
+      groups.push({group:i+1,name})
+    })
+    skillCache.set(b,groups)
+    return groups
+  }
+  function selection(b){
+    const groups=skillGroups(b), prior=b.passiveRoles
+    const find=(name,index)=>{
+      const matches=groups.filter(g=>g.name===name)
+      return matches.length===1?matches[0]:matches.find(g=>g.group===index)
+    }
+    const mode=prior?.mode||'auto', auto=b.adaptive?.roles
+    function choose(role){
+      if(mode==='pair'&&prior[role])return find(prior[role].name,prior[role].group)
+      return groups.find(g=>g.group===auto?.[role])
+    }
+    let clear=choose('clear'), boss=choose('boss')
+    const pair=mode!=='single'&&!!clear&&!!boss&&clear!==boss
+    const unavailable=mode==='pair'&&!pair
+    clear??=groups.find(g=>g.group===b.base.mainGroup&&g!==boss)||groups.find(g=>g!==boss)
+    if(!boss||boss===clear)boss=groups.find(g=>g!==clear)
+    const weight=mode==='pair'?prior.bossWeight:auto?.bossWeight
+    const bossWeight=[25,50,75].includes(weight)?weight:50
+    return {groups,clear,boss,pair,bossWeight,unavailable,mode:unavailable?'single':mode}
+  }
+  function roleRequest(b){
+    const {pair,clear,boss,bossWeight}=selection(b)
+    return pair?{clear:clear.group,boss:boss.group,bossWeight}:undefined
+  }
+  function roleGoal(b,m){
+    if(m.kind!=='adaptive')return
+    const {mode,pair,clear,boss}=selection(b)
+    if(!pair)return
+    const name=b.destination?.id==='adaptive'?b.adaptive?.primary:mode==='auto'?b.adaptive?.roles?.goal:undefined
+    if(name===clear.name||name===boss.name)return name
+  }
+  function roleFields(b,m){
+    const {groups,clear,boss,pair,bossWeight,unavailable,mode}=selection(b)
+    const goal=m.target?.skill||m.meta?.skill||(m.auto?roleGoal(b,m):m.stages.at(-1)?.skill)
+    const options=chosen=>groups.map(g=>`<option value="${g.group}" ${g===chosen?'selected':''}>№${g.group} · ${esc(g.name)}</option>`).join('')
+    return `<div class="planRoleFields">
+      <label>Умения в PoB<select id="lvRoleMode">
+        <option value="auto" ${mode==='auto'?'selected':''}>Автобилд</option>
+        <option value="single" ${mode==='single'?'selected':''}>Основное · ${esc(b.base.skill)}</option>
+        <option value="pair" ${mode==='pair'?'selected':''} ${groups.length<2?'disabled':''}>Две роли вручную</option>
+      </select></label>
+      ${mode==='pair'?`<label>Зачистка · обычный враг<select id="lvRoleClear">${options(clear)}</select></label>
+        <label>Босс<select id="lvRoleBoss">${options(boss)}</select></label>
+        <label>Вес босса<select id="lvBossWeight">${[25,50,75].map(w=>`<option value="${w}" ${bossWeight===w?'selected':''}>${w}%</option>`).join('')}</select></label>`:''}
+      ${mode==='auto'&&pair?`<div class="planAuto"><b>Цель · ${esc(goal||boss.name)}</b>
+        <div>Зачистка · ${esc(clear.name)} · ${100-bossWeight}% <span>Босс · ${esc(boss.name)} · ${bossWeight}%</span></div></div>`:''}
+      </div>
+      ${unavailable?'<p class="warm">Сохранённая пара умений недоступна. Выбрано основное умение.</p>':''}
+      ${pair?`<p class="small">${mode==='pair'?`Вес зачистки · ${100-bossWeight}%. `:''}Приоритет помогает отобрать пути к цели. PoB проверяет оба умения на каждом шаге. Короткий путь без PoB общий для двух ролей.</p>`:
+        mode==='auto'?`<p class="small">Расчёт по основному умению · ${esc(b.base.skill)}. Для проверки выбери «Подобрать путь».</p>`:''}`
+  }
+  function changeRoles(b,field){
+    const current=selection(b)
+    const next={mode:current.mode,clear:current.clear,boss:current.boss,bossWeight:current.bossWeight}
+    if(field.id==='lvRoleMode')next.mode=field.value
+    else if(field.id==='lvBossWeight')next.bossWeight=Number(field.value)
+    else{
+      const role=field.id==='lvRoleClear'?'clear':'boss', other=role==='clear'?'boss':'clear'
+      const chosen=current.groups.find(g=>g.group===Number(field.value))
+      if(chosen===next[other])next[other]=next[role]
+      next[role]=chosen
+    }
+    b.passiveRoles=next
+    window.savePersonalBuild()
+    window.resetPassiveComparison(b,field.id)
+  }
+  function checkRoles(r,expected){
+    if(!r.roles&&r.tested===0&&r.reasons?.length)return
+    if(!expected&&!r.roles?.length)return
+    if(!expected||r.roles?.length!==2||r.roles.some((v,i)=>{
+      const key=i?'boss':'clear'
+      return v.role!==key||v.group!==expected[key]||v.enemy!==(i?'Boss':'None')||
+        v.weight!==(i?expected.bossWeight:100-expected.bossWeight)/100||!Number.isFinite(v.dps)||!v.skill
+    }))throw new Error('В расчёте PoB изменились роли или группы умений. Проверь выбор и повтори расчёт.')
+  }
+  const roleNames=['Зачистка','Босс']
+  const percent=v=>`<b class="${v>0?'add':v<0?'remove':''}">${v>0?'+':''}${num(v)}%</b>`
+  function gains(roles,row){
+    if(!roles?.length)return ''
+    const combined=row.combined??row.score
+    if(!Number.isFinite(combined)||row.gains?.length!==2||!row.gains.every(Number.isFinite))
+      throw new Error('PoB не вернул прирост урона для обеих ролей.')
+    return `<div class="planGains">${roles.map(({skill,dps,weight},i)=>{
+      const gain=row.gains[i], after=row.scenarios?.[i]?.stats?.TotalDPS??dps*(1+gain/100)
+      return `<div><small>${roleNames[i]} · ${esc(skill)} · ${num(weight*100)}%</small>
+        ${num(dps)} → ${num(after)} DPS · ${percent(gain)}</div>`
+    }).join('')}<div><small>С учётом весов</small>${percent(combined)}</div></div>`
+  }
+  const provisional=r=>r.provisional?
+    '<div class="planProvisional"><b>Предварительный прогноз</b>Сохранились предупреждения исходного импорта PoB. Проверь их перед распределением очков.</div>':''
+  window.passiveRoles={request:roleRequest,check:checkRoles,gains,provisional,selection,automatic:()=>autoRunning}
+
   const metrics={TotalDPS:'DPS',Life:'Здоровье',EnergyShield:'Энерг. щит',TotalEHP:'EHP',
     Str:'Сила',Dex:'Ловкость',Int:'Интеллект',
     LightningResist:'Молния',ColdResist:'Холод',FireResist:'Огонь',ChaosResist:'Хаос',ManaCost:'Расход маны',
@@ -77,8 +199,9 @@
   const attributes={Strength:'Сила',Dexterity:'Ловкость',Intelligence:'Интеллект'}
   const attr=name=>esc(attributes[name]||name)
   const citation=s=>/^https:\/\//i.test(s.url)?textLink(s.url,s.source):esc(s.source)
-  function changes(delta){
-    const values=Object.entries(metrics).filter(([k])=>Number.isFinite(delta?.[k])&&Math.abs(delta[k])>=.001)
+  function changes(delta,roles){
+    const values=Object.entries(metrics).filter(([k])=>(!roles?.length||k!=='TotalDPS')&&Number.isFinite(delta?.[k])&&Math.abs(delta[k])>=.001)
+    if(!values.length&&roles?.length)return ''
     if(!values.length)return '<span>Без изменений по этим показателям</span>'
     return values.map(([k,label])=>{
       const d=delta[k]
@@ -121,7 +244,7 @@
     }).join('')}</div>`
   }
 
-  function action(a,asc,number,passiveIcon,parent){
+  function action(a,asc,number,passiveIcon,parent,roles){
     const name=a.graphId?`<a href="${go(a.graphId)}">${esc(a.name)} ↗</a>`:esc(a.name)
     const add=a.op==='add'
     const title=add?`Взять ${name}${a.attr?' · '+attr(a.attr):''}`:
@@ -132,7 +255,8 @@
         <b>${title}</b>
         ${a.op==='attribute'?`<p>${name} · №${esc(a.id)}</p>`:''}
         ${a.stats?.length?`<p>${a.stats.map(esc).join(' · ')}</p>`:''}
-        <div class="planStats">${changes(a.delta)}</div>
+        ${gains(roles,a)}
+        <div class="planStats">${changes(a.delta,roles)}</div>
       </div></li>`
   }
 
@@ -152,12 +276,13 @@
       ${p.extra>0?`<p class="add">Дополнительные очки общего дерева · +${num(p.extra)}</p>`:''}
       ${asc&&Number.isFinite(p.popularity)?`<p>Доля восхождения в выборке лиги · ${num(p.popularity)}%</p>`:''}
       ${p.remaining>0?`<p class="warm">Дальше до ${esc(p.destination)} ещё ${num(p.remaining)} очк.</p>`:''}
-      <div class="planStats planTotal">${changes(p.delta)}</div>
-      ${gem(r.requirement,r.base,p.delta)}
+      ${gains(r.roles,p)}
+      <div class="planStats planTotal">${changes(p.delta,r.roles)}</div>
+      ${(r.roleRequirements||[r.requirement]).map(req=>gem(req,r.base,p.delta)).join('')}
       ${edits?'<p class="warm">Сначала проверь стоимость изменений в игре. Расход золота не учтён.</p>':''}
       ${p.path?.length?branchMaps(p):''}
       <p>От ${esc(p.fromName)} · На каждом шаге показана разница с текущим билдом.</p>
-      <ol class="lvNodes">${p.actions.map(a=>action(a,asc,a.op==='add'?++n:null,passiveIcon,branchFrom(a.id))).join('')}</ol>
+      <ol class="lvNodes">${p.actions.map(a=>action(a,asc,a.op==='add'?++n:null,passiveIcon,branchFrom(a.id),r.roles)).join('')}</ol>
     </div>`
   }
 
@@ -176,7 +301,10 @@
         ${meta.gems?.length?`<p>Камни · ${meta.gems.map(esc).join(' · ')}</p>`:''}
         ${meta.items?.length?`<p>Предметы · ${meta.items.map(esc).join(' · ')}</p>`:''}
       </details>`:''}
-      <p>Прогноз PoB · ${esc(r.currentSkill)} · ${levelText(esc(r.level))} · текущие вещи и камни.</p>
+      ${r.roles?.length?`<p>Прогноз PoB · ${r.roles.map(v=>esc(v.skill)+' '+num(v.dps)+' DPS').join(' · ')} · ${levelText(esc(r.level))}</p>
+        <p>Защита и расход маны показаны для зачистки.</p>
+        ${r.roleGuides?.length?`<p>Гайдов по умениям · ${r.roleGuides.map(g=>esc(g.skill)+' '+num(g.count)).join(' · ')}</p>`:''}`:
+        `<p>Прогноз PoB · ${esc(r.currentSkill)} · ${levelText(esc(r.level))} · текущие вещи и камни.</p>`}
       ${asc?'<p>Очки восхождения считаются отдельно. Часть вариантов пропущена, включая узлы с дополнительным выбором и Bannerlord.</p>':''}
       ${asc&&league?`<details><summary>Как учитывается популярность</summary>
         <p>Доля восхождения в лиге немного влияет на выбор. Она не показывает частоту связки с твоим умением.</p>
@@ -187,10 +315,11 @@
 
   function result(r,asc,passiveIcon,focus){
     const [best,...others]=asc?r.ascensions:[r.winner,...r.alternatives]
-    return `${source(r,asc)}
+    return `${provisional(r)}${source(r,asc)}
       ${best?`<details class="planOther"><summary>Как выбрали путь · ${num(best.score)}</summary>
         <p>PoB проверяет каждый шаг. Путь исключается при потере здоровья, щита, EHP или сопротивлений относительно исходного билда.</p>
-        <p>В расчётной части оценки 75% даёт итог, 25% — среднее по шагам. Берём изменения в процентах · ${focus==='defense'?`EHP + ${num(.2)} × DPS`:`DPS + ${num(.35)} × EHP`}.</p>
+        ${r.roles?.length?'<p>Для каждого умения считаем изменение DPS относительно его исходного урона. В общей оценке учитываем прирост в процентах и вес каждой роли.</p>':
+          `<p>В расчётной части оценки 75% даёт итог, 25% — среднее по шагам. Берём изменения в процентах · ${focus==='defense'?`EHP + ${num(.2)} × DPS`:`DPS + ${num(.35)} × EHP`}.</p>`}
         <p>Совпадения с целевым деревом или гайдами и сокращение нехватки атрибутов дают дополнительные баллы. Они могут перевесить прирост урона. Возврат очка и смена атрибута снижают оценку.</p>
       </details>`:''}
       ${r.warnings.length?`<details class="planOther"><summary class="warm">Предупреждения PoB · ${r.warnings.length}</summary>
@@ -208,11 +337,14 @@
     const host=document.createElement('div')
     host.id='lvPlanner'
     quick.before(host)
-    const s=settings()
+    const s=settings(), roles=roleRequest(b)
+    const automatic=!!roles&&selection(b).mode==='auto'&&!b.demo
+    const signature=()=>JSON.stringify([s,roles,b.passiveRoles?.mode,roleGoal(b,m),m.kind,m.meta?.skill])
     host.innerHTML=`<p>Сравни пути до важных узлов, включая проходные пассивки. Восхождение можно рассчитать отдельно.</p>
+      <div id="lvRoles">${roleFields(b,m)}</div>
       <div class="planButtons">
         <label>Очки <select id="lvPlanPoints">${[2,3,4,5,6].map(n=>`<option ${s.points===n?'selected':''}>${n}</option>`).join('')}</select></label>
-        <button type="button" class="btn main" id="lvPlanRun">Подобрать путь</button>
+        <button type="button" class="btn main" id="lvPlanRun">${automatic?'Пересчитать путь':'Подобрать путь'}</button>
         <button type="button" class="btn" id="lvAscendRun">Восхождение</button>
       </div>
       <div class="planOptions">
@@ -235,16 +367,22 @@
       slot.open=!!r&&state.active===which
       slot.lastElementChild.innerHTML=r?result(r,which==='asc',passiveIcon,state.focus):''
       if(which==='plan'){
+        const winner=r?.winner
+        slot.firstElementChild.textContent=winner&&roles?
+          `${r.provisional?'Предварительно · ':''}${winner.goal} · ${num(winner.points)} очк. · ${winner.combined>0?'+':''}${num(winner.combined)}%`:'Общее дерево'
         fast.open=!r?.winner
-        onRoute(r?.winner)
+        fast.firstElementChild.textContent=automatic&&!r?'Временный путь без расчёта PoB':'Короткий путь без расчёта PoB'
+        onRoute(winner&&{...winner,provisional:r.provisional})
       }
     }
     function reset(){
-      state={destination:b.destination,focus:focus(),options:JSON.stringify(s),revision:data.passiveMeta?.revision,update}
+      clearTimeout(state?.timer)
+      state={destination:b.destination,focus:focus(),options:signature(),revision:data.passiveMeta?.revision,update,schedule}
       cache.set(b,state)
       draw('plan')
       draw('asc')
       note.textContent=''
+      schedule()
     }
     // The character page can remount while PoB is still evaluating a plan.
     // Only the most recent view of this particular snapshot should be updated.
@@ -256,48 +394,80 @@
         draw(which)
       }
     }
-    const same=state&&state.destination===b.destination&&state.focus===focus()&&state.options===JSON.stringify(s)
+    const same=state&&state.destination===b.destination&&state.focus===focus()&&state.options===signature()
     const repeat=same&&state.revision!==data.passiveMeta?.revision&&state.active
     if(!same||state.revision!==data.passiveMeta?.revision)reset()
     else{
       state.update=update
+      state.schedule=schedule
       draw('plan')
       draw('asc')
+      note.textContent=state.message||''
+      schedule()
     }
-    host.onchange=()=>{
+    host.onchange=e=>{
+      if(e.target.closest('#lvRoles'))return changeRoles(b,e.target)
       s.points=Number(get('lvPlanPoints').value)
       s.refund=get('lvPlanRefund').checked
       s.attribute=get('lvPlanAttribute').checked
       try{localStorage.setItem(key,JSON.stringify(s))}catch{}
       reset()
     }
-    async function run(which){
-      if(busy)return
-      if(window.optimizerBusy?.()||window.personalDirty?.()||window.characterImportBusy?.()){
+    function blocked(){
+      return busy||autoRunning&&roles||get('lvPlanRun').disabled||window.optimizerBusy?.()||window.personalDirty?.()||window.characterImportBusy?.()
+    }
+    // One run per accepted build, destination and plan settings. A remount
+    // takes over the timer or the in-flight response from the previous view.
+    function schedule(delay=1000){
+      if(!automatic||state.attempted||state.plan)return
+      const token=state
+      clearTimeout(token.timer)
+      token.timer=setTimeout(()=>{
+        if(!host.isConnected||cache.get(b)!==token||token.attempted)return
+        if(document.hidden||blocked())return schedule()
+        run('plan',true)
+      },delay)
+    }
+    async function run(which,background=false){
+      if(blocked()){
         note.textContent='Дождись завершения расчёта или заверши импорт персонажа.'
         return
       }
       const asc=which==='asc',token=state
-      busy=true
-      note.textContent=asc?'Сравниваю варианты восхождения в PoB…':'Проверяю маршруты в PoB…'
-      window.setPlannerStatus(note.textContent)
+      if(!asc){clearTimeout(token.timer);token.attempted=true}
+      note.textContent=token.message=background?'Автобилд проверяет пути для зачистки и босса в PoB…':
+        asc?'Сравниваю варианты восхождения в PoB…':'Проверяю маршруты в PoB…'
+      if(background)autoRunning=true
+      else {busy=true;window.setPlannerStatus(note.textContent)}
       try{
         const r=await post(asc?'ascendancy-plan':'plan',{build:b.build,target:m.target?.build,
           stats:b.base.stats,skill:b.base.skill,weaponSet:b.base.weaponSet,focus:focus(),guide:m.kind,
-          ascendancy:m.meta?.ascendancy,goalSkill:m.meta?.skill,...s})
-        if(cache.get(b)!==token||token.destination!==b.destination)return
+          ascendancy:m.meta?.ascendancy,goalSkill:m.meta?.skill,roles,roleGoal:roleGoal(b,m),...s})
+        if(cache.get(b)!==token||token.destination!==b.destination||b.build!==window.personalExport().build)return
+        checkRoles(r,roles)
+        token.message=''
         token[which]=r
         token.active=which
         token.update(which,'')
-      }catch(error){if(cache.get(b)===token)token.update(which,error.message)}
+      }catch(error){
+        if(cache.get(b)!==token)return
+        token.message=error.message
+        if(background&&error.status===429&&(token.retries||0)<3){
+          token.retries=(token.retries||0)+1
+          token.attempted=false
+          token.message='PoB занят. Автобилд повторит расчёт автоматически.'
+          token.schedule(3000*token.retries)
+        }
+        token.update(which,token.message)
+      }
       finally{
-        busy=false
-        window.setPlannerStatus('')
+        if(background)autoRunning=false
+        else {busy=false;window.setPlannerStatus('')}
       }
     }
     get('lvPlanRun').onclick=()=>run('plan')
     get('lvAscendRun').onclick=()=>run('asc')
-    if(repeat)queueMicrotask(()=>{if(host.isConnected&&!document.hidden)run(repeat)})
+    if(repeat&&!automatic)queueMicrotask(()=>{if(host.isConnected&&!document.hidden)run(repeat)})
     return reset
   }
 })()

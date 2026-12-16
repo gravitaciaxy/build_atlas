@@ -92,6 +92,13 @@ class RouteEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "минуту"):
                 evaluate_routes(DEMO, [[ADD]], "melee")
 
+    def test_malformed_worker_results_cannot_hide_behind_a_shorter_prefix(self):
+        plans = [[ADD], [ADD, dict(op="add", id=43383)]]
+        for row in ([snapshot(43201)] * 3, [snapshot(43201)], [{"error": "passive"}, snapshot(43383)]):
+            with patch("poegraph.route_eval._calculate", return_value={"base": snapshot(), "results": [row]}):
+                with self.assertRaisesRegex(RuntimeError, "неполные данные"):
+                    evaluate_routes(DEMO, plans, "melee")
+
     def test_bounds_checked_before_starting_a_worker(self):
         with patch("poegraph.route_eval._calculate") as worker:
             for plans in ([], [[]], [[ADD]] * 13, [[ADD] * 7], [[dict(ADD, id=True)]],

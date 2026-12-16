@@ -56,10 +56,15 @@ def crosscheck(stats: dict, inputs: dict) -> dict:
         calculated.update(_damage(inputs))
         for index, hand in enumerate(inputs["hands"], 1):
             expected[f"AverageHit.{index}"] = hand.get("averageHit")
+        # Spells also expose the public stat. A changed display value must
+        # fail independently of the per-pass reference in the Lua operands.
+        if len(inputs["hands"]) == 1 and "AverageHit" in stats:
+            calculated["AverageHit"] = calculated["AverageHit.1"]
     except (KeyError, TypeError, ValueError, OverflowError):
         calculated.update(AverageDamage=None, TotalDPS=None)
-    if "extended" in inputs:
-        for key, reference in inputs["extended"].get("references", {}).items():
+    if isinstance(inputs.get("extended"), dict):
+        # dkjson writes an empty Lua table as [] unless it has an object hint.
+        for key, reference in (inputs["extended"].get("references") or {}).items():
             expected.setdefault(key, reference)
         extend(stats, inputs, calculated)
     checks, skipped, failed = [], [], []
@@ -73,8 +78,6 @@ def crosscheck(stats: dict, inputs: dict) -> dict:
             failed.append(name)
         checks.append({"stat": name, "python": actual, "pob": reference, "ok": ok})
     unverified = set(stats).difference(calculated)
-    if "AverageHit.1" in calculated and len(inputs["hands"]) == 1:
-        unverified.discard("AverageHit")
     return {"checks": checks, "failed": failed, "skipped": skipped, "unverified": sorted(unverified)}
 
 

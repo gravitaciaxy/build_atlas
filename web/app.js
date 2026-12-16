@@ -273,6 +273,8 @@ async function render(){
   if(legacy[location.hash])history.replaceState(null,'',legacy[location.hash])
   const parts=location.hash.slice(1).split('?')[0].split('/')
   const page=parts[0]||'character',req=++view
+  const focused=main.contains(document.activeElement)?document.activeElement:null
+  const modeLink=focused?.matches('.optModes a[href^="#optimizer"]')
   searchSeq++
   const active=['graph','changes'].includes(page)?'coverage':page
   document.querySelectorAll('header nav a').forEach(l=>{
@@ -292,6 +294,13 @@ async function render(){
     else if(page==='changes')await versionChanges(parts,req)
     else campaign()
   }catch(e){if(req===view)main.innerHTML=`<p class="note">${esc(e.message)} <a href="#graph">К графу</a></p>`}
+  finally{
+    if(req===view&&focused&&!focused.isConnected&&document.activeElement===document.body){
+      const currentMode=modeLink&&main.querySelector('.optModes a[aria-current="page"]')
+      const destination=currentMode||main
+      destination.focus({preventScroll:!currentMode})
+    }
+  }
 }
 $('.skip').onclick=e=>{e.preventDefault();main.focus()}
 window.addEventListener('personalbuildchange',()=>{

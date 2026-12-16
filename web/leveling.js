@@ -16,7 +16,6 @@
     up:'M4 15 12 7l8 8'
   }
   const icon=id=>`<svg class="lvIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[id]}"/></svg>`
-  const tag=(str,ok)=>`<span class="lvCheck ${ok?'yes':''}" aria-label="${ok?'Есть':'Нужно'}">${ok?icon('done'):str}</span>`
   // Only render exact matches from the game's catalogue. A name from a build
   // must never become part of a URL or select an unrelated illustration.
   function gameIcon(kind,name,style){
@@ -139,7 +138,10 @@
   function model(b){
     const a=b.base, dest=b.destination, target=dest?.target, plans=options(a)
     const goals=metaGoals(a)
-    const meta=dest?.id==='meta'&&!target?goals.find(g=>sameGoal(g,dest)):null
+    const roles=window.passiveRoles.selection(b)
+    const automatic=!b.demo&&!dest?.id&&roles.mode==='auto'&&roles.pair
+    const meta=dest?.id==='meta'&&!target?goals.find(g=>sameGoal(g,dest)):
+      automatic?goals.find(g=>g.ascendancy===a.ascendancy&&g.skill===b.adaptive.roles.goal):null
     const unavailable=dest?.id==='meta'&&!target&&!meta
     const guides=data.leveling?.guides||[]
     const author=name=>guides.find(g=>g.author===name)
@@ -203,7 +205,8 @@
       stages.push(...progress.stages)
       current=progress.current
     }
-    return {a,kind,plans,stages,current,gems,title,target,hasItem,auto,meta,goals,unavailable,campaign}
+    return {a,kind,plans,stages,current,gems,title,target,hasItem,auto,meta,goals,unavailable,campaign,
+      autoPath:!b.demo&&roles.mode==='auto'&&roles.pair}
   }
 
   // The same skill can be used in several groups. Compare supports within
@@ -418,6 +421,37 @@
       <button id="mbOptimize" class="btn" type="button">Сравнить в минмаксе →</button></section>`
   }
 
+  function supportResults(report){
+    const format=value=>Number.isFinite(value)?num(+value.toFixed(2)):'—'
+    const scenes=report.rows.flatMap(row=>row.scenarios)
+    const warnings=[...new Set(scenes.flatMap(s=>s.warnings))]
+    const unchecked=scenes.some(s=>s.unchecked?.some(k=>['CombinedDPS','ManaCostPerSecond'].includes(k)))
+    const line=(s,i,extra)=>{
+      const enemy=i?'Босс':'Обычный враг'
+      const delta=extra&&Number.isFinite(s.change)?` (${s.change>0?'+':''}${format(s.change)}%)`:''
+      return `<div><span>${enemy} · ${levelText(report.enemyLevels[i])}</span>
+        ${s.applied?`<span>${format(s.stats.CombinedDPS)} DPS${delta}</span>
+        <span>${format(s.stats.ManaCostPerSecond)} маны/с</span>`:
+        '<span class="warm">PoB не подтвердил связку</span>'}</div>`
+    }
+    return `<p class="lvFine">В каждом варианте проверяем одну новую поддержку. Урон по одной цели (CombinedDPS) не показывает охват группы врагов.</p>
+      ${report.rows.map(r=>`<div class="lvTrial"><b>${r.support?'+ '+esc(r.support):esc(report.skill)+' · сейчас'}</b>
+        ${r.scenarios.map((s,i)=>line(s,i,r.support)).join('')}</div>`).join('')}
+      ${unchecked?'<p class="lvFine">Часть значений получена из PoB без отдельной сверки.</p>':''}
+      ${warnings.length?`<details class="lvFine"><summary class="warm">Предупреждения PoB · ${warnings.length}</summary>
+        ${warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</details>`:''}`
+  }
+  async function testSupports(button,b){
+    const output=button.parentElement.querySelector('[role=status]')
+    button.disabled=true
+    output.textContent='Сравниваю поддержки в PoB…'
+    try{
+      const result=await post('compare-supports',{build:b.build,group:b.base.mainGroup,supports:b.adaptive.supports})
+      // Changing the stage, profile or import detaches this particular output.
+      if(output.isConnected)output.innerHTML=supportResults(result)
+    }catch(error){output.textContent=error.message}
+    finally{button.disabled=false}
+  }
   function stageContext(b,m,i){
     if(!m.stages[i].leveling)return m
     return {...m,kind:'adaptive',meta:null,auto:b.adaptive,gems:{...m.gems,...b.adaptive.gems}}
@@ -448,12 +482,18 @@
           '✓ Уже установлено · + Поддержка из RePoE. Проверены типы умений. Проверь гнёзда и эффект в PoB.':
           'Показаны связки из PoB. Для этой группы нет проверенной рекомендации по новой поддержке.'):
           (b.groups?'✓ Есть в связке &nbsp; · &nbsp; + Нужно добавить. ':'')+'Совместимость и свободные гнёзда проверь в PoB.'}</p>`}
+       ${!preview&&b.adaptive?.supports?.length&&Number.isInteger(b.base.mainGroup)?`<div class="lvTrials">
+         <button type="button" class="btn" id="lvTestSupports">Сравнить поддержки в PoB</button>
+         <p class="lvFine">${esc(b.base.skill)} · для примерки нужно одно свободное гнездо. Проверь его доступность в игре.</p>
+         <div role="status" aria-live="polite"></div></div>`:''}
       </section>
       <div id="lvTreeSlot"></div></div>
       <div class="lvColumn"><section id="lvReady" class="panel lvBlock" tabindex="-1"><h2>${gameIcon('skill',checkSkill,'lvGuideSkill')||icon('goal')}${stage.rank?esc(checkSkill)+' · '+stage.rank.rank:'Цель · '+esc(checkSkill)}</h2>
         ${req.length?`<div class="lvMeter"><span>${m.meta?'Базовые условия цели':filled===req.length?'Условия выполнены':'Выполнено условий'}</span><b>${filled} из ${req.length}</b></div>
         <progress value="${filled}" max="${req.length}" aria-label="Условия для цели"></progress>
-        ${req.map(r=>`<div class="lvRequirement">${tag('·',r.ok)}<span>${esc(r.label)}</span>
+        ${req.map(r=>`<div class="lvRequirement">
+        <span class="lvCheck ${r.ok?'yes':''}" aria-hidden="true">${r.ok?icon('done'):'·'}</span>
+        <span>${esc(r.label)}<span class="visually-hidden"> · ${r.ok?'Есть':'Нужно'}</span></span>
         <b>${esc(r.value)}</b>${r.ok||!r.hint?'':`<small>${esc(r.hint)}</small>`}</div>`).join('')}
         <p class="lvFine">${stage.rank?'Требования камня по данным PoB. ':m.gems[checkSkill]?.tier?'Минимум для камня тира '+m.gems[checkSkill].tier+'. ':''}${preview?'Сравнение с текущим персонажем.':esc(state)+'.'}</p>`:
         `<p class="sub">${esc(m.a.className)} · ${levelText(esc(m.a.level))}</p>`}
@@ -515,7 +555,11 @@
     const route=m.planned||m.route
     if(!shortcut)return
     shortcut.hidden=!route?.path.length
-    if(!shortcut.hidden)shortcut.innerHTML=`${icon('tree')}<span>Пассивки · ${esc(route.goal)} · ${route.points??route.path.length} очк.</span>${icon('arrow')}`
+    if(!shortcut.hidden){
+      const title=route.provisional?'Предварительно':m.autoPath&&!m.planned?'Временный путь':'Пассивки'
+      const gain=Number.isFinite(route.combined)?' · '+(route.combined>0?'+':'')+num(route.combined)+'%':''
+      shortcut.innerHTML=`${icon('tree')}<span>${title} · ${esc(route.goal)} · ${route.points??route.path.length} очк.${gain}</span>${icon('arrow')}`
+    }
   }
 
   function pathPanel(root,b,m,tree){
@@ -556,7 +600,8 @@
     }
     if(picker)picker.onchange=()=>{
       focus=picker.value
-      b.destination={...(!m.unavailable&&b.destination),id:m.kind,focus}
+      // Changing a priority alone must not pin an inferred endgame goal.
+      b.destination={...(!m.unavailable&&b.destination),focus}
       resetPlan?.()
       window.savePersonalBuild()
       update()
@@ -638,6 +683,7 @@
     root.onclick=e=>{
       const btn=e.target.closest('button')
       if(!btn)return
+      if(btn.id==='lvTestSupports')return testSupports(btn,b)
       if(btn.id==='lvCopyRegex'){
         const code=get('lvRegex'),status=get('lvCopyStatus')
         const select=()=>{

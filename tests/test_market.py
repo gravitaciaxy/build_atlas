@@ -253,6 +253,21 @@ class EconomyTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_history_uses_the_same_links_as_the_active_build(self):
+        from poegraph.leveling_guides import active_links
+        xml = EXAMPLE.replace('weaponSet="1"', 'weaponSet="3"').replace("59779,97", "59779, 97")
+        xml = xml.replace("</SkillSet>", """
+            <Skill enabled="true" removed="true"><Gem nameSpec="Former"/></Skill>
+            <Skill enabled="true" set1="true" set2="false"><Gem nameSpec="Swap"/></Skill>
+            <Skill enabled="true"><Gem nameSpec="Off" enabled="false"/><Gem nameSpec="Support"/></Skill>
+            <Skill active="true" set3="true"><Gem nameSpec=" Cyclone " level="7"/></Skill>
+          </SkillSet>""")
+        report = build_summary({"build": xml})
+        self.assertIn("97", report["passives"])
+        self.assertEqual(report["groups"], active_links(xml.encode(), 3))
+        self.assertEqual(report["groups"], [["Charged Slash", "Rapid Attacks I"], ["Cyclone"]])
+        self.assertEqual(report["levels"][-1], [["7", ""]])
+
     def test_build_history_excludes_raw_xml_and_gear(self):
         xml = EXAMPLE.replace("Rarity: NORMAL\nIron Ring", "Rarity: UNIQUE\nBlackheart\nIron Ring\nCorrupted")
         summary = build_summary({"build": xml})

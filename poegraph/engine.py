@@ -12,7 +12,9 @@ if __name__ == "__main__":
     # The isolated -I worker has no package search path.
     from runpy import run_path
     MATH_INPUTS = run_path(str(Path(__file__).with_name("math_inputs.py")))["MATH_INPUTS"]
+    COMBAT = run_path(str(Path(__file__).with_name("combat.py")))["COMBAT"]
 else:
+    from .combat import COMBAT
     from .math_inputs import MATH_INPUTS
 
 
@@ -62,7 +64,7 @@ end
 return require('dkjson').encode(results)
 """
 
-_EQUIPMENT = _BOOT + MATH_INPUTS + b"""
+_EQUIPMENT = _BOOT + MATH_INPUTS + COMBAT + b"""
 local json = require('dkjson')
 -- No profile, saved builds or external downloads are needed for this calculation.
 io.open = function() return nil end
@@ -172,7 +174,7 @@ local function snapshot(warnings)
     if skill.disableReason then table.insert(warnings, skill.disableReason) end
     local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
     return {
-        stats=stats, items=items, unsupported=unsupported, skill=skill.activeEffect.grantedEffect.name,
+        stats=stats, combat=combatState(env), items=items, unsupported=unsupported, skill=skill.activeEffect.grantedEffect.name,
         allocated=allocated, selected=selected, skillId=skill.activeEffect.grantedEffect.id,
         weaponTypes=weaponTypes, mainGroup=build.mainSocketGroup,
         groupSkill=group and group.mainActiveSkill or 1,
@@ -183,10 +185,23 @@ local function snapshot(warnings)
         ascendancy=build.spec.curAscendClassId ~= 0 and build.spec.curAscendClassName or '',
     }
 end
-local function loadOriginal(xml)
+local function loadOriginal(xml, explicitCombat)
     wipeGlobalCache()
     loadBuildFromXML(xml, 'Local calculator')
-    return not __mainObject__.promptMsg and build.spec and build.targetVersion == liveTargetVersion
+    if __mainObject__.promptMsg or not build.spec or build.targetVersion ~= liveTargetVersion then return false end
+    local mode = not explicitCombat and xml:match('^<PathOfBuilding2[^>]- atlasCombat="(%w+)"')
+    scenario = nil
+    if mode == "auto" then
+        scenario = {mode=mode}
+        -- A new main group may need different movement and support conditions
+        -- before the baseline, just as it does after a passive or item change.
+        applyCombat(scenario)
+    elseif mode == "manual" then
+        local state = combatState(build.calcsTab.mainEnv)
+        state.mode = mode
+        scenario = state
+    end
+    return true
 end
 -- Main hand must be selected before the off-hand slot is validated.
 local function equip(swaps, layout)
@@ -222,6 +237,7 @@ local function equip(swaps, layout)
     tab:PopulateSlots()
     wipeGlobalCache()
     build.calcsTab:BuildOutput(true)
+    if scenario then applyCombat(scenario) end
     build:RefreshStatList()
     for key, id in pairs(ids) do
         if tab.slots[key].selItemId ~= id or not tab:IsItemValidForSlot(tab.items[id], key) then
@@ -355,10 +371,20 @@ return json.encode({xml=build:SaveDB('Atlas'), snapshot=before, unresolvedReward
 """
 
 _COMPARE = _EQUIPMENT + b"""
-local xml, raw, slot = ...
-if not loadOriginal(xml) then return json.encode({error='load'}) end
+local xml, raw, slot, combat = ...
+if not loadOriginal(xml, combat) then return json.encode({error='load'}) end
+local originalDPS, inputs
+if combat then
+    local options = json.decode(combat)
+    if options.mode ~= "original" then
+        originalDPS = build.calcsTab.mainEnv.player.output.TotalDPS
+        scenario = options
+        inputs = applyCombat(options)
+    end
+end
 local warnings = {}
 local before = snapshot(warnings)
+before.combat.originalDPS = originalDPS
 local after = json.null
 if #raw > 0 then
     local err = equip({{slot=slot, item=raw}})
@@ -368,16 +394,50 @@ if #raw > 0 then
         table.insert(warnings, 'Required level: ' .. after.requiredLevel)
     end
 end
-return json.encode({before=before, after=after, warnings=warnings})
+return json.encode({before=before, after=after, warnings=warnings, combatInputs=inputs})
 """
 
 _BATCH = _EQUIPMENT + b"""
 local xml, other, raw = ...
 local job = assert(json.decode(raw))
+if job.probes then
+    -- Standalone exports, one fresh PoB build per case. effectList contains
+    -- the supports PoB actually applied, unlike the unfiltered supportList.
+    local results = {}
+    for i, source in ipairs(job.probes) do
+        if not loadOriginal(source) then
+            results[i] = {error='load'}
+        else
+            local warnings, applied = {}, {}
+            local main = build.calcsTab.mainEnv.player.mainSkill
+            for _, effect in ipairs(main.effectList or {}) do
+                if effect.grantedEffect.support and not effect.superseded then
+                    applied[#applied+1] = effect.grantedEffect.id
+                end
+            end
+            local row = snapshot(warnings)
+            row.warnings, row.applied = warnings, applied
+            results[i] = row
+        end
+        collectgarbage('step', 500)
+    end
+    return json.encode({results=results})
+end
 if job.trade then
     if not loadOriginal(xml) then return json.encode({error='load'}) end
     local trade, warnings = job.trade, {}
     local before, tab = snapshot(warnings), build.itemsTab
+    local gaps = {}
+    if trade.automatic then
+        local output = build.calcsTab.mainEnv.player.output
+        for _, name in ipairs({'FireResist','ColdResist','LightningResist'}) do
+            local gap = output['Missing'..name]
+            if gap and gap > 0 then gaps[name] = gap end
+        end
+        -- Use PoB's own caps, including modifiers to maximum resistances.
+        local defend = next(gaps) or (before.stats.TotalDPS or 0) <= 0
+        trade.objective = (defend and before.stats.TotalEHP) and 'TotalEHP' or 'TotalDPS'
+    end
     local calculate = build.calcsTab:GetMiscCalculator()
     if trade.preview then
         -- Rank templates in isolation. Never add them to the item set, and
@@ -538,7 +598,7 @@ if job.trade then
         end
         rows[#rows+1] = row
     end
-    return json.encode({before=before, warnings=warnings, slots=rows})
+    return json.encode({before=before, warnings=warnings, slots=rows, objective=trade.objective, gaps=gaps})
 end
 -- Restrict one-step search to standard, shared, single-choice nodes.
 local function ordinary(node, allowAttribute, ascendancy)
@@ -785,7 +845,7 @@ def _run(level: int) -> str:
             if not status:
                 if level < 0:
                     args = _worker_stream(sys.stdin, "rb").read().split(b"\0")
-                    if len(args) != (1 if level == -3 else 3):
+                    if len(args) not in {-3: (1,), -2: (3,), -1: (3, 4)}[level]:
                         raise ValueError("Invalid worker request")
                     for arg in args:
                         lua.lua_pushlstring(state, arg, len(arg))

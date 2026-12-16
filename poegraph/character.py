@@ -12,6 +12,8 @@ from xml.etree import ElementTree as ET
 
 from .calculator import _active, _prepare, calculate
 from .engine import _calculate
+from .leveling_guides import active_gems
+from .skill_roles import socket_groups
 
 
 MAX_JSON = 2 * 1024 * 1024
@@ -324,15 +326,13 @@ def import_character_json(raw: str | bytes) -> dict:
 def select_group(build: str, index: int) -> dict:
     """Choose one enabled 1-based group on the active skill set of an imported copy."""
     root = ET.fromstring(_prepare(build))
-    skills = root.find("Skills")
-    groups = _active(skills, "SkillSet").findall("Skill") if skills is not None else []
+    groups = socket_groups(root)
     if type(index) is not int or not 1 <= index <= len(groups):
         raise ValueError("Такой группы умений нет в активном наборе.")
     group = groups[index - 1]
     items = root.find("Items")
     current = _active(items, "ItemSet").get("weaponSet", "1") if items is not None else "1"
-    if (group.get("enabled", "true") != "true" or group.get("set" + current) == "false"
-            or not any(gem.get("enabled", "true") == "true" for gem in group.findall("Gem"))):
+    if current not in ("1", "2", "3") or not active_gems(group, int(current)):
         raise ValueError("Группа отключена или недоступна с текущей экипировкой.")
     hero = root.find("Build")
     hero.attrib.pop("mainSkillIndex", None)  # Legacy selector takes priority over mainSocketGroup.

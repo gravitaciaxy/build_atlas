@@ -32,7 +32,7 @@ async function run(browser) {
   const page = await context.newPage()
   page.setDefaultTimeout(7500)
   await page.clock.install()
-  const requests = [], errors = [], calculated = []
+  const requests = [], errors = [], calculated = [], scenarios = []
   // Use Chrome's temporary, origin-private file system. No access to a user's
   // actual saves is required. Only the native file chooser is substituted.
   await page.addInitScript(()=>{
@@ -122,6 +122,7 @@ async function run(browser) {
         return json({build:body.build.replace(/mainSocketGroup="\d+"/, 'mainSocketGroup="' + body.index + '"')})
       case '/api/build-summary': return json({groups:skills.map(skill => [skill])})
       case '/api/calculate': {
+        scenarios.push(body.combat)
         const sourceLevel = Number(body.build.match(/<Build level="(\d+)"/)?.[1])
         const game=body.game?progress(sourceLevel):undefined
         const lvl=game?.playerLevel||sourceLevel
@@ -129,12 +130,17 @@ async function run(browser) {
         if(!lvl || !skills[group-1])return json({error:'Invalid test XML'}, 400)
         calculated.push(lvl)
         const original = body.persist ? body.build.replace('<Notes>do-not-keep</Notes>', '') : undefined
+        const manual=body.combat?.mode==='manual'
         const cleanBuild=original?.replace(/<Build level="\d+"/,'<Build level="'+lvl+'"')
+          .replace('<PathOfBuilding2>',manual?'<PathOfBuilding2 atlasCombat="manual">':'<PathOfBuilding2>')
+        const combat={rage:0,frenzy:0,power:0,endurance:0,moving:false,momentum:false,
+          rageMax:44,frenzyMax:3,powerMax:3,enduranceMax:3,sources:{rage:['Rage I']},
+          squireMark:true,hasMomentum:false,...(manual?{...body.combat,originalDPS:20}:{})}
         const adaptive={primary:skills[group-1],linked:group===1?['Rapid Attacks I']:[],supports:[],
           ranks:[1,17,22,32].map((level,i)=>({level,rank:i+1}))}
-        return json({warnings:[], cleanBuild,adaptive,sourceBuild:game?.playerLevel?original:undefined,
+        return json({warnings:[], cleanBuild,adaptive,sourceBuild:game?.playerLevel||manual?original:undefined,
           progress:game,links:[['Charged Slash','Rapid Attacks I'],['Sword Slash']], before:{
-          level:lvl, className:'Duelist', mainGroup:group, skill:skills[group-1],
+          combat, level:lvl, className:'Duelist', mainGroup:group, skill:skills[group-1],
           enemy:'None', enemyLevel:game?.enemyLevel||lvl, weaponSet:1, requiredLevel:1,
           items:{'Weapon 1':'Bastard Sword'}, weaponTypes:{'Weapon 1':'Two Hand Sword'},
           stats:{Life:130+12*lvl, EnergyShield:0, TotalEHP:400, TotalDPS:25, Str:28, Dex:25,
@@ -177,6 +183,31 @@ async function run(browser) {
     await page.click('#mbBegin')
     await waitBuild(17)
     assert.equal(requests[0].path,'/api/pob-last')
+    assert.deepEqual(scenarios.at(-1),{mode:'auto'})
+    await page.click('#mbCombat > summary')
+    assert.match(await page.innerText('#mbCombat'),/Sniper’s Mark/)
+    await page.selectOption('#mbCombatMode','manual')
+    await page.fill('#mbCombatRage','45')
+    assert.equal(await page.evaluate(()=>document.querySelector('#mbCombatForm').checkValidity()),false)
+    await page.fill('#mbCombatRage','12')
+    await page.fill('#mbCombatFrenzy','2')
+    await page.check('#mbCombatMoving')
+    await tick()
+    assert.equal(await page.inputValue('#mbCombatRage'),'12')
+    await page.click('#mbCombatApply')
+    await page.locator('#mbCombat').filter({hasText:'20 DPS → 25 DPS'}).waitFor()
+    assert.deepEqual(scenarios.at(-1),{mode:'manual',rage:12,frenzy:2,power:0,endurance:0,moving:true,momentum:false})
+    assert.equal(await page.evaluate(()=>window.personalSourceBuild()),xml(17))
+    assert.match(await page.evaluate(()=>window.personalExport().build),/atlasCombat="manual"/)
+    await page.reload()
+    await page.locator('#mbCombat > summary').filter({hasText:'Rage 12'}).click()
+    assert.equal(await page.evaluate(()=>window.personalExport().combatLabel),'Вручную · Rage 12 · Frenzy 2 · В движении')
+    await page.selectOption('#mbCombatMode','original')
+    await page.click('#mbCombatApply')
+    await page.locator('#mbCombat > summary').filter({hasText:'Из PoB'}).waitFor()
+    await waitBuild(17)
+    assert.equal(await page.evaluate(()=>window.characterSnapshot().auto),true)
+    console.log('Combat defaults, manual values, reload and original XML with the live link intact')
     await page.locator('.lvStages [aria-current="step"][data-stage="1"]').waitFor()
     await page.locator('#lvRoute a[href*="passive"]').first().waitFor()
     await settings('#charConnect')
@@ -202,6 +233,7 @@ async function run(browser) {
     console.log('Fresh PoB timestamp without recalculation, draft loss or resetting a pending skill')
     await page.click('#charSwitch')
     await waitBuild(17,2)
+    assert.deepEqual(scenarios.at(-1),{mode:'original'})
     await page.reload()
     await waitBuild(17,2)
     await settings()
@@ -305,6 +337,7 @@ async function run(browser) {
     await page.fill('#charName',name)
     await page.click('#charFind')
     await waitBuild(18)
+    assert.deepEqual(scenarios.at(-1),{mode:'original'})
     await page.reload()
     await waitBuild(18)
     level = 19

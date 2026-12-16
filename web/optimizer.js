@@ -5,7 +5,28 @@
   const state = {build:'', budget:'1', budgetCurrency:'exalted', budgetEdited:false, rates:{}, demo:false, source:'', mode:'gear', codeOpen:false,
                  weapons:{dualMain:'',dualOff:'',twoHand:''}, weaponResult:null, examples:null, objective:'TotalDPS', enemy:'', strict:true, items:[blank()], tree:null,
                  limits:[], running:'', error:'', notice:'', result:null}
-  const trade = {slot:'Weapon 1',league:null,need:'',result:null,error:'',pending:false}
+  const trade = {slot:'Weapon 1',league:null,need:'',result:null,error:'',pending:null,
+                 live:false,automatic:false,connection:'',checkedBuild:'',lastRun:0,priceMode:'fixed',checkedAt:''}
+  const priceModes={fixed:'Только валюта бюджета',any:'Авто · в бюджете',unlimited:'Авто · без лимита'}
+  const priceHints={
+    fixed:'Ищу лоты только в валюте бюджета.',
+    any:'Ищу в разных валютах. Сверяю бюджет по курсам выбранной лиги из снимка рынка.',
+    unlimited:'Ищу максимальный прирост во всех валютах. Бюджет применяется только к комплекту и ручной ссылке.'
+  }
+  const traderKey='atlas.pobTrader.v1'
+  try{
+    const saved=JSON.parse(localStorage.getItem(traderKey))
+    if(Object.hasOwn(priceModes,saved?.priceMode))trade.priceMode=saved.priceMode
+    if(saved?.automatic===true){
+      trade.live=trade.automatic=true
+      if(typeof saved.league==='string')trade.league=saved.league
+      if(Number(saved.budget)>0&&/^[a-z0-9-]+$/.test(saved.currency)){
+        state.budget=String(saved.budget)
+        state.budgetCurrency=saved.currency
+        state.budgetEdited=true
+      }
+    }
+  }catch{}
   const goals = {
     TotalDPS:'DPS основного умения', AverageDamage:'Средний урон за действие',
     FullDPS:'Full DPS по группам PoB', TotalDot:'Урон со временем / с',
@@ -26,12 +47,13 @@
     `<option value="${esc(v)}" ${v===key?'selected':''}>${esc(label)}</option>`).join('')
   const price = n=>n.toLocaleString('ru-RU',{maximumFractionDigits:10})
   let exchange, exchangeRequest
-  const unitName=id=>units[id]??exchange.names[id]
+  const unitName=id=>units[id]??exchange?.names[id]??id
   const rate=id=>id==='divine'?1:Number(state.rates[id]||exchange?.rates[id])
   const rounded=value=>Number(value.toFixed(10))
   function currencyOptions(id){
     return selected(units,id)+(exchange?.extra?
-      `<optgroup label="Другие валюты">${selected(exchange.extra,id)}</optgroup>`:'')
+      `<optgroup label="Другие валюты">${selected(exchange.extra,id)}</optgroup>`:'')+
+      (!Object.hasOwn(units,id)&&!Object.hasOwn(exchange?.extra||{},id)?selected({[id]:id},id):'')
   }
   function loadExchange(){
     // Keep quotes and their exchange rate on the same local market snapshot.
@@ -174,22 +196,26 @@
       <label>≥ <input type="number" required step="any" min="-1000000" max="1000000000000" value="${esc(row.value)}" aria-label="Минимум ${i+1}"></label>
       <button class="btn" type="button" aria-label="Убрать порог ${i+1}" data-drop="${i}">×</button></div>`
   }
-  async function run(status,job,{tradeOnly=false}={}){
+  async function run(status,job,{tradeMode='',quiet=false}={}){
     if(state.running||window.plannerBusy?.())return
     state.running=status
-    if(tradeOnly)trade.pending=true
-    else invalidate()
-    render()
-    try{await job()}catch(err){
-      if(tradeOnly)trade.error=err.message
+    try{
+      if(tradeMode)startTradeProgress(tradeMode)
+      else invalidate()
+      render()
+      if(tradeMode&&!quiet)$('#optTradeResult')?.scrollIntoView({block:'nearest'})
+      await job()
+    }catch(err){
+      if(tradeMode)trade.error=err.message
       else state.error=err.message
     }
     finally{
       state.running=''
-      trade.pending=false
+      if(trade.pending)clearInterval(trade.pending.timer)
+      trade.pending=null
       if(pendingPersonal){pendingPersonal=false;syncPersonal()}
       render()
-      if(tradeOnly)$('#optTradeResult')?.scrollIntoView({block:trade.result?.slots?'start':'nearest'})
+      if(tradeMode&&!quiet)$('#optTradeResult')?.scrollIntoView({block:trade.result?.slots?'start':'nearest'})
       else if(state.error)$('#optError')?.scrollIntoView({block:'nearest'})
     }
   }
@@ -429,6 +455,7 @@
       <div class="bet"><div class="optOrigin">
         <div class="eyebrow">${s.demo?'Учебный пример':personal?'Мой билд':'Исходный билд'}</div>
         <h2 id="optName">${s.build?esc(name||'Код PoB 2'):'Выбери персонажа или код PoB'}</h2>
+        ${personal&&active.combatLabel?`<div class="small">${esc(active.combatLabel)}</div>`:''}
       </div>
       <div class="flex">
         ${active?.build&&!personal?'<button type="button" class="btn" id="optPersonal">Взять мой билд</button>':
@@ -442,6 +469,65 @@
       </div>
     </section>`
   }
+  const tradeStages={
+    waiting:'PoB занят другим расчётом. Повторю поиск автоматически',
+    scan:'Оцениваю экипировку и выбираю слоты',
+    listings:'Ищу редкие вещи на трейде',
+    snapshot:'Подбираю вещи из снимка рынка',
+    preview:'Оцениваю подходящие замены',
+    simulate:'Примеряю вещи в PoB',
+    verify:'Сверяю цены и наличие лучших лотов',
+    link:'Рассчитываю веса свойств в PoB'
+  }
+  function tradeTime(run){
+    const seconds=Math.floor((performance.now()-run.start)/1000)
+    return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  }
+  function startTradeProgress(mode){
+    const run=trade.pending={mode,start:performance.now(),stage:mode==='link'?'link':'scan',count:null,
+      runId:crypto.randomUUID().replaceAll('-','')}
+    run.timer=setInterval(async()=>{
+      const clock=$('[data-trade-time]')
+      if(clock)clock.textContent=tradeTime(run)
+      if(mode==='link'||run.polling||document.hidden)return
+      run.polling=true
+      try{
+        const {stage,count}=await api('trade-progress',{runId:run.runId})
+        if(trade.pending!==run||!Object.hasOwn(tradeStages,stage)||stage===run.stage)return
+        run.stage=stage
+        run.count=count
+        const label=$('[data-trade-stage]')
+        if(label)label.textContent=stageLabel(run)
+      }catch{
+        // A missed progress update must not interrupt the actual search.
+      }finally{run.polling=false}
+    },1000)
+  }
+  function stageLabel({stage,count}){
+    return tradeStages[stage]+(count?` · ${count}`:'')+'…'
+  }
+  async function requestAdvice(payload){
+    const run=trade.pending
+    for(;;){
+      try{return await post('trade-advice',payload)}
+      catch(err){
+        // Only retry a request explicitly rejected by the local engine gate.
+        if(err.status!==429||performance.now()-run.start>45000)throw err
+        run.stage='waiting'
+        const label=$('[data-trade-stage]')
+        if(label)label.textContent=stageLabel(run)
+        await new Promise(resolve=>setTimeout(resolve,3000))
+      }
+    }
+  }
+  function tradeLoader(){
+    const run=trade.pending
+    return `<div class="tradeLoader">
+      <strong data-trade-stage>${esc(stageLabel(run))}</strong>
+      <span data-trade-time aria-hidden="true">${tradeTime(run)}</span>
+      <div class="tradeTrack" aria-hidden="true"></div>
+    </div>`
+  }
   function clearTrade(){
     trade.result=null
     trade.error=''
@@ -453,7 +539,116 @@
     if(url.origin!=='https://www.pathofexile.com'||url.username||url.password||!url.pathname.startsWith('/trade2/search/poe2/'))
       throw new Error('Не удалось проверить ссылку на трейд.')
   }
-  async function findTrades(auto=false){
+  const traderStates={
+    missing:'Нужен установленный Path of Building Community для PoE 2.',
+    unsupported:'Эта версия Trader не поддерживается. Подключение доступно для оригинального PoB 2 v0.26.0.',
+    off:'Для поиска объявлений подключи дополнение к Trader в настольном PoB 2.',
+    restart:'Перезапусти PoB 2 и открой в нём билд. Оставь PoB открытым.',
+    paused:'Trader не отвечает. Разверни окно PoB 2 с открытым билдом и оставь его на заднем плане. Если PoB закрыт, запусти его.',
+    login:'Войди через Trader в PoB 2 и оставь билд открытым.',
+    ready:'Trader подключён',
+    failed:'Trader не вернул данные. Проверь лигу и вход в PoB 2.',
+    timeout:'Trader не успел ответить. Оставь PoB открытым и повтори позже.',
+    noSlots:'Нет подходящих слотов для безопасной замены редкой вещью.'
+  }
+  function traderPanel(){
+    const connection=trade.connection, ready=connection==='ready'
+    return `<div class="flex">
+      <span class="${ready?'add':'sub'}">${traderStates[connection]||'Проверяю подключение к PoB 2…'}</span>
+      ${connection==='off'?'<button type="button" class="btn" data-trader="install">Подключить Trader</button>':''}
+      ${connection==='restart'?'<button type="button" class="btn" data-trader="open">Открыть PoB 2</button>':''}
+      ${connection?'<button type="button" class="btn" data-trader="status">Проверить</button>':''}
+      ${['ready','restart','login','paused'].includes(connection)?'<button type="button" class="btn" data-trader="remove">Отключить</button>':''}
+      ${trade.checkedAt?`<span class="small">Проверено · ${esc(trade.checkedAt)}</span>`:''}
+    </div>
+    <label class="flex"><input type="checkbox" id="optTradeAuto" ${trade.automatic?'checked':''}>
+      Искать замены при открытии Минмакса и обновлении «Моего билда»</label>`
+  }
+  function saveTrader(){
+    try{
+      const prefs={priceMode:trade.priceMode,automatic:trade.automatic}
+      if(trade.automatic)Object.assign(prefs,{league:trade.league,budget:state.budget,currency:state.budgetCurrency})
+      localStorage.setItem(traderKey,JSON.stringify(prefs))
+    }catch{}
+  }
+  let connectionTimer,autoTimer
+  function realCharacter(){
+    return trade.live&&trade.automatic&&state.source==='Мой билд'&&!state.demo&&state.build
+      &&state.build===window.personalExport?.().build
+  }
+  function showTradeTip(){
+    const box=$('#mbTrade')
+    if(!box)return
+    box.hidden=!realCharacter()
+    if(box.hidden){box.replaceChildren();return}
+    if(trade.pending){
+      box.innerHTML=tradeLoader()
+      return
+    }
+    const result=trade.result, best=result?.live&&result.upgrades?.[0]
+    let message=trade.error||result?.error||traderStates[result?.traderState]
+    if(!message&&best){
+      const gain=best.score-result.baseline
+      const change=result.baseline>0?fmt(100*gain/result.baseline)+'%':fmt(gain)
+      message=`${best.slot} → ${best.name} · ${goals[result.objective]} +${change} · ${price(best.cost)} ${unitName(best.currency)}`
+    }
+    if(!message&&result?.live)message='Среди проверенных лотов нет доступных улучшений.'
+    if(!message&&trade.connection!=='ready')message=traderStates[trade.connection]
+    box.innerHTML=`<div class="panel bet"><div><b>Редкие · объявления</b>
+      <p class="sub">${esc(message||'Проверяю подключение к PoB 2…')}</p></div>
+      <a class="link" href="#optimizer">Минмакс →</a></div>`
+  }
+  window.renderTradeTip=()=>{
+    showTradeTip()
+    if(realCharacter()&&!state.running&&state.build!==trade.checkedBuild)connectTrader()
+  }
+  const tradingView=()=>$('#optTradeNeed')||($('#mbTrade')&&realCharacter())
+  function scheduleTrades(){
+    clearTimeout(autoTimer)
+    if(!realCharacter()||trade.connection!=='ready'||!tradingView()||state.build===trade.checkedBuild)return
+    autoTimer=setTimeout(async()=>{
+      if(!realCharacter()||!tradingView()||state.build===trade.checkedBuild)return
+      if(state.running||window.plannerBusy?.()||window.personalDirty?.()||document.hidden)return scheduleTrades()
+      if(trade.league?.trim()&&(trade.priceMode==='unlimited'||Number(state.budget)>0))await findTrades(true,true)
+    },Math.max(1200,trade.lastRun+60000-Date.now()))
+  }
+  async function connectTrader(action='status',manual=false){
+    clearTimeout(connectionTimer)
+    if(action==='install'&&!confirm('Дополнение изменит Classes/TradeQuery.lua в установленном PoB 2 и сохранит исходник в BuildAtlasTrader. Поиск передаёт в Trader только фильтры. После подключения перезапусти PoB. Установить дополнение?'))return
+    if(action==='remove'&&!confirm('Убрать дополнение из PoB 2 и выключить автоподбор? После этого перезапусти PoB.'))return
+    const check=manual&&action==='status'&&$('#optTrader [data-trader="status"]')
+    if(check){check.disabled=true;check.textContent='Проверяю…'}
+    try{
+      if(action==='open'){await post('open-pob',{});action='status'}
+      const {state:connection}=await post('pob-trader',{action})
+      trade.connection=connection
+      if(check){
+        trade.checkedAt=new Date().toLocaleTimeString('ru-RU')
+        toast(traderStates[connection]||traderStates.failed)
+      }
+      if(action==='remove'){
+        trade.automatic=false
+        saveTrader()
+        clearTrade()
+      }
+    }catch(err){
+      trade.connection='failed'
+      toast(err.message)
+    }
+    const panel=$('#optTrader')
+    if(!trade.live||!tradingView())return
+    if(panel){
+      panel.innerHTML=traderPanel()
+      $('#optTradeAdvise').disabled=trade.connection!=='ready'
+    }
+    showTradeTip()
+    if(['restart','login','paused'].includes(trade.connection))connectionTimer=setTimeout(()=>{
+      if(trade.live&&tradingView()&&!state.running)connectTrader()
+    },6000)
+    await loadExchange()
+    scheduleTrades()
+  }
+  async function findTrades(auto=false,quiet=false){
     const s=state
     if(s.running||window.plannerBusy?.())return
     clearTrade()
@@ -461,18 +656,26 @@
       trade.error=message
       $('#optTradeResult').innerHTML=tradeResult()
     }))return
-    const status=auto?'PoB проверяет слоты и примеряет вещи из снимка рынка. Это может занять минуту…':'PoB рассчитывает веса свойств…'
+    if(auto&&trade.live){
+      trade.checkedBuild=s.build
+      trade.lastRun=Date.now()
+      saveTrader()
+    }
+    const status=auto&&trade.live?'PoB проверяет экипировку, ищет редкие вещи и сверяет лучшие лоты. Это может занять несколько минут…':
+      auto?'PoB проверяет слоты и примеряет вещи из снимка рынка. Это может занять минуту…':'PoB рассчитывает веса свойств…'
     await run(status,async()=>{
       if(trade.league===null)await loadExchange()
-      const league=trade.league?.trim(), budget=Number(s.budget)
+      const unlimited=auto&&trade.live&&trade.priceMode==='unlimited'
+      const league=trade.league?.trim(), budget=unlimited?null:Number(s.budget)
       if(!league)throw new Error('Введи название лиги для поиска на трейде.')
-      if(!(budget>0))throw new Error('Для поиска на трейде укажи бюджет больше нуля, например 1 ex.')
+      if(!unlimited&&!(budget>0))throw new Error('Для поиска на трейде укажи бюджет больше нуля, например 1 ex.')
       const request={build:s.build,objective:s.objective,league,budget,currency:s.budgetCurrency}
       if(auto){
         const minima=Object.fromEntries(s.limits.map(l=>[l.key,Number(l.value)]))
         if(s.limits.some(l=>l.value===''))throw new Error('Заполни или убери пустой порог в подборе комплекта.')
         if(Object.keys(minima).length!==s.limits.length)throw new Error('Выбери разные показатели для всех порогов.')
-        const result=await post('trade-advice',{...request,need:trade.need,enemy:s.enemy,strict:s.strict,minima})
+        const result=await requestAdvice({...request,runId:trade.pending.runId,need:trade.need,enemy:s.enemy,strict:s.strict,minima,
+          ...(trade.live?{live:true,priceMode:trade.priceMode}:{})})
         for(const row of [...result.slots,...result.upgrades])if(row.url)checkTradeURL(row.url)
         if(s.objective!==result.objective){
           s.objective=result.objective
@@ -480,6 +683,7 @@
           s.notice=s.error=''
         }
         trade.result=result
+        if(result.traderState&&result.traderState!=='noSlots')trade.connection=result.traderState
         return
       }
       const result=await post('trade-search',{...request,slot:trade.slot})
@@ -487,11 +691,13 @@
       trade.result=result
       const empty=s.items.find(row=>!row.edited&&!row.item&&!row.cost)
       if(empty)Object.assign(empty,{slot:trade.slot,currency:s.budgetCurrency})
-    },{tradeOnly:true})
+    },{tradeMode:auto?'advice':'link',quiet})
   }
   function addTradeItem(index){
     const row=trade.result.upgrades[index], items=state.items
-    let target=items.find(c=>c.slot===row.slot&&c.item===row.item)
+    const currency=row.currency||state.budgetCurrency
+    let target=items.find(c=>c.slot===row.slot&&c.item===row.item&&
+      (!trade.result.live||c.currency===currency&&Number(c.cost)===row.cost))
     if(!target){
       target=items.find(c=>!c.edited&&!c.item&&!c.cost)
       if(!target){
@@ -500,7 +706,7 @@
         items.push(target)
       }
       // Keep the price shown in the recommendation even with custom exchange rates.
-      Object.assign(target,{slot:row.slot,item:row.item,cost:String(row.cost),currency:state.budgetCurrency,estimate:row.quote})
+      Object.assign(target,{slot:row.slot,item:row.item,cost:String(row.cost),currency,estimate:row.quote})
       invalidate()
       render()
     }
@@ -520,17 +726,22 @@
     }
     return `<article class="optUpgrade">
       <div class="bet"><div>
-        <div class="small">${!index?'Лучший прирост · ':''}${esc(row.slot)} · ${esc(r.before.items[row.slot]||'пусто')} →</div>
+        <div class="small">${!index?'Лучший вариант · ':''}${esc(row.slot)} · ${esc(r.before.items[row.slot]||'пусто')} →</div>
         <h3>${esc(row.name)} <span class="small">${esc(row.base)}</span></h3>
       </div><div class="optGain"><b class="add">${gain}</b> ${fmt(r.baseline)} → ${fmt(row.score)}</div></div>
       ${benefits.length?`<p class="small">${benefits.slice(0,4).join(' · ')}</p>`:''}
       ${costs.length?`<p class="small warm">Снизится · ${costs.join(' · ')}</p>`:''}
       ${row.warnings.map(w=>`<p class="remove">${esc(w)}</p>`).join('')}
       <div class="bet"><div class="flex">
-        <b>≈ ${price(row.cost)} ${esc(unitName(state.budgetCurrency))}</b>
-        ${textLink(row.url,'На трейде')}
+        <b>${r.live?'':'≈ '}${price(row.cost)} ${esc(unitName(row.currency||state.budgetCurrency))}</b>
+        ${r.priceMode==='any'&&row.currency!==r.budgetCurrency&&Number.isFinite(row.equivalent)?
+          `<span class="small">≈ ${price(rounded(row.equivalent))} ${esc(unitName(r.budgetCurrency))}</span>`:''}
+        ${r.live?`${textLink(row.url,row.verified?'Открыть объявление':'Поиск у продавца')}
+          <span class="small">${esc(row.seller)} · ${new Date((row.verified||row.fetched)*1000).toLocaleTimeString('ru-RU')}</span>
+          <span class="${row.verified?'add':'warm'}">${row.verified?'ID лота подтверждён':'Точное совпадение не подтверждено'}</span>`:textLink(row.url,'На трейде')}
       </div><button type="button" class="btn" data-trade-add="${index}">В подбор комплекта</button></div>
       <details><summary>Свойства и сравнение в PoB</summary>
+        ${r.live?`<p class="small optListing">ID · ${esc(row.listing)}</p>`:''}
         <pre>${row.mods.map(esc).join('\n')}</pre>${comparison(row,r)}
       </details>
     </article>`
@@ -550,19 +761,40 @@
       </div>${s.url?textLink(s.url,'Искать на трейде'):`<span class="small">${reasons[s.unavailable]}</span>`}
     </div>`
   }
+  function autoReason(r){
+    if(!r.automatic)return ''
+    const gaps=Object.entries(r.gaps).map(([k,v])=>`${limits[k]} · ${fmt(v)}`)
+    return `<p class="sub">${gaps.length&&r.objective==='TotalEHP'?
+      `Авто · до максимума сопротивлений не хватает · ${gaps.join(' · ')}. Приоритет у выживаемости.`:
+      r.objective==='TotalDPS'?'Авто · сопротивления стихиям закрыты. Приоритет у урона.':'Авто · приоритет у выживаемости.'}
+      ${r.objective==='TotalDPS'?'Сохраняю сопротивления стихиям и минимум 95% EHP.':'Сохраняю сопротивления стихиям и минимум 95% DPS.'}</p>`
+  }
+  function listingSummary(r){
+    if(r.traderState)return `<p class="warm">${traderStates[r.traderState]||traderStates.failed}</p>`
+    return `<p class="sub">${esc(r.league)} · ${r.searched.map(esc).join(' · ')} · ${new Date(r.observed).toLocaleString('ru-RU')}</p>
+        <p class="sub">${r.priceMode==='unlimited'?'Объявлений без лимита · ':'Объявлений в бюджете · '}${r.listings} · полных примерок · ${r.evaluated} · лучших вариантов · ${r.upgrades.length}</p>
+        ${r.priceMode==='any'&&r.ratesObserved?`<p class="small">Курсы poe.ninja · ${new Date(r.ratesObserved).toLocaleString('ru-RU')}</p>`:''}
+        ${r.missingRates?`<p class="warm">Пропущено лотов без курса для проверки бюджета · ${r.missingRates}</p>`:''}
+        ${r.partial?'<p class="warm">Trader ответил только по части слотов.</p>':''}
+        ${r.expired?`<p class="warm">Исключено при повторной проверке · ${r.expired}. Цена или наличие изменились.</p>`:''}
+        ${r.upgrades.length?'<p class="small">По одной замене за раз. Цена и наличие могут измениться после проверки.</p>':''}`
+  }
   function tradeAdvice(r){
     const b=r.before, count=r.upgrades.length
     const heading=`${goals[r.objective]} · ${fmt(r.baseline??b.stats[r.objective])}`
     return `<div class="bet"><h3>${heading}</h3>
       <span class="small">${esc(b.className)} · ${levelText(b.level)} · ${esc(b.skill)} · ${esc(enemies[state.enemy])}</span></div>
+      ${autoReason(r)}
       ${r.warnings.map(w=>`<p class="remove">${esc(w)}</p>`).join('')}
-      ${r.error?`<p class="remove">${esc(r.error)}</p>`:
+      ${r.live?listingSummary(r):''}
+      ${r.error?`<p class="remove">${esc(r.error)}</p>`:r.traderState?'':
         !r.observed?'<p class="sub">Нет снимка цен для этой лиги. Можно искать по свойствам ниже.</p>':
-        `<p class="sub">${r.screened?`Быстрая оценка · ${r.screened} · `:''}Проверено замен · ${r.evaluated} · улучшений · ${count} · <a class="link" href="#market">poe.ninja</a> · ${new Date(r.observed).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}</p>
-        ${count?`<p class="sub">По одной замене со средними значениями свойств${state.enemy?' · итог по худшему бою':''}. Сверь цену и свойства в объявлении.</p>
+        `${r.live?'':`<p class="sub">${r.screened?`Быстрая оценка · ${r.screened} · `:''}Проверено замен · ${r.evaluated} · улучшений · ${count} · <a class="link" href="#market">poe.ninja</a> · ${new Date(r.observed).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}</p>`}
+        ${count?`${r.live?'':`<p class="sub">По одной замене со средними значениями свойств${state.enemy?' · итог по худшему бою':''}. Сверь цену и свойства в объявлении.</p>`}
           ${upgradeCard(r,r.upgrades[0],0)}
           ${count>1?`<details><summary>Другие улучшения · ${count-1}</summary>${r.upgrades.slice(1).map((u,i)=>upgradeCard(r,u,i+1)).join('')}</details>`:''}`:
-          `<p>${r.evaluated?'Среди проверенных вещей нет прироста с этими условиями.':'В снимке нет подходящих уникальных вещей в бюджете для этого уровня.'}</p>`}
+          `<p>${r.live?'Среди проверенных лотов нет доступных улучшений. Попробуй другую валюту или бюджет.':
+            r.evaluated?'Среди проверенных вещей нет прироста с этими условиями.':'В снимке нет подходящих уникальных вещей в бюджете для этого уровня.'}</p>`}
         ${r.rejected.length?`<details><summary>Причины исключения · ${r.rejected.length}</summary>${r.rejected.map(x=>
           `<p><b>${esc(x.slot)} · ${esc(x.name)}</b> · ${[...x.reasons,...x.warnings].map(esc).join(' ')}</p>`).join('')}</details>`:''}`}
       <details class="optSlotList" ${count?'':'open'}><summary>Экипировка из PoB и поиск по свойствам · ${r.slots.filter(s=>s.url).length} ссылок</summary>
@@ -571,7 +803,7 @@
       </details>`
   }
   function tradeResult(){
-    if(trade.pending)return `<p class="sub">${esc(state.running)}</p>`
+    if(trade.pending)return tradeLoader()
     if(trade.error)return `<p class="remove">${esc(trade.error)}</p>`
     const r=trade.result
     if(!r)return ''
@@ -595,29 +827,41 @@
   }
   function tradeFields(s){
     return `<section class="optTrade" aria-labelledby="optTradeTitle">
-      <h2 id="optTradeTitle">Поиск на трейде</h2>
-      <p class="sub">PoB проверит экипировку, примерит уникальные вещи из снимка рынка и подберёт свойства для поиска по слотам. Билд остаётся на устройстве.</p>
+      <div class="bet"><h2 id="optTradeTitle">Поиск на трейде</h2>
+        <div class="optModes">
+          <button type="button" class="btn" id="optSnapshot" aria-pressed="${!trade.live}">Уникальные · снимок</button>
+          <button type="button" class="btn" id="optLive" aria-pressed="${trade.live}">Редкие · объявления</button>
+        </div>
+      </div>
+      ${trade.live?`<p class="sub">Оставь цель пустой для автовыбора. PoB проверит до четырёх слабых слотов и до десяти лотов на каждый.</p>
+        <div id="optTrader" role="status">${traderPanel()}</div>
+        <div class="tradePricing"><label>Валюта лотов
+          <select id="optTradePriceMode" aria-describedby="optPriceHint">${selected(priceModes,trade.priceMode)}</select>
+        </label><p class="sub" id="optPriceHint">${priceHints[trade.priceMode]}</p></div>`:
+        '<p class="sub">PoB проверит экипировку, примерит уникальные вещи из снимка рынка и подберёт свойства для поиска по слотам. Билд остаётся на устройстве.</p>'}
       <div class="optControls">
         <label>Что улучшить в билде?
           <input id="optTradeNeed" type="text" list="optTradeGoals" maxlength="160" autocomplete="off"
-            placeholder="Например, выживаемость" value="${esc(trade.need)}">
+            placeholder="${trade.live?'Авто':'Например, выживаемость'}" value="${esc(trade.need)}">
           <datalist id="optTradeGoals">
+            <option value="Авто"></option>
             ${Object.values(tradeGoals).map(g=>`<option value="${g}"></option>`).join('')}
           </datalist>
         </label>
-        <div class="optBudget"><label for="optBudget">Бюджет</label>
+        <div class="optBudget"><label for="optBudget">${trade.live&&trade.priceMode==='unlimited'?'Бюджет комплекта':'Бюджет'}</label>
           <div class="optPrice">
             <input id="optBudget" type="number" min="0" max="1000000000000" step="any" required value="${esc(s.budget)}">
             <select id="optBudgetCurrency" aria-label="Валюта бюджета">${currencyOptions(s.budgetCurrency)}</select>
           </div>
         </div>
         <label>Лига<input id="optTradeLeague" type="text" spellcheck="false" placeholder="Название лиги" value="${esc(trade.league)}"></label>
-        <button type="button" class="btn main" id="optTradeAdvise">Найти замены</button>
+        <button type="button" class="btn main" id="optTradeAdvise" aria-busy="${trade.pending?.mode==='advice'}"
+          ${trade.live&&trade.connection!=='ready'?'disabled':''}>${trade.pending?.mode==='advice'?'Ищу замены…':'Найти замены'}</button>
       </div>
       <div class="optControls optTradeManual">
         <label>Цель для сравнения<select id="optGoal">${selected(goals,s.objective)}</select></label>
         <label>Один слот<select id="optTradeSlot">${gearSlots.map(slot=>`<option ${slot===trade.slot?'selected':''}>${slot}</option>`).join('')}</select></label>
-        <button type="button" class="btn" id="optTradeSearch">Создать ссылку</button>
+        <button type="button" class="btn" id="optTradeSearch" aria-busy="${trade.pending?.mode==='link'}">${trade.pending?.mode==='link'?'Готовлю ссылку…':'Создать ссылку'}</button>
       </div>
       <div id="optTradeResult" role="status">${tradeResult()}</div>
     </section>`
@@ -670,7 +914,7 @@
   }
   function render(){
     const root=$('#optimizer')
-    if(!root)return
+    if(!root){showTradeTip();return}
     const s=state, gear=s.mode==='gear', item=s.mode==='item'
     const result=gear?s.result:item?calcState.result:s.weaponResult
     root.innerHTML=`<div class="bet pageHead">
@@ -699,7 +943,7 @@
       <div class="flex"><progress aria-label="Ход подбора"></progress><span role="status"></span>
       <button type="button" class="btn">Остановить подбор</button></div>
     </div>
-    <div id="optReport" aria-live="polite">
+    <div id="optReport" aria-live="polite" tabindex="-1">
       ${reportHints(s,result)}
       ${item?'<div id="out"></div>':result?(gear?reportHTML(result):window.weaponComparison.report(result,s)):''}
     </div>
@@ -721,12 +965,24 @@
     }
     if(gear){
       $('#optQuotes').onclick=quote
+      $('#optLive').onclick=()=>switchMarket(true)
+      $('#optSnapshot').onclick=()=>switchMarket(false)
+      if(trade.live){
+        $('#optTrader').onclick=e=>{
+          const action=e.target.closest('[data-trader]')?.dataset.trader
+          if(action)connectTrader(action,true)
+        }
+        if(!s.running)connectTrader()
+      }
       $('#optTradeSearch').onclick=()=>findTrades()
       $('#optTradeAdvise').onclick=()=>findTrades(true)
       root.querySelectorAll('[data-trade-add]').forEach(btn=>btn.onclick=()=>addTradeItem(+btn.dataset.tradeAdd))
       if($('#optTradeCopy'))$('#optTradeCopy').onclick=copyTrade
       $('#optTradeNeed').onkeydown=$('#optTradeLeague').onkeydown=e=>{
-        if(e.key==='Enter'&&!e.isComposing){e.preventDefault();findTrades(e.target.id==='optTradeNeed'||!!trade.need.trim())}
+        if(e.key==='Enter'&&!e.isComposing){
+          e.preventDefault()
+          if(!$('#optTradeAdvise').disabled)findTrades(trade.live||e.target.id==='optTradeNeed'||!!trade.need.trim())
+        }
       }
       loadExchange()
       syncPrices()
@@ -736,6 +992,26 @@
     $('#optForm').oninput=e=>{
       const t=e.target, card=t.closest('[data-index]'), limit=t.closest('[data-limit]')
       if(t.id==='optFile')return
+      if(t.id==='optTradePriceMode'){
+        trade.priceMode=t.value
+        $('#optPriceHint').textContent=priceHints[t.value]
+        $('label[for="optBudget"]').textContent=t.value==='unlimited'?'Бюджет комплекта':'Бюджет'
+        trade.checkedBuild=''
+        clearTrade()
+        saveTrader()
+        scheduleTrades()
+        return
+      }
+      if(t.id==='optTradeAuto'){
+        trade.automatic=t.checked
+        saveTrader()
+        scheduleTrades()
+        return
+      }
+      if(trade.live&&['optTradeLeague','optTradeNeed','optBudget','optBudgetCurrency'].includes(t.id)){
+        clearTimeout(autoTimer)
+        if(trade.automatic)queueMicrotask(saveTrader)
+      }
       if(t.id==='optTradeSlot'||t.id==='optTradeLeague'||t.id==='optTradeNeed'){
         trade[{optTradeSlot:'slot',optTradeLeague:'league',optTradeNeed:'need'}[t.id]]=t.value
         if(t.id==='optTradeNeed'){
@@ -811,19 +1087,40 @@
       $('#optAdd').onclick=()=>{
         invalidate();s.items.push(blank(s.budgetCurrency,trade.result?.url?trade.slot:undefined));render();$('#optimizer .optCandidate:last-child select')?.focus()
       }
-      root.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{invalidate();s.items.splice(+btn.dataset.remove,1);render()})
-      root.querySelectorAll('[data-drop]').forEach(btn=>btn.onclick=()=>{clearTrade();invalidate();s.limits.splice(+btn.dataset.drop,1);render()})
+      root.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
+        const index=Number(btn.dataset.remove)
+        const restoreFocus=document.activeElement===btn
+        invalidate();s.items.splice(index,1);render()
+        if(restoreFocus){
+          const next=root.querySelector(`[data-index="${Math.min(index,s.items.length-1)}"] [data-slot]`)||$('#optAdd')
+          next?.focus()
+        }
+      })
+      root.querySelectorAll('[data-drop]').forEach(btn=>btn.onclick=()=>{
+        const index=Number(btn.dataset.drop)
+        const restoreFocus=document.activeElement===btn
+        clearTrade();invalidate();s.limits.splice(index,1);render()
+        if(restoreFocus){
+          const next=root.querySelector(`[data-limit="${Math.min(index,s.limits.length-1)}"] select`)||$('#optLimit')
+          next?.focus()
+        }
+      })
     }
     $('#optForm').onsubmit=async e=>{
       e.preventDefault()
       if(s.running||!ensureBuild())return
       const mode=s.mode
+      const restoreFocus=document.activeElement===e.submitter
       if(gear)await submit(e.submitter?.id==='optAll')
       else if(item)await run('PoB пересчитывает билд…',()=>calculateItem(s.build,s.demo))
       else await run('Сравниваю оба комплекта и проверяю повторный импорт…',async()=>{
         s.weaponResult=await post('optimize',{mode:'sets',build:s.build,...s.weapons,enemy:s.enemy,strict:s.strict})
       })
-      if(mode===s.mode&&!s.error)$('#optReport')?.scrollIntoView({block:'start'})
+      if(mode===s.mode&&!s.error){
+        const report=$('#optReport')
+        report?.scrollIntoView({block:'start'})
+        if(restoreFocus&&document.activeElement===document.body)report?.focus({preventScroll:true})
+      }
     }
     if($('#optCopy'))$('#optCopy').onclick=()=>copyCode($('#optCode'))
     root.querySelectorAll('[data-copy-set]').forEach(btn=>btn.onclick=()=>copyCode(btn.parentNode.querySelector('textarea')))
@@ -831,6 +1128,17 @@
   async function copyCode(input){
     try{await navigator.clipboard.writeText(input.value);toast('Код скопирован')}
     catch{input.select();toast('Нажми Ctrl+C, чтобы скопировать код')}
+  }
+  function switchMarket(live){
+    if(live===trade.live)return
+    const selector=live?'#optLive':'#optSnapshot'
+    const restoreFocus=document.activeElement===$(selector)
+    clearTimeout(connectionTimer)
+    clearTimeout(autoTimer)
+    trade.live=live
+    clearTrade()
+    render()
+    if(restoreFocus)$(selector)?.focus({preventScroll:true})
   }
   function ensureBuild(error=showError){
     if(state.build.trim())return true
@@ -865,6 +1173,7 @@
     changeBuild(active.build,active.build?'Мой билд':'',active.demo)
     state.notice=active.build?'Билд обновлён. Повтори расчёт для новых характеристик.':''
     render()
+    if($('#mbTrade'))window.renderTradeTip()
     const target=selector?$(selector):card?$('#optimizer [data-index="'+slot+'"] '+field.tagName):null
     target?.focus({preventScroll:true})
     if(target&&typeof pos==='number')target.setSelectionRange(pos,pos)
@@ -888,6 +1197,7 @@
     else location.hash='optimizer'
   }
   window.renderOptimizer=mode=>{
+    if(!state.running&&Date.now()-trade.lastRun>300000)trade.checkedBuild=''
     // Keep an existing set of quotes and their rates on one observation.
     if(!state.running&&!state.items.some(row=>row.quote))exchangeRequest=null
     const active=window.personalExport?.()

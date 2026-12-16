@@ -79,6 +79,7 @@ class SearchTests(unittest.TestCase):
 
     def test_optional_enemy_is_applied_only_to_selected_config(self):
         raw = b'<PathOfBuilding2><Config activeConfigSet="2"><ConfigSet id="1"/><ConfigSet id="2">' \
+              b'<Placeholder name="enemyIsBoss" string="Uber"/>' \
               b'<Input name="enemyIsBoss" string="None"/><Input name="enemyLevel" number="63"/>' \
               b'</ConfigSet></Config></PathOfBuilding2>'
         first, second = ET.fromstring(_alternative(raw, "Boss")).findall("Config/ConfigSet")
@@ -86,6 +87,43 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(len(second), 2)
         self.assertEqual(second.find("Input[@name='enemyIsBoss']").get("string"), "Boss")
         self.assertEqual(second.find("Input[@name='enemyLevel']").get("number"), "63")
+
+    def test_quick_search_preserves_decimal_tiebreak_and_serializes_prices(self):
+        items = [dict(RING, cost=1e-10), dict(ARMOUR, cost=999999999999), dict(RING, cost=0)]
+        rows = [[snapshot(n)] for n in (5, 6, 6, 8, 20, 20)]
+        with patch("poegraph.optimizer._run", return_value=rows), \
+                patch("poegraph.optimizer._confirm", return_value={"verified": True}):
+            report = optimize(dict(build=DEMO, items=items, budget=10**12))
+        json.dumps(report, allow_nan=False)
+        first, second = report["ranked"][:2]
+        self.assertEqual(first["cost"], second["cost"])  # Same float, different exact sum.
+        self.assertEqual((first["ids"], second["ids"]), ([2, 3], [2, 1]))
+        self.assertTrue(first["frontier"] and not second["frontier"])
+
+    def test_quick_gear_and_trade_comparisons_reject_unplanned_changes(self):
+        tree = dict(paid=[100], connected=True, spent=1, extra=0, weapon=[0, 0, 0], asc=0, secondary=0)
+        base = snapshot(passives=tree, mainGroup=1, groupSkill=1, className="Duelist", ascendancy="")
+        rows = [[base], [dict(base, stats={"TotalDPS": 13})]]
+        for change in (dict(mainGroup=2), dict(groupSkill=2), dict(className="Witch"), dict(ascendancy="Knight"),
+                       dict(passives=dict(tree, paid=[101])), dict(passives=dict(tree, connected=False)),
+                       dict(passives=dict(tree, weapon=[0, 1, 0]))):
+            rows.append([{**base, "stats": {"TotalDPS": 99}, **change}])
+        plans = [dict(ids=[i] if i else [], cost=0) for i in range(len(rows))]
+        for strict in (True, False):
+            valid, rejected = _rank(plans, rows, "TotalDPS", {}, strict)
+            self.assertEqual([entry["ids"] for entry in valid], [[1], []])
+            self.assertEqual(len(rejected), len(rows) - 2)
+
+    def test_reimport_cannot_silently_lose_crosschecks(self):
+        for key in ("failed", "skipped", "unverified"):
+            altered = snapshot()
+            altered["crosscheck"][key] = ["TotalDPS"]
+            self.assertFalse(_same(snapshot(), altered))
+        checked = snapshot()
+        checked["crosscheck"]["checks"] = [{"stat": "Life"}]
+        self.assertFalse(_same(checked, snapshot()))
+        self.assertTrue(_same(snapshot(crosscheck={"skipped": ["A", "B"]}),
+                              snapshot(crosscheck={"skipped": ["B", "A"]})))
 
     def test_robust_search_uses_worst_fight_and_cost_tiebreak(self):
         plans = [{"ids": [i], "cost": cost} for i, cost in enumerate((0, 3, 5, 2, 1))]
@@ -101,6 +139,7 @@ class SearchTests(unittest.TestCase):
                snapshot(stats={"TotalDPS": 10, "Str": 2, "ReqStr": 8, "Life": 100}),
                snapshot(disabled=True), snapshot(enemyLevel=1), snapshot(stats={"Life": 100}),
                snapshot(stats={"TotalDPS": 100}), snapshot(crosscheck={"skipped": [], "failed": ["Life"]}),
+               snapshot(crosscheck={"skipped": ["Life"], "failed": []}),
                snapshot(crosscheck={"skipped": ["TotalDPS"], "failed": []})]
         rows = [[snapshot()], [snapshot(warnings=["unknown"])], *[[v] for v in bad]]
         plans = [{"ids": [i], "cost": 1} for i in range(len(rows))]

@@ -349,7 +349,7 @@
         state.auto=auto
         redraw=true
       }
-      const ok=await window.setPersonalBuild(build,{fromCharacter:true,shouldApply:valid,
+      const ok=await window.setPersonalBuild(build,{fromCharacter:true,shouldApply:valid,sameSource:same||index!==null,
         character:{...source,mode,name},commit})
       if(!active())return
       if(!ok){

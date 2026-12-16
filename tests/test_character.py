@@ -115,6 +115,24 @@ class CharacterSchemaTests(unittest.TestCase):
                     select_group(changed, 1)
             run.assert_not_called()
 
+    def test_removed_groups_do_not_shift_the_selector_or_promote_a_support(self):
+        root = ET.fromstring(DEMO)
+        skills = root.find("Skills/SkillSet")
+        main = skills.find("Skill")
+        skills.insert(0, ET.Element("Skill", enabled="true", removed="true"))
+        with patch("poegraph.character.calculate", return_value={"before": {"mainGroup": 1}}) as run:
+            select_group(ET.tostring(root, encoding="unicode"), 1)
+            run.assert_called_once()
+            main.find("Gem").set("enabled", "false")
+            with self.assertRaisesRegex(ValueError, "отключена"):
+                select_group(ET.tostring(root, encoding="unicode"), 1)
+            main.find("Gem").set("enabled", "true")
+            root.find("Items/ItemSet").set("weaponSet", "3")
+            main.set("set2", "false")
+            with self.assertRaisesRegex(ValueError, "отключена"):
+                select_group(ET.tostring(root, encoding="unicode"), 1)
+            run.assert_called_once()
+
 
 @unittest.skipUnless(os.name == "nt" and (ROOT / ".cache/pob/runtime/lua51.dll").is_file(),
                      "requires the pinned PoB2 Windows runtime")

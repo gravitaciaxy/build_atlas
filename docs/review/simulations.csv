@@ -1,0 +1,231 @@
+﻿series,hero,level,ascendancy,skill,group,variant,stage,enemy,enemyLevel,combined,changePct,total,full,ehp,manaSec,checks,failed,warnings,shortfall,skipped,unverified,source,guide,sha256
+Поддержки,Druid,17,,Furious Slam,1,Исходный,,None,17,8.6972499315451,,8.6972499315451,,394.06720237933,11.375,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Исходный,,Boss,17,8.6972499315451,,8.6972499315451,,289.92953017156,11.375,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Fist of War I,,None,17,8.6972499315451,0.0,8.6972499315451,,394.06720237933,16.625,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Fist of War I,,Boss,17,8.6972499315451,0.0,8.6972499315451,,289.92953017156,16.625,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Magnified Area I,,None,17,8.6972499315451,0.0,8.6972499315451,,394.06720237933,14,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Magnified Area I,,Boss,17,8.6972499315451,0.0,8.6972499315451,,289.92953017156,14,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Brutality I,,None,17,11.680828299692,34.304847987930074,11.680828299692,,394.06720237933,13.125,58,0,0,,,,,,
+Поддержки,Druid,17,,Furious Slam,1,Brutality I,,Boss,17,11.680828299692,34.304847987930074,11.680828299692,,289.92953017156,13.125,58,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Исходный,,None,17,11.523175582434,,16.564564899748,,249.34562980831,8.625,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Исходный,,Boss,17,8.3731755824336,,12.036439899748,,249.42449672057,8.625,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Elemental Armament II,,None,17,14.148175582434,22.780178790311645,20.338002399748,,249.34562980831,10.0625,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Elemental Armament II,,Boss,17,10.210675582434,21.945079043312553,14.677846149748,,249.42449672057,10.0625,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Rapid Attacks II,,None,17,11.523175582434,0.0,19.877477879698,,249.34562980831,10.35,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Rapid Attacks II,,Boss,17,8.3731755824336,0.0,14.443727879698,,249.42449672057,10.35,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Lightning Attunement,,None,17,14.673175582434,27.33621454837398,21.092689899748,,249.34562980831,8.625,62,0,0,,,,,,
+Поддержки,Duelist,17,,Charged Slash,1,Lightning Attunement,,Boss,17,10.578175582434,26.33409485197411,15.206127399748,,249.42449672057,8.625,62,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Исходный,,None,17,3.0779401237947,,3.0028684134582,,241.73202279126,6.8292682926829,58,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Исходный,,Boss,17,3.0779401237947,,3.0028684134582,,241.80848155353,6.8292682926829,58,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Brutality I,,None,17,4.6999310737511,52.69728729994576,4.5852986085376,,241.73202279126,7.8048780487805,59,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Brutality I,,Boss,17,4.6999310737511,52.69728729994576,4.5852986085376,,241.80848155353,7.8048780487805,59,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Open Wound,,None,17,3.0779401237947,0.0,3.0028684134582,,241.73202279126,7.8048780487805,59,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Open Wound,,Boss,17,3.0779401237947,0.0,3.0028684134582,,241.80848155353,7.8048780487805,59,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Rage I,,None,17,3.0779401237947,0.0,3.0028684134582,,241.73202279126,6.8292682926829,59,0,0,,,,,,
+Поддержки,Huntress,17,,Rake,1,Rage I,,Boss,17,3.0779401237947,0.0,3.0028684134582,,241.80848155353,6.8292682926829,59,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Исходный,,None,17,8.7857576332475,,8.7857576332475,,249.34562980831,0,58,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Исходный,,Boss,17,8.7857576332475,,8.7857576332475,,249.42449672057,0,58,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Double Barrel I,,None,17,10.464230733331,19.1044776119448,10.464230733331,,249.34562980831,0,58,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Double Barrel I,,Boss,17,10.464230733331,19.1044776119448,10.464230733331,,249.42449672057,0,58,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Brutality I,,None,17,11.884657566421,35.27185773309396,11.884657566421,,249.34562980831,0,58,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Brutality I,,Boss,17,11.884657566421,35.27185773309396,11.884657566421,,249.42449672057,0,58,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Hourglass,,None,17,1.6093438643689,-81.68235533519908,1.6093438643689,,249.34562980831,0,59,0,0,,,,,,
+Поддержки,Mercenary,17,,High Velocity Rounds,1,Hourglass,,Boss,17,1.6093438643689,-81.68235533519908,1.6093438643689,,249.42449672057,0,59,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Исходный,,None,17,5.236,,5.236,,241.73202279126,13.44,62,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Исходный,,Boss,17,3.7576,,3.7576,,241.80848155353,13.44,62,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Cold Attunement,,None,17,6.468,23.529411764705888,6.468,,241.73202279126,13.44,62,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Cold Attunement,,Boss,17,4.62,22.95081967213115,4.62,,241.80848155353,13.44,62,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Concentrated Area,,None,17,5.852,11.764705882352944,5.852,,241.73202279126,13.44,62,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Concentrated Area,,Boss,17,4.1888,11.475409836065564,4.1888,,241.80848155353,13.44,62,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Frozen Spite,,None,17,5.236,0.0,5.236,,241.73202279126,13.44,60,0,0,,,,,,
+Поддержки,Monk,17,,Glacial Cascade,1,Frozen Spite,,Boss,17,3.7576,0.0,3.7576,,241.80848155353,13.44,60,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Исходный,,None,17,11.187207943925,,11.187207943925,,241.73202279126,10,61,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Исходный,,Boss,17,8.0372079439252,,8.0372079439252,,241.80848155353,10,61,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Elemental Armament II,,None,17,14.468457943925,29.330374624723234,14.468457943925,,241.73202279126,11.25,62,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Elemental Armament II,,Boss,17,10.334082943925,28.57802132313696,10.334082943925,,241.80848155353,11.25,62,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Rapid Attacks II,,None,17,13.42464953271,19.999999999999996,13.42464953271,,241.73202279126,12,61,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Rapid Attacks II,,Boss,17,9.6446495327103,20.00000000000075,9.6446495327103,,241.80848155353,12,61,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Innervate,,None,17,11.187207943925,0.0,11.187207943925,,241.73202279126,10,61,0,0,,,,,,
+Поддержки,Ranger,17,,Lightning Arrow,1,Innervate,,Boss,17,8.0372079439252,0.0,8.0372079439252,,241.80848155353,10,61,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Исходный,,None,17,4.5464683453606,,6.9560965684017,,241.73202279126,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Исходный,,Boss,17,4.0199683453606,,6.1505515684017,,241.80848155353,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Deadly Poison II,,None,17,3.3598429225705,-26.09993807613288,5.1405596715328,,241.73202279126,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Deadly Poison II,,Boss,17,2.8333429225705,-29.518277778469848,4.3350146715328,,241.80848155353,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Escalating Poison,,None,17,4.5464683453606,0.0,6.9560965684017,,241.73202279126,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Escalating Poison,,Boss,17,4.0199683453606,0.0,6.1505515684017,,241.80848155353,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Swift Affliction II,,None,17,4.5464683453606,0.0,6.9560965684017,,241.73202279126,10.71,65,0,0,,,,,,
+Поддержки,Shadow,17,,Viper Strike,1,Swift Affliction II,,Boss,17,4.0199683453606,0.0,6.1505515684017,,241.80848155353,10.71,65,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Исходный,,None,17,20.492320092113,,17.833333333333,,241.73202279126,11.666666666667,59,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Исходный,,Boss,17,14.344624064479,,12.483333333333,,241.80848155353,11.666666666667,59,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Controlled Destruction,,None,17,25.55843408175,24.722012768026325,21.666666666667,,241.73202279126,11.666666666667,59,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Controlled Destruction,,Boss,17,17.890903857225,24.72201276802719,15.166666666667,,241.80848155353,11.666666666667,59,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Fire Attunement,,None,17,26.44633347726,29.054852541750776,22.291666666667,,241.73202279126,11.666666666667,60,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Fire Attunement,,Boss,17,18.512433434082,29.054852541751686,15.604166666667,,241.80848155353,11.666666666667,60,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Arcane Surge,,None,17,20.492320092113,0.0,17.833333333333,,241.73202279126,11.666666666667,59,0,0,,,,,,
+Поддержки,Sorceress,17,,Fireball,1,Arcane Surge,,Boss,17,14.344624064479,0.0,12.483333333333,,241.80848155353,11.666666666667,59,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Исходный,,None,17,8.7928292460299,,4.7960886796527,,256.95923682536,9.8181818181818,57,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Исходный,,Boss,17,8.7928292460299,,4.7960886796527,,257.04051188761,9.8181818181818,57,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Fist of War I,,None,17,8.7928292460299,0.0,4.7960886796527,,256.95923682536,14.727272727273,57,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Fist of War I,,Boss,17,8.7928292460299,0.0,4.7960886796527,,257.04051188761,14.727272727273,57,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Brutality I,,None,17,11.988780474247,36.34724545185637,6.5393348041345,,256.95923682536,11.454545454545,57,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Brutality I,,Boss,17,11.988780474247,36.34724545185637,6.5393348041345,,257.04051188761,11.454545454545,57,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Momentum,,None,17,8.7928292460299,0.0,4.7960886796527,,256.95923682536,11.454545454545,58,0,0,,,,,,
+Поддержки,Warrior,17,,Rolling Slam,1,Momentum,,Boss,17,8.7928292460299,0.0,4.7960886796527,,257.04051188761,11.454545454545,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Исходный,,None,17,16.05,,16.05,,241.73202279126,8.75,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Исходный,,Boss,17,16.05,,16.05,,241.80848155353,8.75,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Intense Agony,,None,17,16.05,0.0,16.05,,241.73202279126,8.75,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Intense Agony,,Boss,17,16.05,0.0,16.05,,241.80848155353,8.75,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Chaos Mastery,,None,17,20.73125,29.16666666666665,20.73125,,241.73202279126,10,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Chaos Mastery,,Boss,17,20.73125,29.16666666666665,20.73125,,241.80848155353,10,58,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Swift Affliction II,,None,17,16.05,0.0,16.05,,241.73202279126,8.75,59,0,0,,,,,,
+Поддержки,Witch,17,,Essence Drain,1,Swift Affliction II,,Boss,17,16.05,0.0,16.05,,241.80848155353,8.75,59,0,0,,,,,,
+Кампания,Druid,41,,Furious Slam,1,Fist of War I,1,None,41,2.5480003575973,,2.5480003575973,,757.91545201472,13.125,58,0,0,,,,,,
+Кампания,Druid,41,,Furious Slam,1,Fist of War I + Magnified Area I,14,None,41,2.5480003575973,,2.5480003575973,,757.91545201472,16.625,58,0,0,,,,,,
+Кампания,Druid,41,,Fury of the Mountain,1,Один камень,14,None,41,8.9347838468035,,8.869040578125,,757.91545201472,12,63,0,2,"Str 6, Int 6",,,,,
+Кампания,Druid,41,,Furious Slam,1,Fist of War I + Aftershock I,22,None,41,2.5480003575973,,2.5480003575973,,757.91545201472,13.125,58,0,0,,,,,,
+Кампания,Druid,41,,Ferocious Roar,1,Один камень,22,None,41,0,,0,,757.91545201472,4.4893378226712,51,0,2,"Str 13, Int 13",,ManaCostPerSecond / Speed,,,
+Кампания,Druid,41,,Fury of the Mountain,1,Один камень,22,None,41,8.9347838468035,,8.869040578125,,757.91545201472,12,63,0,2,"Str 6, Int 6",,,,,
+Кампания,Druid,41,,Furious Slam,1,Fist of War II + Aftershock I + Magnified Area I,41,None,41,2.5480003575973,,2.5480003575973,,757.91545201472,16.625,58,0,0,,,,,,
+Кампания,Druid,41,,Ferocious Roar,1,Один камень,41,None,41,0,,0,,757.91545201472,4.4893378226712,51,0,2,"Str 13, Int 13",,ManaCostPerSecond / Speed,,,
+Кампания,Druid,41,,Rampage,1,Один камень,41,None,41,11.652962222222,,10.196341944444,,757.91545201472,39.375,58,0,2,"Str 30, Int 30",,,,,
+Кампания,Duelist,41,,Charged Slash,1,Lightning Attunement,1,None,41,11.43562875,,16.438716328125,,518.34423939416,5.75,62,0,0,,,,,,
+Кампания,Duelist,41,,Charged Slash,1,Lightning Attunement + Chain I,14,None,41,11.43562875,,16.438716328125,,518.34423939416,5.75,62,0,0,,,,,,
+Кампания,Duelist,41,,Charged Slash,1,Lightning Attunement + Elemental Armament II,22,None,41,14.35536375,,20.635835390625,,518.34423939416,5.75,62,0,0,,,,,,
+Кампания,Duelist,41,,Charged Slash,1,Lightning Attunement + Elemental Armament II + Static Shocks,41,None,41,14.35536375,,20.635835390625,,518.34423939416,5.75,63,0,0,,,,,,
+Кампания,Huntress,41,,Whirling Slash,1,Rapid Attacks I,1,None,41,2.21834172,,2.21834172,,510.80468682116,6.44,57,0,0,,,,,,
+Кампания,Huntress,41,,Disengage,1,Один камень,1,None,41,1.4779512726266,,1.4779512726266,,510.80468682116,3.2938076416337,57,0,0,,,,,,
+Кампания,Huntress,41,,Rake,1,Brutality I + Open Wound,6,None,41,1.9776610526316,,1.9294254172015,,510.80468682116,9.7560975609756,59,0,1,Str 3,,,,,
+Кампания,Huntress,41,,Disengage,1,Один камень,6,None,41,1.4779512726266,,1.4779512726266,,510.80468682116,3.2938076416337,57,0,0,,,,,,
+Кампания,Huntress,41,,Rake,1,Brutality II + Open Wound,22,None,41,2.1102197653722,,2.058750990607,,510.80468682116,9.7560975609756,59,0,1,Str 3,,,,,
+Кампания,Huntress,41,,Blood Hunt,1,Один камень,22,None,41,2.8948774604479,,2.8948774604479,,510.80468682116,14.193548387097,57,0,1,Dex 26,,,,,
+Кампания,Huntress,41,,Disengage,1,Один камень,22,None,41,1.4779512726266,,1.4779512726266,,510.80468682116,3.2938076416337,57,0,0,,,,,,
+Кампания,Huntress,41,,Rake,1,Brutality II + Open Wound + Deep Cuts I,41,None,41,1.47627,,1.4402634146341,,510.80468682116,9.7560975609756,59,0,1,Str 8,,,,,
+Кампания,Huntress,41,,Blood Hunt,1,Rapid Attacks I,41,None,41,3.3291090795151,,3.3291090795151,,510.80468682116,16.322580645161,57,0,1,Dex 26,,,,,
+Кампания,Huntress,41,,Disengage,1,Один камень,41,None,41,1.4779512726266,,1.4779512726266,,510.80468682116,3.2938076416337,57,0,0,,,,,,
+Кампания,Mercenary,41,,Armour Piercing Rounds,1,Armour Demolisher I,1,None,41,2.8460719610092,,2.8460719610092,,518.34423939416,0,57,0,0,,,,,,
+Кампания,Mercenary,41,,High Velocity Rounds,1,Double Barrel I,6,None,41,3.797668722644,,3.797668722644,,518.34423939416,0,58,0,0,,,,,,
+Кампания,Mercenary,41,,Armour Piercing Rounds,1,Armour Demolisher I,6,None,41,2.8460719610092,,2.8460719610092,,518.34423939416,0,57,0,0,,,,,,
+Кампания,Mercenary,41,,High Velocity Rounds,1,Double Barrel I + Brutality I,22,None,41,5.7019661479835,,5.7019661479835,,518.34423939416,0,58,0,0,,,,,,
+Кампания,Mercenary,41,,Armour Piercing Rounds,1,Armour Demolisher I,22,None,41,2.8460719610092,,2.8460719610092,,518.34423939416,0,57,0,0,,,,,,
+Кампания,Mercenary,41,,Explosive Grenade,1,Один камень,22,None,41,3.0247383155384,,3.0170595,,518.34423939416,2,61,0,0,,,,,,
+Кампания,Mercenary,41,,High Velocity Rounds,1,Double Barrel II + Brutality II + Longshot I,41,None,41,6.3051090369469,,6.3051090369469,,518.34423939416,0,58,0,0,,,,,,
+Кампания,Mercenary,41,,Armour Piercing Rounds,1,Armour Demolisher I,41,None,41,2.8460719610092,,2.8460719610092,,518.34423939416,0,57,0,0,,,,,,
+Кампания,Mercenary,41,,Explosive Grenade,1,Magnified Area I,41,None,41,3.0247383155384,,3.0170595,,518.34423939416,2.6,62,0,0,,,,,,
+Кампания,Monk,41,,Glacial Cascade,1,Cold Attunement,1,None,41,4.8384924,,4.8384924,,510.80468682116,10.08,61,0,0,,,,,,
+Кампания,Monk,41,,Frozen Locus,1,Один камень,1,None,41,2.4927232405956,,2.4428687757837,,510.80468682116,11.76,56,0,0,,,,,,
+Кампания,Monk,41,,Glacial Cascade,1,Cold Attunement,6,None,41,4.8384924,,4.8384924,,510.80468682116,10.08,61,0,0,,,,,,
+Кампания,Monk,41,,Tempest Bell,1,Один камень,6,None,41,4.1877750442006,,4.1877750442006,,510.80468682116,31.92,58,0,0,,,,,,
+Кампания,Monk,41,,Frozen Locus,1,Один камень,6,None,41,2.4927232405956,,2.4428687757837,,510.80468682116,11.76,56,0,0,,,,,,
+Кампания,Monk,41,,Glacial Cascade,1,Cold Attunement + Concentrated Area,14,None,41,6.5461956,,6.5461956,,510.80468682116,10.08,61,0,0,,,,,,
+Кампания,Monk,41,,Ice Strike,1,Один камень,14,None,41,13.69720275,,13.69720275,,510.80468682116,17.64,62,0,2,"Dex 6, Int 6",,,,,
+Кампания,Monk,41,,Tempest Bell,1,Один камень,14,None,41,4.1877750442006,,4.1877750442006,,510.80468682116,31.92,58,0,0,,,,,,
+Кампания,Monk,41,,Glacial Cascade,1,Cold Attunement + Concentrated Area + Frozen Spite,41,None,41,6.5461956,,6.5461956,,510.80468682116,10.08,60,0,0,,,FullDPS,,,
+Кампания,Monk,41,,Ice Strike,1,Один камень,41,None,41,13.69720275,,13.69720275,,510.80468682116,17.64,62,0,2,"Dex 6, Int 6",,,,,
+Кампания,Monk,41,,Tempest Bell,1,Один камень,41,None,41,4.1877750442006,,4.1877750442006,,510.80468682116,31.92,58,0,0,,,,,,
+Кампания,Monk,41,,Shattering Palm,1,Один камень,41,None,41,5.0875,,5.341875,,510.80468682116,18.9,62,0,2,"Dex 30, Int 30",,,,,
+Кампания,Ranger,41,,Lightning Arrow,1,Lightning Attunement,1,None,41,11.533359375,,11.533359375,,510.80468682116,7.5,61,0,0,,,,,,
+Кампания,Ranger,41,,Lightning Rod,1,Один камень,1,None,41,4.42881,,4.42881,,510.80468682116,6,59,0,0,,,,,,
+Кампания,Ranger,41,,Lightning Arrow,1,Lightning Attunement + Chain I,14,None,41,11.533359375,,11.533359375,,510.80468682116,7.5,61,0,0,,,,,,
+Кампания,Ranger,41,,Lightning Rod,1,Multishot I,14,None,41,1.771524,,1.771524,,510.80468682116,4.8,59,0,0,,,,,,
+Кампания,Ranger,41,,Barrage,1,Один камень,14,None,41,0,,0,,510.80468682116,8.9418777943368,52,0,1,Dex 13,,,,,
+Кампания,Ranger,41,,Lightning Arrow,1,Lightning Attunement + Chain I,22,None,41,11.533359375,,11.533359375,,510.80468682116,7.5,61,0,0,,,,,,
+Кампания,Ranger,41,,Lightning Rod,1,Multishot I,22,None,41,1.771524,,1.771524,,510.80468682116,4.8,59,0,0,,,,,,
+Кампания,Ranger,41,,Voltaic Mark,1,Один камень,22,None,41,0,,0,,510.80468682116,62.5,52,0,1,Dex 26,,,,,
+Кампания,Ranger,41,,Lightning Arrow,1,Lightning Attunement + Chain I + Shock Conduction I,41,None,41,11.533359375,,11.533359375,,510.80468682116,8.75,62,0,0,,,,,,
+Кампания,Ranger,41,,Lightning Rod,1,Multishot I + Elemental Armament II,41,None,41,2.362032,,2.362032,,510.80468682116,4.8,60,0,0,,,,,,
+Кампания,Ranger,41,,Voltaic Mark,1,Один камень,41,None,41,0,,0,,510.80468682116,62.5,52,0,1,Dex 26,,,,,
+Кампания,Shadow,41,,Viper Strike,1,Escalating Poison,1,None,41,2.557953375,,3.91366866375,,510.80468682116,7.65,65,0,0,,,,,,
+Кампания,Shadow,41,,Viper Strike,1,Escalating Poison,6,None,41,2.557953375,,3.91366866375,,510.80468682116,7.65,65,0,0,,,,,,
+Кампания,Shadow,41,,Pestilent Volley,1,Rapid Attacks I,6,None,41,1.4630820159375,,1.4630820159375,,510.80468682116,20.1825,64,0,0,,,,,,
+Кампания,Shadow,41,,Viper Strike,1,Escalating Poison + Deadly Poison I,22,None,41,1.34629125,,2.0598256125,,510.80468682116,7.65,65,0,0,,,,,,
+Кампания,Shadow,41,,Pestilent Volley,1,Rapid Attacks I,22,None,41,1.4630820159375,,1.4630820159375,,510.80468682116,20.1825,64,0,0,,,,,,
+Кампания,Shadow,41,,Whirling Blades,1,Один камень,22,None,41,1.1650597355769,,1.1650597355769,,510.80468682116,19.038461538462,64,0,2,"Dex 13, Int 13",,,,,
+Кампания,Shadow,41,,Viper Strike,1,Escalating Poison + Deadly Poison I + Swift Affliction II,41,None,41,1.34629125,,2.0598256125,,510.80468682116,7.65,65,0,1,Dex 4,,,,,
+Кампания,Shadow,41,,Pestilent Volley,1,Rapid Attacks I,41,None,41,1.4630820159375,,1.4630820159375,,510.80468682116,20.1825,64,0,0,,,,,,
+Кампания,Shadow,41,,Whirling Blades,1,Один камень,41,None,41,1.1650597355769,,1.1650597355769,,510.80468682116,19.038461538462,64,0,2,"Dex 13, Int 13",,,,,
+Кампания,Sorceress,41,,Flame Wall,1,Fortress I,1,None,41,1.0666428152493,,0,,510.80468682116,10,59,0,0,,,,,,
+Кампания,Sorceress,41,,Fireball,1,Fire Attunement,6,None,41,22.761960329097,,22.291666666667,,510.80468682116,11.666666666667,60,0,0,,,,,,
+Кампания,Sorceress,41,,Flame Wall,1,Fortress I,6,None,41,1.0666428152493,,0,,510.80468682116,10,59,0,0,,,,,,
+Кампания,Sorceress,41,,Fireball,1,Fire Attunement + Controlled Destruction,22,None,41,27.771668295862,,27.083333333333,,510.80468682116,11.666666666667,60,0,0,,,,,,
+Кампания,Sorceress,41,,Flame Wall,1,Fortress I + Prolonged Duration I,22,None,41,1.0666428152493,,0,,510.80468682116,12,60,0,0,,,,,,
+Кампания,Sorceress,41,,Fireball,1,Fire Attunement + Controlled Destruction + Elemental Penetration,41,None,41,27.771668295862,,27.083333333333,,510.80468682116,13.333333333333,60,0,0,,,,,,
+Кампания,Sorceress,41,,Flame Wall,1,Fortress I + Prolonged Duration I,41,None,41,1.0666428152493,,0,,510.80468682116,12,60,0,0,,,,,,
+Кампания,Sorceress,41,,Incinerate,1,Один камень,41,None,41,0,,0,,510.80468682116,0,59,0,1,Int 42,,,,,
+Кампания,Warrior,41,,Rolling Slam,1,Fist of War I,1,None,41,3.2182696257062,,1.7554197958398,,525.88379196717,11.454545454545,57,0,0,,,,,,
+Кампания,Warrior,41,,Boneshatter,1,Один камень,1,None,41,2.5077425654854,,2.5077425654854,,525.88379196717,7.012987012987,56,0,0,,,,,,
+Кампания,Warrior,41,,Rolling Slam,1,Fist of War I + Brutality I,6,None,41,4.4372305873281,,2.4203075930881,,525.88379196717,13.636363636364,57,0,0,,,,,,
+Кампания,Warrior,41,,Boneshatter,1,Impact Shockwave,6,None,41,2.5077425654854,,2.5077425654854,,525.88379196717,7.012987012987,57,0,0,,,,,,
+Кампания,Warrior,41,,Armour Breaker,1,Один камень,6,None,41,1.9439256021409,,1.9439256021409,,525.88379196717,7.1186440677966,57,0,0,,,,,,
+Кампания,Warrior,41,,Rolling Slam,1,Fist of War I + Stun I,22,None,41,3.2182696257062,,1.7554197958398,,525.88379196717,13.636363636364,57,0,0,,,,,,
+Кампания,Warrior,41,,Boneshatter,1,Impact Shockwave,22,None,41,2.5077425654854,,2.5077425654854,,525.88379196717,7.012987012987,57,0,0,,,,,,
+Кампания,Warrior,41,,Leap Slam,1,Один камень,22,None,41,8.5832808928841,,5.7864815008207,,525.88379196717,20.224719101124,57,0,1,Str 26,,,,,
+Кампания,Warrior,41,,Rolling Slam,1,Fist of War II + Stun I + Brutality II,41,None,41,4.669289746275,,2.54688531615,,525.88379196717,16.363636363636,57,0,0,,,,,,
+Кампания,Warrior,41,,Boneshatter,1,Impact Shockwave,41,None,41,2.5077425654854,,2.5077425654854,,525.88379196717,7.012987012987,57,0,0,,,,,,
+Кампания,Warrior,41,,Leap Slam,1,Один камень,41,None,41,8.5832808928841,,5.7864815008207,,525.88379196717,20.224719101124,57,0,1,Str 26,,,,,
+Кампания,Warrior,41,,Seismic Cry,1,Один камень,41,None,41,5.8552507077827,,5.8552507077827,,525.88379196717,6.1104875919691,56,0,1,Str 59,,ManaCostPerSecond / Speed,,,
+Кампания,Witch,41,,Contagion,1,Magnified Area I,1,None,41,1.95,,0,,510.80468682116,10,52,0,0,,,,,,
+Кампания,Witch,41,,Essence Drain,1,Swift Affliction I,6,None,41,16.05,,16.05,,510.80468682116,8.75,59,0,0,,,,,,
+Кампания,Witch,41,,Contagion,1,Magnified Area I,6,None,41,1.95,,0,,510.80468682116,10,52,0,0,,,,,,
+Кампания,Witch,41,,Essence Drain,1,Swift Affliction I + Intense Agony,14,None,41,16.05,,16.05,,510.80468682116,8.75,59,0,0,,,,,,
+Кампания,Witch,41,,Contagion,1,Magnified Area I,14,None,41,1.95,,0,,510.80468682116,10,52,0,0,,,,,,
+Кампания,Witch,41,,Essence Drain,1,Swift Affliction II + Intense Agony + Considered Casting,31,None,41,18.7584375,,18.7584375,,510.80468682116,8.5,59,0,0,,,,,,
+Кампания,Witch,41,,Contagion,1,Magnified Area I,31,None,41,1.95,,0,,510.80468682116,10,52,0,0,,,,,,
+Кампания,Witch,41,,Despair,1,Один камень,31,None,41,0,,0,,510.80468682116,127.14285714286,52,0,1,Int 42,,,,,
+Кампания,Witch,41,,Dark Effigy,1,Один камень,31,None,41,0,,0,,510.80468682116,20,50,0,1,Int 42,,ManaCostPerSecond / Speed,,,
+Готовые,Duelist,65,Master at Arms,Charged Slash,1,Настройки автора,,Pinnacle,82,292.29969021298,,487.55588327525,,891.40705122816,41.7,56,0,1,Str 37,,Armour / EnergyShield / EvadeChance / Evasion,https://poexile.com/builds/charged-slash-duelist-ronarray/,https://poexile.com/builds/charged-slash-duelist-ronarray/,c3703e7db4856c6022a287a5b97e2dc2933936c0f2313d365eeea616b9168298
+Готовые,Duelist,65,Master at Arms,Charged Slash,1,Смена противника,,None,65,640.02453525236,,1067.5609248009,,943.01869669698,41.7,56,0,1,Str 37,,Armour / EnergyShield / EvadeChance / Evasion,https://poexile.com/builds/charged-slash-duelist-ronarray/,https://poexile.com/builds/charged-slash-duelist-ronarray/,c3703e7db4856c6022a287a5b97e2dc2933936c0f2313d365eeea616b9168298
+Готовые,Duelist,65,Master at Arms,Charged Slash,1,Смена противника,,Boss,65,463.34103525236,,772.85284680093,,903.74486508599,41.7,56,0,1,Str 37,,Armour / EnergyShield / EvadeChance / Evasion,https://poexile.com/builds/charged-slash-duelist-ronarray/,https://poexile.com/builds/charged-slash-duelist-ronarray/,c3703e7db4856c6022a287a5b97e2dc2933936c0f2313d365eeea616b9168298
+Готовые,Shadow,52,Infiltrator,Freezing Trap,1,Настройки автора,,Pinnacle,82,26.64888005835,,26.64888005835,,597.71650749888,0,61,0,2,Int 33,,,https://poexile.com/builds/freezing-trap-infiltrator-fubgun/,https://poexile.com/builds/freezing-trap-infiltrator-fubgun/,54df73ac9b24f2bab9c4402f8b4fff6fe8e5ef8c3f12b7217f3d4ac6457a3d40
+Готовые,Shadow,52,Infiltrator,Freezing Trap,1,Смена противника,,None,52,72.524058193125,,72.524058193125,,628.94118631721,0,61,0,2,Int 33,,,https://poexile.com/builds/freezing-trap-infiltrator-fubgun/,https://poexile.com/builds/freezing-trap-infiltrator-fubgun/,54df73ac9b24f2bab9c4402f8b4fff6fe8e5ef8c3f12b7217f3d4ac6457a3d40
+Готовые,Shadow,52,Infiltrator,Freezing Trap,1,Смена противника,,Boss,52,43.74467002125,,43.74467002125,,623.59616651652,0,61,0,2,Int 33,,,https://poexile.com/builds/freezing-trap-infiltrator-fubgun/,https://poexile.com/builds/freezing-trap-infiltrator-fubgun/,54df73ac9b24f2bab9c4402f8b4fff6fe8e5ef8c3f12b7217f3d4ac6457a3d40
+Готовые,Warrior,93,Titan,Sunder,1,Настройки автора,,Pinnacle,82,1452.5608323137,,2538.881479163,,3792.9304920291,0,74,0,2,"Dex 3, Int 3",,,https://poexile.com/builds/sunder-titan/,https://poexile.com/builds/sunder-titan/,389e0df73afda26bd7fab67f50bce7780f17c764388ac0d5cfc6cf376031f2d4
+Готовые,Warrior,93,Titan,Sunder,1,Смена противника,,None,85,1415.1128860775,,2473.427492647,,11221.815783853,0,74,0,2,"Dex 3, Int 3",,,https://poexile.com/builds/sunder-titan/,https://poexile.com/builds/sunder-titan/,389e0df73afda26bd7fab67f50bce7780f17c764388ac0d5cfc6cf376031f2d4
+Готовые,Warrior,93,Titan,Sunder,1,Смена противника,,Boss,85,1705.4829518245,,2980.9554154908,,5175.3889317629,0,74,0,2,"Dex 3, Int 3",,,https://poexile.com/builds/sunder-titan/,https://poexile.com/builds/sunder-titan/,389e0df73afda26bd7fab67f50bce7780f17c764388ac0d5cfc6cf376031f2d4
+Готовые,Shadow,65,Assassin,Shroud,1,Настройки автора,,Pinnacle,82,3.030525030525,,3.030525030525,,712.33343425585,6.4380064380064,66,0,3,"Dex 67, Int 16",,,https://poexile.com/builds/viper-strike-assassin-guythatdies/,https://poexile.com/builds/viper-strike-assassin-guythatdies/,f4d8d98aaa85a0de1767827e7eab1c16763bdcb4da0689cdc3322dc8648b9809
+Готовые,Shadow,65,Assassin,Shroud,1,Смена противника,,None,65,2.3198596855403,,2.3198596855403,,733.53474535852,6.4380064380064,66,0,3,"Dex 67, Int 16",,,https://poexile.com/builds/viper-strike-assassin-guythatdies/,https://poexile.com/builds/viper-strike-assassin-guythatdies/,f4d8d98aaa85a0de1767827e7eab1c16763bdcb4da0689cdc3322dc8648b9809
+Готовые,Shadow,65,Assassin,Shroud,1,Смена противника,,Boss,65,4.4328944044461,,4.4328944044461,,727.54506093696,6.4380064380064,66,0,3,"Dex 67, Int 16",,,https://poexile.com/builds/viper-strike-assassin-guythatdies/,https://poexile.com/builds/viper-strike-assassin-guythatdies/,f4d8d98aaa85a0de1767827e7eab1c16763bdcb4da0689cdc3322dc8648b9809
+Готовые,Ranger,94,Deadeye,Ice Shot,10,Настройки автора,,Pinnacle,82,63933.88308155,,63926.442421794,,16591.584541504,112.87296,83,0,9,"Dex 1, Int 3",,PhysicalMaximumHitTaken,https://pob.codes/b/5HRfrwDc0Ab,https://www.poebuilds.cc/poe2/build/Q3aq-43i7LQ,13ee244dee3e06b2ca1eae001da569be71cb947a182471b5287009135875422f
+Готовые,Ranger,94,Deadeye,Ice Shot,10,Смена противника,,None,85,61942.231909398,,61931.122952219,,15758.724307136,112.87296,83,0,9,"Dex 1, Int 3",,PhysicalMaximumHitTaken,https://pob.codes/b/5HRfrwDc0Ab,https://www.poebuilds.cc/poe2/build/Q3aq-43i7LQ,13ee244dee3e06b2ca1eae001da569be71cb947a182471b5287009135875422f
+Готовые,Ranger,94,Deadeye,Ice Shot,10,Смена противника,,Boss,85,67425.014339002,,67415.72603373,,15762.345515918,112.87296,83,0,9,"Dex 1, Int 3",,PhysicalMaximumHitTaken,https://pob.codes/b/5HRfrwDc0Ab,https://www.poebuilds.cc/poe2/build/Q3aq-43i7LQ,13ee244dee3e06b2ca1eae001da569be71cb947a182471b5287009135875422f
+Готовые,Witch,90,Infernalist,Summon Demon Magus,1,Настройки автора,,Pinnacle,82,0,,0,,11923.28914746,0,44,0,6,,,Armour / ColdMaximumHitTaken / EnergyShield / EvadeChance / Evasion / LightningMaximumHitTaken / PhysicalMaximumHitTaken,https://pobb.in/0Bueq3v6j3rU,https://pobarchives.com/build/tXYfMz66,a604152e4cf382b55efcc484120756353407c47169423ae107902204151ee9b0
+Готовые,Witch,90,Infernalist,Summon Demon Magus,1,Смена противника,,None,85,0,,0,,14601.775703535,0,44,0,6,,,Armour / ColdMaximumHitTaken / EnergyShield / EvadeChance / Evasion / LightningMaximumHitTaken / PhysicalMaximumHitTaken,https://pobb.in/0Bueq3v6j3rU,https://pobarchives.com/build/tXYfMz66,a604152e4cf382b55efcc484120756353407c47169423ae107902204151ee9b0
+Готовые,Witch,90,Infernalist,Summon Demon Magus,1,Смена противника,,Boss,85,0,,0,,12927.460527013,0,44,0,6,,,Armour / ColdMaximumHitTaken / EnergyShield / EvadeChance / Evasion / LightningMaximumHitTaken / PhysicalMaximumHitTaken,https://pobb.in/0Bueq3v6j3rU,https://pobarchives.com/build/tXYfMz66,a604152e4cf382b55efcc484120756353407c47169423ae107902204151ee9b0
+Готовые,Witch,66,Infernalist,Summon Infernal Hound,2,Настройки автора,,Pinnacle,82,0,,0,,2762.6797611032,0,47,0,6,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/Qha9ZSyoeaf_,https://www.reddit.com/r/PathOfExile2/comments/1ykejzp/this_release_the_hounds_build_carried_me_through/,570965faff93fc1300ddc9556c6e629ceb236fad6cb4e494875c2b2482e48339
+Готовые,Witch,66,Infernalist,Summon Infernal Hound,2,Смена противника,,None,66,0,,0,,3860.5904285717,0,47,0,6,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/Qha9ZSyoeaf_,https://www.reddit.com/r/PathOfExile2/comments/1ykejzp/this_release_the_hounds_build_carried_me_through/,570965faff93fc1300ddc9556c6e629ceb236fad6cb4e494875c2b2482e48339
+Готовые,Witch,66,Infernalist,Summon Infernal Hound,2,Смена противника,,Boss,66,0,,0,,3474.5178769081,0,47,0,6,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/Qha9ZSyoeaf_,https://www.reddit.com/r/PathOfExile2/comments/1ykejzp/this_release_the_hounds_build_carried_me_through/,570965faff93fc1300ddc9556c6e629ceb236fad6cb4e494875c2b2482e48339
+Готовые,Monk,94,Martial Artist,Rend,1,Настройки автора,,Pinnacle,82,2574.5132962773,,2533.3895637545,,14992.19880442,0,77,0,7,,ChaosMaximumHitTaken,,https://pobb.in/YXeNeo4QFZfG,https://www.reddit.com/r/pathofexile2builds/comments/1ylvv67/finality_martial_artist_build_guide_path_of_exile/,dcec649c4ca7d88b77781cbad9be34664db71a3466136ba9d91a79ec20ce937b
+Готовые,Monk,94,Martial Artist,Rend,1,Смена противника,,None,85,4481.6847750546,,4408.3483862925,,16370.76071333,0,77,0,7,,ChaosMaximumHitTaken,,https://pobb.in/YXeNeo4QFZfG,https://www.reddit.com/r/pathofexile2builds/comments/1ylvv67/finality_martial_artist_build_guide_path_of_exile/,dcec649c4ca7d88b77781cbad9be34664db71a3466136ba9d91a79ec20ce937b
+Готовые,Monk,94,Martial Artist,Rend,1,Смена противника,,Boss,85,3375.1690025796,,3323.8335304461,,14955.011178897,0,77,0,7,,ChaosMaximumHitTaken,,https://pobb.in/YXeNeo4QFZfG,https://www.reddit.com/r/pathofexile2builds/comments/1ylvv67/finality_martial_artist_build_guide_path_of_exile/,dcec649c4ca7d88b77781cbad9be34664db71a3466136ba9d91a79ec20ce937b
+Готовые,Huntress,97,Ritualist,Lightning Spear,1,Настройки автора,,Pinnacle,82,6446462.6737663,,6225878.9719205,,62000.775765968,231.6816,72,0,5,,,ChaosMaximumHitTaken / ColdMaximumHitTaken / CritChance / CritMultiplier / FireMaximumHitTaken / LightningMaximumHitTaken,https://pobb.in/Ioj3iz6InQ1U,https://pobarchives.com/build/d9Dggbgi,aaecc84ff75118ddb7c69ce3a5d54f022111cfc00c489e9f1ee539b69b0ea73a
+Готовые,Huntress,97,Ritualist,Lightning Spear,1,Смена противника,,None,85,9376782.3675743,,8935614.9638827,,74471.758975392,231.6816,72,0,5,,,ChaosMaximumHitTaken / ColdMaximumHitTaken / CritChance / CritMultiplier / FireMaximumHitTaken / LightningMaximumHitTaken,https://pobb.in/Ioj3iz6InQ1U,https://pobarchives.com/build/d9Dggbgi,aaecc84ff75118ddb7c69ce3a5d54f022111cfc00c489e9f1ee539b69b0ea73a
+Готовые,Huntress,97,Ritualist,Lightning Spear,1,Смена противника,,Boss,85,8023457.6015045,,7714640.4189204,,63426.965845915,231.6816,72,0,5,,,ChaosMaximumHitTaken / ColdMaximumHitTaken / CritChance / CritMultiplier / FireMaximumHitTaken / LightningMaximumHitTaken,https://pobb.in/Ioj3iz6InQ1U,https://pobarchives.com/build/d9Dggbgi,aaecc84ff75118ddb7c69ce3a5d54f022111cfc00c489e9f1ee539b69b0ea73a
+Готовые,Mercenary,94,Tactician,Fragmentation Rounds,2,Настройки автора,,Pinnacle,82,867499.40365753,,867499.40365753,,15532.349449337,0,72,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/m76a81W-K34P,https://www.poebuilds.cc/poe2/build/zqiBHViIkwo,94d0240159c04726c0d23c49a8db1fbefc1f533422012e3ab18d62a84ab0870c
+Готовые,Mercenary,94,Tactician,Fragmentation Rounds,2,Смена противника,,None,85,1408959.6303416,,1408959.6303416,,26023.969318933,0,72,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/m76a81W-K34P,https://www.poebuilds.cc/poe2/build/zqiBHViIkwo,94d0240159c04726c0d23c49a8db1fbefc1f533422012e3ab18d62a84ab0870c
+Готовые,Mercenary,94,Tactician,Fragmentation Rounds,2,Смена противника,,Boss,85,1139198.7178021,,1139198.7178021,,18595.805484619,0,72,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/m76a81W-K34P,https://www.poebuilds.cc/poe2/build/zqiBHViIkwo,94d0240159c04726c0d23c49a8db1fbefc1f533422012e3ab18d62a84ab0870c
+Готовые,Sorceress,82,Stormweaver,Arc,2,Настройки автора,,Pinnacle,82,207658.752,,207658.752,,8672.8960331864,420.76363636364,55,0,4,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/nGug7atu4q4r,https://www.poebuilds.cc/poe2/build/0cwGzS12pS0,3d340830fd80cd8c46481c2f10de5894868d69e6c9a09efb2de89ebfce385e33
+Готовые,Sorceress,82,Stormweaver,Arc,2,Смена противника,,None,82,208522.72,,208522.72,,11646.680970409,420.76363636364,55,0,4,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/nGug7atu4q4r,https://www.poebuilds.cc/poe2/build/0cwGzS12pS0,3d340830fd80cd8c46481c2f10de5894868d69e6c9a09efb2de89ebfce385e33
+Готовые,Sorceress,82,Stormweaver,Arc,2,Смена противника,,Boss,82,208004.3392,,208004.3392,,9714.6292772454,420.76363636364,55,0,4,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/nGug7atu4q4r,https://www.poebuilds.cc/poe2/build/0cwGzS12pS0,3d340830fd80cd8c46481c2f10de5894868d69e6c9a09efb2de89ebfce385e33
+Готовые,Shadow,86,Assassin,Shade Dash,6,Настройки автора,,Pinnacle,82,8546.4166864649,,18870.895362297,,6919.1168354573,0,90,0,7,,,,https://pobb.in/c1hAudCSHS0U,https://www.poebuilds.cc/poe2/build/6s4mfD-FHmo,9acb1c30e2876f3471d1887c82ad8fbebef39a487e860c273f31c71c53de5830
+Готовые,Shadow,86,Assassin,Shade Dash,6,Смена противника,,None,85,7146.8668614192,,15780.622646647,,6965.2560015941,0,90,0,7,,,,https://pobb.in/c1hAudCSHS0U,https://www.poebuilds.cc/poe2/build/6s4mfD-FHmo,9acb1c30e2876f3471d1887c82ad8fbebef39a487e860c273f31c71c53de5830
+Готовые,Shadow,86,Assassin,Shade Dash,6,Смена противника,,Boss,85,8858.3014865225,,19559.551865121,,6955.8720471341,0,90,0,7,,,,https://pobb.in/c1hAudCSHS0U,https://www.poebuilds.cc/poe2/build/6s4mfD-FHmo,9acb1c30e2876f3471d1887c82ad8fbebef39a487e860c273f31c71c53de5830
+Готовые,Druid,93,Shaman,Rampage,6,Настройки автора,,Pinnacle,82,54486.843036184,,56440.741227462,,30621.916307627,222.7099,65,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/AGt6suQIfmrN,https://pobarchives.com/build/YLwf7dAx,323789b507690e878426b225fb9f69699d273fc2c1f3e0e3f010cf2bf63f238b
+Готовые,Druid,93,Shaman,Rampage,6,Смена противника,,None,85,36617.267503824,,37930.362716511,,60220.374929295,222.7099,65,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/AGt6suQIfmrN,https://pobarchives.com/build/YLwf7dAx,323789b507690e878426b225fb9f69699d273fc2c1f3e0e3f010cf2bf63f238b
+Готовые,Druid,93,Shaman,Rampage,6,Смена противника,,Boss,85,48834.129224557,,50585.32109855,,39120.442235923,222.7099,65,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/AGt6suQIfmrN,https://pobarchives.com/build/YLwf7dAx,323789b507690e878426b225fb9f69699d273fc2c1f3e0e3f010cf2bf63f238b
+Готовые,Warrior,89,Smith of Kitava,Infernal Step,4,Настройки автора,,Pinnacle,82,19781.81776935,,18158.066821388,,17092.012165904,0,59,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/XglcSB22iANl,https://www.poebuilds.cc/poe2/build/SpG5mFEUZ4Y,07acb5eadb9a4f7545179e43d3113bd89d6c5071dcba34e2f0eff864286290ad
+Готовые,Warrior,89,Smith of Kitava,Infernal Step,4,Смена противника,,None,85,36629.47573155,,33622.818475077,,22519.651785138,0,59,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/XglcSB22iANl,https://www.poebuilds.cc/poe2/build/SpG5mFEUZ4Y,07acb5eadb9a4f7545179e43d3113bd89d6c5071dcba34e2f0eff864286290ad
+Готовые,Warrior,89,Smith of Kitava,Infernal Step,4,Смена противника,,Boss,85,24298.76112885,,22304.245919111,,19971.329218351,0,59,0,6,,,PhysicalMaximumHitTaken,https://pobb.in/XglcSB22iANl,https://www.poebuilds.cc/poe2/build/SpG5mFEUZ4Y,07acb5eadb9a4f7545179e43d3113bd89d6c5071dcba34e2f0eff864286290ad
+Готовые,Duelist,83,Knight,Infernal Step,2,Настройки автора,,Pinnacle,82,5890.6150821375,,8461.4856755102,,6640.415344801,0,66,0,7,Dex 23,,,https://poe.ninja/poe2/pob/2d87a,https://www.youtube.com/watch?v=Av0RJTLeRyg,33c506d019ca4d717f5e5459f85594a9856f1cb2acd736aa37f0c3c719167ba3
+Готовые,Duelist,83,Knight,Infernal Step,2,Смена противника,,None,83,12174.05475,,17487.238334816,,15190.870430292,0,66,0,7,Dex 23,,,https://poe.ninja/poe2/pob/2d87a,https://www.youtube.com/watch?v=Av0RJTLeRyg,33c506d019ca4d717f5e5459f85594a9856f1cb2acd736aa37f0c3c719167ba3
+Готовые,Duelist,83,Knight,Infernal Step,2,Смена противника,,Boss,83,8521.838325,,12241.066834371,,8784.8578270034,0,66,0,7,Dex 23,,,https://poe.ninja/poe2/pob/2d87a,https://www.youtube.com/watch?v=Av0RJTLeRyg,33c506d019ca4d717f5e5459f85594a9856f1cb2acd736aa37f0c3c719167ba3
+Готовые,Witch,90,Lich,Ice Nova,9,Настройки автора,,Pinnacle,82,86011.57750871,,85659.51744,,5855.3229437889,505.61,69,0,6,,,,https://pobb.in/GY8CuphigUZm,https://pobarchives.com/build/KxyUq3cN,15ab50775451738b3125ee73255d8e97d81c7491241f8f754f2ba81f58cbdbfb
+Готовые,Witch,90,Lich,Ice Nova,9,Смена противника,,None,85,172901.80501863,,172211.32152,,6773.2212484611,505.61,69,0,6,,,,https://pobb.in/GY8CuphigUZm,https://pobarchives.com/build/KxyUq3cN,15ab50775451738b3125ee73255d8e97d81c7491241f8f754f2ba81f58cbdbfb
+Готовые,Witch,90,Lich,Ice Nova,9,Смена противника,,Boss,85,103925.96689692,,103505.25024,,6292.5637514555,505.61,69,0,6,,,,https://pobb.in/GY8CuphigUZm,https://pobarchives.com/build/KxyUq3cN,15ab50775451738b3125ee73255d8e97d81c7491241f8f754f2ba81f58cbdbfb
+Контроль,Witch,90,Infernalist,Summon Demon Magus,1,Включить в Full DPS,,Pinnacle,82,0,,0,0,11923.28914746,,44,0,6,,,Armour / ColdMaximumHitTaken / EnergyShield / EvadeChance / Evasion / LightningMaximumHitTaken / PhysicalMaximumHitTaken,https://pobb.in/0Bueq3v6j3rU,https://pobarchives.com/build/tXYfMz66,a604152e4cf382b55efcc484120756353407c47169423ae107902204151ee9b0
+Контроль,Witch,90,Infernalist,Summon Demon Magus,1,Включить в Full DPS,,None,85,0,,0,0,14601.775703535,,44,0,6,,,Armour / ColdMaximumHitTaken / EnergyShield / EvadeChance / Evasion / LightningMaximumHitTaken / PhysicalMaximumHitTaken,https://pobb.in/0Bueq3v6j3rU,https://pobarchives.com/build/tXYfMz66,a604152e4cf382b55efcc484120756353407c47169423ae107902204151ee9b0
+Контроль,Witch,90,Infernalist,Summon Demon Magus,1,Включить в Full DPS,,Boss,85,0,,0,0,12927.460527013,,44,0,6,,,Armour / ColdMaximumHitTaken / EnergyShield / EvadeChance / Evasion / LightningMaximumHitTaken / PhysicalMaximumHitTaken,https://pobb.in/0Bueq3v6j3rU,https://pobarchives.com/build/tXYfMz66,a604152e4cf382b55efcc484120756353407c47169423ae107902204151ee9b0
+Контроль,Witch,66,Infernalist,Summon Infernal Hound,2,Включить в Full DPS,,Pinnacle,82,0,,0,2791.1205595268,2762.6797611032,,47,0,6,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/Qha9ZSyoeaf_,https://www.reddit.com/r/PathOfExile2/comments/1ykejzp/this_release_the_hounds_build_carried_me_through/,570965faff93fc1300ddc9556c6e629ceb236fad6cb4e494875c2b2482e48339
+Контроль,Witch,66,Infernalist,Summon Infernal Hound,2,Включить в Full DPS,,None,66,0,,0,3726.0476441713,3860.5904285717,,47,0,6,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/Qha9ZSyoeaf_,https://www.reddit.com/r/PathOfExile2/comments/1ykejzp/this_release_the_hounds_build_carried_me_through/,570965faff93fc1300ddc9556c6e629ceb236fad6cb4e494875c2b2482e48339
+Контроль,Witch,66,Infernalist,Summon Infernal Hound,2,Включить в Full DPS,,Boss,66,0,,0,3664.2996249713,3474.5178769081,,47,0,6,,,Armour / EnergyShield / EvadeChance / Evasion,https://pobb.in/Qha9ZSyoeaf_,https://www.reddit.com/r/PathOfExile2/comments/1ykejzp/this_release_the_hounds_build_carried_me_through/,570965faff93fc1300ddc9556c6e629ceb236fad6cb4e494875c2b2482e48339
+Контроль,Shadow,65,Assassin,Viper Strike,3,Группа 3,,Pinnacle,82,23.1705124,,72.31980330288,0,712.33343425585,,66,0,3,"Dex 67, Int 16",,,https://poexile.com/builds/viper-strike-assassin-guythatdies/,https://poexile.com/builds/viper-strike-assassin-guythatdies/,f4d8d98aaa85a0de1767827e7eab1c16763bdcb4da0689cdc3322dc8648b9809
+Контроль,Shadow,65,Assassin,Viper Strike,3,Группа 3,,None,65,21.542188699472,,67.237479368793,0,733.53474535852,,66,0,3,"Dex 67, Int 16",,,https://poexile.com/builds/viper-strike-assassin-guythatdies/,https://poexile.com/builds/viper-strike-assassin-guythatdies/,f4d8d98aaa85a0de1767827e7eab1c16763bdcb4da0689cdc3322dc8648b9809
+Контроль,Shadow,65,Assassin,Viper Strike,3,Группа 3,,Boss,65,41.461126947633,,129.40846942895,0,727.54506093696,,66,0,3,"Dex 67, Int 16",,,https://poexile.com/builds/viper-strike-assassin-guythatdies/,https://poexile.com/builds/viper-strike-assassin-guythatdies/,f4d8d98aaa85a0de1767827e7eab1c16763bdcb4da0689cdc3322dc8648b9809

@@ -262,7 +262,8 @@
       }
       validate(xml)
       update('Проверяем сборку…', '')
-      const accepted = await window.setPersonalBuild(xml, {fromFile:true, shouldApply, linkedFile:!!candidate, fileDigest})
+      const accepted = await window.setPersonalBuild(xml, {fromFile:true, shouldApply, linkedFile:!!candidate, fileDigest,
+        sameSource:!!candidate && action !== 'pick' && saved.linkedFile})
       if (id !== generation) return
       if (!accepted) {
         if (handle && shouldApply()) {

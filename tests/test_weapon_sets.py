@@ -21,7 +21,8 @@ def _snapshot(**kwargs):
                 warnings=[], crosscheck={"skipped": [], "failed": []},
                 items={"Weapon 1": "A", "Weapon 2": "B", "Belt": "C"},
                 weaponTypes={"Weapon 1": "One Hand Sword", "Weapon 2": "One Hand Sword"},
-                passives={"connected": True, "asc": 0, "secondary": 0, "paid": [1], "weapon": [0, 0, 0]})
+                passives={"connected": True, "asc": 0, "secondary": 0, "spent": 1, "extra": 0,
+                          "paid": [1], "weapon": [0, 0, 0]})
     return {**base, **kwargs}
 
 

@@ -1,3 +1,4 @@
+from itertools import combinations
 import os
 from pathlib import Path
 import unittest
@@ -6,7 +7,7 @@ from xml.etree import ElementTree as ET
 
 from poegraph.calculator import _prepare
 from poegraph.optimizer import _rank, _run, optimize
-from poegraph.optimizer_tree import describe, expand, verify
+from poegraph.optimizer_tree import describe, expand, search_moves, verify
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +51,61 @@ class PassiveSearchTests(unittest.TestCase):
         self.assertTrue(issues(extra=0))
         self.assertTrue(issues(weapon=[1, 0, 0]))
         self.assertTrue(issues(spent=3))
+
+    def test_every_connected_subset_once_on_all_small_graphs(self):
+        # Node 0 is already owned. Enumerate all graphs on five vertices, then
+        # check every possible requested subset by a separate reachability test.
+        ids = range(5)
+        pairs = list(combinations(ids, 2))
+        for mask in range(1 << len(pairs)):
+            links = {i: set() for i in ids}
+            for bit, (i, j) in enumerate(pairs):
+                if mask & (1 << bit):
+                    links[i].add(j)
+                    links[j].add(i)
+            if not links[0]:
+                continue  # No move available at the start.
+            nodes = {str(i): [{"id": j} for j in sorted(links[i] - {0})] for i in ids}
+            p = dict(connected=True, spent=1, extra=0, asc=0, secondary=0, targets=nodes["0"],
+                     refunds=[], neighbours=nodes)
+            expected = set()
+            for size in range(5):
+                for subset in combinations(range(1, 5), size):
+                    reachable = {0}
+                    for _ in subset:
+                        neighbours = set.union(*(links[i] for i in reachable))
+                        reachable.update(set(subset) & neighbours)
+                    if len(reachable) == size + 1:
+                        expected.add(frozenset(subset))
+            for first in (None, min(links[0])):
+                options = dict(mode="add", depth=4, limit=5, target=first)
+                moves = search_moves(options, dict(level=17, passives=p))
+                got = []
+                for move in moves:
+                    taken = {0}
+                    for step in (move["path"] if move else []):
+                        node = step["id"]
+                        self.assertTrue(links[node] & taken)
+                        self.assertNotIn(node, taken)
+                        taken.add(node)
+                    got.append(frozenset(taken - {0}))
+                self.assertEqual(len(got), len(set(got)), (mask, first))
+                wanted = {s for s in expected if first is None or not s or first in s}
+                self.assertEqual(set(got), wanted, (mask, first))
+
+    def test_gear_alone_cannot_validate_an_impossible_passive_budget(self):
+        baseline = dict(paid=[10], spent=1, asc=0, secondary=0, extra=0, weapon=[0, 0, 0],
+                        connected=True, targets=[], refunds=[])
+        for change in (dict(spent=41), dict(asc=9), dict(secondary=9)):
+            row = dict(skill="Attack", disabled=False, requiredLevel=1, level=17, items={},
+                       passives={**baseline, **change}, stats={"Life": 120},
+                       crosscheck={"skipped": [], "failed": []}, warnings=[])
+            with self.subTest(change=change):
+                with self.assertRaisesRegex(ValueError, "больше очков"):
+                    describe(row)
+                ranked, rejected = _rank([self.plan], [[row]], "Life", {}, False)
+                self.assertFalse(ranked)
+                self.assertIn("Лимит очков пассивок превышен.", rejected[0]["reasons"])
 
     def test_passive_advice_requires_strict_single_scenario_add_without_items(self):
         request = dict(build=DEMO, items=[], budget=0, tree=dict(mode="add", limit=17), passiveAdvice=True)
@@ -104,6 +160,17 @@ class PassiveSearchTests(unittest.TestCase):
                     dict(charge, line=charge["line"] + " and gain damage")):
             with self.subTest(mod=mod):
                 self.assertFalse(rank([candidate(mod)], True)[0])
+
+    @unittest.skipUnless(os.name == "nt" and (ROOT / ".cache/pob/runtime/lua51.dll").is_file(),
+                         "requires the pinned PoB2 Windows runtime")
+    def test_auto_level_cannot_change_the_comparison_or_the_export(self):
+        auto = DEMO.replace('characterLevelAutoMode="false"', 'characterLevelAutoMode="true"')
+        report = optimize(dict(build=auto, items=[], budget=0, tree=dict(mode="add", limit=17, target=13081)))
+        self.assertTrue(report["verified"])
+        self.assertEqual(len(report["ranked"]), 2)
+        self.assertEqual([row["scenarios"][0]["level"] for row in report["ranked"]], [17, 17])
+        self.assertEqual(report["ranked"][0]["tree"]["target"]["id"], 13081)
+        self.assertEqual(ET.fromstring(_prepare(report["code"])).find("Build").get("level"), "17")
 
     @unittest.skipUnless(os.name == "nt" and (ROOT / ".cache/pob/runtime/lua51.dll").is_file(),
                          "requires the pinned PoB2 Windows runtime")

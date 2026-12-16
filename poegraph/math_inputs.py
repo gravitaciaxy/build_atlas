@@ -153,6 +153,16 @@ local function mathInputs(env)
         distance=db:Sum('BASE', nil, 'Multiplier:enemyDistance'),
         penalty=db:Flag(nil,'EnemyAccuracyDistancePenalty'), split=out.splitEvade,
     }
+    if not m.conversions then
+        m.deflect = {
+            rating=mods(db,nil,'DeflectionRating'), evasion=db:Sum('BASE',nil,'EvasionGainAsDeflection'),
+            armour=db:Sum('BASE',nil,'ArmourGainAsDeflection'), lucky=db:Flag(nil,'DeflectIsLucky'),
+            cap=misc.DeflectionChanceCap, base=misc.DeflectEffect, bonus=db:Sum('BASE',nil,'DeflectEffect'),
+        }
+        m.references.DeflectionRating = out.DeflectionRating
+        m.references.DeflectChance = out.DeflectChance
+        m.references.DeflectEffect = out.DeflectEffect
+    end
     m.ehp = {
         category=env.configInput.enemyDamageType or 'Average', worst=env.configInput.EHPUnluckyWorstOf or 1,
         hits=out.NumberOfMitigatedDamagingHits, incoming=out.totalEnemyDamageIn,
@@ -188,9 +198,12 @@ local function mathInputs(env)
             suppress=out.EffectiveSpellSuppressionChance, suppressEffect=out.SpellSuppressionEffect,
             deflect=out.DeflectChance, deflectEffect=out.DeflectEffect,
             maxIterations=misc.ehpCalcMaxIterationsToCalc, speed=misc.ehpCalcSpeedUp,
-            recoup=out.anyRecoup, types={},
+            maxDamage=misc.ehpCalcMaxDamage, recoup=out.anyRecoup, types={},
         }
-        local special = out.specificTypeAvoidance or db:Flag(nil,'EternalLife')
+        if out.specificTypeAvoidance then
+            sim.avoidCap, sim.projectiles = misc.AvoidChanceCap, out.AvoidProjectilesChance
+        end
+        local special = db:Flag(nil,'EternalLife')
         for _, key in ipairs({'preventedLifeLossTotal','VaalArcticArmourLife','FrostShieldLife','TotalSpectreLife',
             'TotalTotemLife','TotalVaalRejuvenationTotemLife','TotalRadianceSentinelLife','TotalCompanionLife',
             'AlliedEnergyShield','sharedAegis','sharedElementalAegis','sharedGuardAbsorb'}) do
@@ -199,7 +212,10 @@ local function mathInputs(env)
         if not env.configInput.DisableEHPGainOnBlock then
             for _, key in ipairs({'LifeOnBlock','ManaOnBlock','EnergyShieldOnBlock','WardOnBlock',
                     'EnergyShieldOnSpellBlock','EnergyShieldOnSuppress','LifeOnSuppress'}) do
-                if (out[key] or 0) ~= 0 then special = true end
+                if (out[key] or 0) ~= 0 then
+                    sim.gains = sim.gains or {}
+                    sim.gains[key] = out[key]
+                end
             end
         end
         e.raw = {}
@@ -211,6 +227,7 @@ local function mathInputs(env)
             })
             if (out[key..'Aegis'] or 0) ~= 0 or (out[key..'GuardAbsorb'] or 0) ~= 0 then special = true end
             sim.types[key] = {taken=out[key..'TakenHit'], bypass=out[key..'EnergyShieldBypass'],
+                              avoid=out.specificTypeAvoidance and out['Avoid'..key..'DamageChance'] or nil,
                               mana=out[key..'MindOverMatter']}
         end
         if not special then e.sim = sim end
@@ -252,6 +269,12 @@ local function mathInputs(env)
         special=sm:Flag(cfg,'HasNoCost') or sm:Flag(cfg,'CostLifeInsteadOfMana')
                 or sm:Flag(cfg,'SpellCostESInsteadOfMana') or skill.skillTypes[SkillType.ReservationBecomesCost],
     }
+    -- A built-in drain (e.g. Cyclone) takes precedence over cost per use times speed.
+    local drain = sm:Override(cfg,'BaseManaPerMinuteCostOverride') or (level.cost and level.cost.ManaPerMinute) or 0
+    local flatDrain = sm:Sum('BASE',cfg,'ManaPerMinuteCostNoMult')
+    if drain > 0 or flatDrain > 0 then
+        m.manaCost.perMinute = {base=drain, divisor=data.costs.ManaPerMinute.Divisor, flat=flatDrain}
+    end
     m.combined = {
         average=sd.showAverage, impale=out.ImpaleDPS or 0, cull=out.CullMultiplier,
         reservation=out.ReservationDpsMultiplier, cap=misc.DotDpsCap,
@@ -338,7 +361,6 @@ local function mathInputs(env)
         m.dots = dots
     end
     -- Collect modifiers before normalization or final percent rounding.
-    -- The base values at this boundary already include flat damage and gem scaling.
     if skill.conversionTable and skill.conversionTable.Physical then
         local r = {skill={}, global={}, gain={}, skillGain={}, hands={}, cold=sm:Flag(cfg,'DamageGainIsOnlyCold')}
         for _, src in ipairs(damages) do
@@ -356,10 +378,44 @@ local function mathInputs(env)
                     elem and 'SkillElemental'..gain or nil,nc and 'SkillNonChaos'..gain or nil)
             end
         end
-        local function bounds(hand)
+        local function bounds(hand, source, hitCfg, offhand)
             if not hand or not hand.PhysicalSummedMinBase then return end
-            local base = {Min={}, Max={}}
+            local base = {Min={}, Max={}, rolls={}}
             table.insert(r.hands,base)
+            -- Unarmed and Facebreaker replace the actor's weapon damage.
+            -- Keep conversion checks but do not assume normal weapon inputs.
+            if source and not flags.unarmed and not source.FacebreakerItemDamage then
+                base.flat = {}
+                base.scale = level.baseMultiplier or sd.baseMultiplier or 1
+            end
+            for _, key in ipairs(damages) do
+                if base.flat then
+                    local added = {mods=mods(sm,hitCfg,'Added'..key..'Damage','AddedDamage')}
+                    base.flat[key] = added
+                    for _, suffix in ipairs({'Min','Max'}) do
+                        local name = key..suffix
+                        local override = offhand and sd['setOffHand'..name]
+                        added[suffix] = {source=override or source[name] or 0,
+                            bonus=source[key..'Bonus'..suffix] or 0,
+                            added=sm:Sum('BASE',hitCfg,name), enemy=enemy:Sum('BASE',hitCfg,'Self'..name)}
+                        m.references[name..'Base.'..#r.hands] = hand[name..'Base']
+                    end
+                end
+                if (hand[key..'Max'] or 0) ~= 0 or (hand[key..'CritMax'] or 0) ~= 0 then
+                    local elem = key ~= 'Physical' and key ~= 'Chaos'
+                    base.rolls[key] = {
+                        low=hand[key..'Min'], high=hand[key..'Max'],
+                        critLow=hand[key..'CritMin'], critHigh=hand[key..'CritMax'],
+                        chance=sm:Sum('BASE',cfg,key..'LuckyHitsChance','LuckyHitsChance'),
+                        lucky=sm:Flag(cfg,'LuckyHits') or elem and sm:Flag(cfg,'ElementalLuckHits'),
+                        ordinaryLucky=key == 'Lightning' and sm:Flag(cfg,'LightningNoCritLucky'),
+                        criticalLucky=sm:Flag(cfg,'CritLucky'),
+                    }
+                    for _, suffix in ipairs({'HitAverage','CritAverage'}) do
+                        m.references[key..suffix..'.'..#r.hands] = hand[key..suffix]
+                    end
+                end
+            end
             for _, suffix in ipairs({'Min','Max'}) do
                 for _, key in ipairs(damages) do
                     base[suffix][key] = hand[key..suffix..'Base']
@@ -368,7 +424,12 @@ local function mathInputs(env)
                 end
             end
         end
-        if flags.attack then bounds(out.MainHand) bounds(out.OffHand) else bounds(out) end
+        if flags.attack then
+            bounds(out.MainHand,actor.weaponData1,skill.weapon1Cfg,false)
+            bounds(out.OffHand,actor.weaponData2,skill.weapon2Cfg,true)
+        else
+            bounds(out,sd,cfg,false)
+        end
         if #r.hands > 0 then m.damage = r end
     end
     local function hand(row, cfg, weapon, offhand)
@@ -425,7 +486,7 @@ local function mathInputs(env)
         instant=sm:Sum('BASE',skill.skillCfg,'InstantReloadChance'),
         specialSpeed=sd.triggered or sd.timeOverride or sd.fixedCastTime or flags.warcry or flags.unarmed
             or flags.totem or flags.mine or flags.trap or sm:Flag(nil,'HasTrauma'),
-        specialCost=db:Flag(nil,'EnergyShieldProtectsMana') or sm:Flag(nil,'HasSeals') or flags.channel,
+        specialCost=db:Flag(nil,'EnergyShieldProtectsMana') or sm:Flag(nil,'HasSeals'),
     }
     if flags.attack then
         hand(out.MainHand, skill.weapon1Cfg, actor.weaponData1, false)

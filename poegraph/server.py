@@ -38,6 +38,9 @@ from .progress import character_progress, progress_build
 from .optimizer import optimize
 from .gear_search import gear_search
 from .trade_search import trade_search
+from .trade_advice import trade_advice
+from .theorycraft import compare_supports
+from .pob_trader import trader_action
 from .mechanic_review import mechanic_review
 from .craft import craft_pool
 from .history import changed_nodes, history, releases
@@ -57,6 +60,9 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/coverage.css": ("coverage.css", "text/css"),
           "/app.js": ("app.js", "text/javascript")}
 ENGINE = threading.BoundedSemaphore(1)
+# The automatic tree preview can take several seconds per encounter. Its
+# isolated PoB subprocess must not block a new import or an interactive edit.
+PREVIEW = threading.BoundedSemaphore(1)
 for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop","leveling","planner"):
     for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
         filename = f"{section}.{extension}"
@@ -218,6 +224,7 @@ def query(db, route, params, *, in_english=False, price_folder=None):
 class LocalServer(ThreadingHTTPServer):
     meta = None
     prices = None
+    trade_progress = None  # ENGINE allows one active calculation. Store no character or listing data.
 
     def enable_meta(self, profile):
         self.prices = MarketUpdates(profile)
@@ -362,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.tracker.change(payload["action"], payload["value"])
             elif self.path == "/api/character-progress":
                 result = character_progress(self.server.tracker, payload["source"], payload["sourceLevel"])
+            elif self.path == "/api/pob-trader":
+                result = trader_action(pob_desktop(), payload)
             elif self.path == "/api/open-pob":
                 exe = pob_desktop()
                 if payload or not exe:
@@ -411,40 +420,59 @@ class Handler(BaseHTTPRequestHandler):
                 # must remain available while PoB is evaluating a batch.
                 result = gear_search(payload, ENGINE)
             elif self.path in ("/api/calculate", "/api/optimize", "/api/trade-search", "/api/trade-advice",
-                               "/api/plan", "/api/ascendancy-plan"):
-                if not ENGINE.acquire(blocking=False):
+                               "/api/plan", "/api/ascendancy-plan", "/api/compare-supports"):
+                worker = PREVIEW if self.path == "/api/plan" and "roles" in payload else ENGINE
+                if not worker.acquire(blocking=False):
                     return self.as_json({"error":"PoB уже выполняет расчёт. Повтори через несколько секунд."}, 429)
                 try:
                     if self.path in ("/api/plan", "/api/ascendancy-plan"):
                         with closing(connect(readonly=True)) as db:
                             result = plan_build(db, payload, ascendancy=self.path == "/api/ascendancy-plan")
+                    elif self.path == "/api/compare-supports":
+                        with closing(connect(readonly=True)) as db:
+                            result = compare_supports(db, latest(db, CURRENT.game)["sid"], payload)
                     elif self.path == "/api/optimize":
                         result = optimize(payload)
                     elif self.path == "/api/trade-search":
                         result = trade_search(payload)
                     elif self.path == "/api/trade-advice":
-                        from .trade_advice import trade_advice
+                        run_id = payload.pop("runId", None)
+                        if run_id is not None and not re.fullmatch(r"[a-f0-9]{32}", run_id):
+                            raise TypeError
+
+                        def publish(stage, count=None):
+                            self.server.trade_progress = (run_id, {"stage": stage, "count": count})
+
                         with closing(connect(readonly=True)) as db:
-                            result = trade_advice(db, payload, self.server.prices.folder if self.server.prices else None)
+                            result = trade_advice(db, payload, self.server.prices.folder if self.server.prices else None,
+                                                  trader=pob_desktop() if payload.get("live") else None,
+                                                  progress=publish if run_id else None)
                     else:
                         build = payload["build"]
                         progress = None
-                        if payload.get("game") is not None:
+                        game, combat = payload.get("game"), payload.get("combat")
+                        if game is not None or combat is not None:
                             if payload.get("persist") is not True or payload.get("destination") or payload.get("item"):
                                 raise TypeError
                             original = _prepare(build)
-                            xml, progress = progress_build(original, self.server.tracker, payload["game"])
+                            xml = original
+                        if game is not None:
+                            xml, progress = progress_build(original, self.server.tracker, game)
                             build = xml.decode("utf-8")
-                        result = calculate(build, payload.get("item", ""), payload.get("slot","Weapon 1"))
+                        if combat is not None:
+                            result = calculate(build, combat=combat)
+                            xml = result["cleanBuild"].encode("utf-8")
+                        else:
+                            result = calculate(build, payload.get("item", ""), payload.get("slot","Weapon 1"))
                         if payload.get("persist") is True:
                             # The page persists the active build, never the original
                             # export with PoB's Import, Notes and sharing metadata.
-                            if progress is None:
+                            if game is None and combat is None:
                                 xml = _prepare(build)
-                            else:
+                            elif xml != original:
+                                result["sourceBuild"] = original.decode("utf-8")
+                            if progress is not None:
                                 result["progress"] = progress
-                                if xml != original:
-                                    result["sourceBuild"] = original.decode("utf-8")
                                 before = result["before"]
                                 if ((progress["playerLevel"] and before["level"] != progress["playerLevel"])
                                         or (progress["enemyLevel"] and (before["enemy"] != "None"
@@ -461,7 +489,9 @@ class Handler(BaseHTTPRequestHandler):
                                     result["adaptive"] = adaptive_plan(
                                         db, latest(db, CURRENT.game)["sid"], xml, result["before"])
                 finally:
-                    ENGINE.release()
+                    if self.path == "/api/trade-advice":
+                        self.server.trade_progress = None
+                    worker.release()
             else:
                 return self.as_json({"error":"Маршрут не найден."}, 404)
             self.as_json(result)
@@ -521,6 +551,10 @@ class Handler(BaseHTTPRequestHandler):
         if not url.path.startswith("/api/"):
             return self.send_error(404)
         try:
+            if url.path == "/api/trade-progress":
+                current = self.server.trade_progress
+                run_id = parse_qs(url.query, max_num_fields=1).get("runId", [None])[0]
+                return self.as_json(current[1] if current and current[0] == run_id else {})
             if url.path == "/api/market-sync" and self.server.prices is not None:
                 return self.as_json(self.server.prices.snapshot())
             if url.path == "/api/passive-meta" and self.server.meta is not None:

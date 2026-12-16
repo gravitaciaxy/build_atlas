@@ -57,13 +57,10 @@ def _review(rows, originals, objective, minima, strict, move=None, limit=None):
             # a known impossible move, as opposed to a failed gear import.
             uncertain |= not (move and move.get("refund") and row["error"] == "passive")
         else:
-            fixed = opt.optimizer_tree.verify({"tree": move} if move else {}, base, row,
-                                              base["passives"]["spent"] if limit is None else limit)
-            if any(row.get(k) != base.get(k) for k in ("mainGroup", "groupSkill", "className", "ascendancy")):
-                fixed.append("Изменилась группа умения или класс.")
+            fixed = opt._fixed_issues({"tree": move} if move else {}, base, row, limit)
             issues.extend(fixed)
-            if (fixed or row["crosscheck"]["failed"] or objective in row["crosscheck"]["skipped"]
-                    or any(k not in row["stats"] for k in (objective, *minima))
+            if (fixed or row["crosscheck"]["failed"]
+                    or any(k not in row["stats"] or k in row["crosscheck"]["skipped"] for k in (objective, *minima))
                     or any(row.get(k) != base.get(k) for k in ("level", "enemyLevel", "enemy", "weaponSet"))):
                 uncertain = True
         reasons.extend(label + issue for issue in issues)
@@ -104,9 +101,7 @@ class _Ranking:
         values = [row["stats"][objective] for row in rows]
         score = min(values)
         for ids, cost in variants:
-            path = move.get("path", [move["target"]]) if move else []
-            key = (-score, cost, bool(move and "refund" in move), len(path), len(ids), ids,
-                   tuple(node["id"] for node in path), move.get("refund", {}).get("id", 0) if move else 0)
+            key = opt._order_key(score, cost, ids, move)
             if len(self.best) == _LIMIT and key >= self.best[-1][0]:
                 continue
             entry = dict(ids=list(ids), cost=float(cost), warnings=warnings,

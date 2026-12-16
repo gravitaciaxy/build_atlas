@@ -10,6 +10,7 @@ from .engine import _calculate
 from .mathcheck import check_snapshot
 from .optimizer import _problems, _utility_mods
 from .optimizer_tree import describe
+from .role_check import MISSING_DPS, defences, stable_warnings, valid_dps
 
 
 _ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
@@ -80,23 +81,45 @@ def _batch(xml, routes, names):
         raise ValueError(_MESSAGES["load"])
     if not data.get("base") or len(data.get("results", [])) != len(job["routes"]):
         raise RuntimeError(_INCOMPLETE)
+    # Validate each complete worker response before extracting shared prefixes.
+    # Otherwise slicing can hide an extra step or a truncated longer route.
+    for route, row in zip(job["routes"], data["results"], strict=True):
+        if (not isinstance(row, list) or not row or len(row) > len(route)
+                or any(not isinstance(step, dict) for step in row)
+                or any("error" in step for step in row[:-1])
+                or len(row) < len(route) and "error" not in row[-1]):
+            raise RuntimeError(_INCOMPLETE)
     # Snapshot verification consumes the internal PoB operands.
     rows = [deepcopy(data["results"][source][:len(route)]) for source, route in zip(sources, routes, strict=True)]
     return data["base"], rows
 
 
-def _check(row, base, objective, utility):
+def _check(row, base, objective, utility, raw_base=None):
     # check_snapshot consumes selected/allocated. Preserve equipment identity first.
     row["slots"] = row["selected"]
     warnings = row["warnings"]
-    warnings.extend(check_snapshot(row))
-    _attribute_warnings(row["stats"], "В билде", warnings)
+    if raw_base is not None:
+        row["stableWarnings"] = stable_warnings(row, raw_base)
+    checks = check_snapshot(row)
+    _attribute_warnings(row["stats"], "В билде", checks)
+    if raw_base is not None and checks:
+        row["stableWarnings"] = False
+    warnings.extend(checks)
     if utility:
         row["unchangedUtility"] = (not warnings and row["items"] == base["items"]
                                    and _utility_mods(row["unsupported"]) == utility)
     warnings.extend(_mod_warnings(row, "В билде"))
     row["warnings"] = sorted(set(warnings))
     issues = _problems(row, base, objective, {}, True)
+    if raw_base is not None:
+        if objective != "TotalDPS" and "TotalDPS" in row["crosscheck"]["skipped"]:
+            issues.append("Для TotalDPS не хватает данных сверки.")
+        if not valid_dps(row["stats"].get("TotalDPS")):
+            issues.append(MISSING_DPS)
+        try:
+            defences(row["stats"])
+        except ValueError as exc:
+            issues.append(str(exc))
     if row["slots"] != base["slots"] or row["items"] != base["items"]:
         issues.append("PoB применил другой набор предметов.")
     if any(row[key] != base[key] for key in ("className", "mainGroup", "groupSkill")):
@@ -135,7 +158,7 @@ def _rejected(reasons, step, warnings):
     return dict(ok=False, reasons=reasons, failedStep=step, warnings=warnings, stats={}, delta={}, steps=[])
 
 
-def _evaluate(build, plans, focus, ascendancy):
+def _evaluate(build, plans, focus, ascendancy, *, role=None):
     routes, names = _validate(plans, ascendancy)
     root = ET.fromstring(_prepare(build))
     character = root.find("Build")
@@ -145,6 +168,9 @@ def _evaluate(build, plans, focus, ascendancy):
     _verify_import(xml, base)
     if base["level"] != int(character.get("level")):
         raise ValueError("Изменились условия расчёта.")
+    if role and (role["group"] != base["mainGroup"] or role["skill"] != base["skill"]
+                 or role["enemy"] != base.get("enemy")):
+        raise ValueError("Не удалось воспроизвести условия боя в PoB.")
     p = base["passives"]
     # describe checks current-level feasibility. Forecasts can spend future
     # points up to the level-100 cap without adding level-derived stats.
@@ -152,7 +178,9 @@ def _evaluate(build, plans, focus, ascendancy):
     maximum = limits["maximum"] + 100 - base["level"] - p["extra"]
     objective = "TotalEHP" if focus in ("defense", "TotalEHP") else "TotalDPS"
     utility = _utility_mods(base["unsupported"])
-    initial = _check(base, base, objective, utility)
+    raw_base = {k: list(base[k]) if k != "items" else base[k]
+                for k in ("warnings", "unsupported", "items")} if role else None
+    initial = _check(base, base, objective, utility, raw_base)
     candidates = []
     for i, (route, row) in enumerate(zip(routes, rows, strict=True)):
         if initial:
@@ -166,7 +194,7 @@ def _evaluate(build, plans, focus, ascendancy):
             if "error" in current:
                 candidates.append(_rejected([_UNAVAILABLE], j + 1, []))
                 break
-            issues = _check(current, base, objective, utility)
+            issues = _check(current, base, objective, utility, raw_base)
             if current["ascendancy"] != expected_asc or (base["ascendancy"] and base["ascendancy"] != expected_asc):
                 issues.append("Изменилась группа умения или класс.")
             issues.extend(_tree_issues(previous, current["passives"], route[j], ascendancy, maximum))
@@ -186,11 +214,11 @@ def _evaluate(build, plans, focus, ascendancy):
                 spent=p["spent"], asc=p["asc"], extra=p["extra"])
 
 
-def evaluate_routes(build: str, plans: list, focus: str) -> dict:
+def evaluate_routes(build: str, plans: list, focus: str, *, role=None) -> dict:
     """Evaluate up to twelve sequences of adds, one refund and one attribute change."""
-    return _evaluate(build, plans, focus, False)
+    return _evaluate(build, plans, focus, False, role=role)
 
 
-def evaluate_ascendancies(build: str, plans: list, focus: str) -> dict:
+def evaluate_ascendancies(build: str, plans: list, focus: str, *, role=None) -> dict:
     """Evaluate {ascendancy, path} proposals without changing an existing choice."""
-    return _evaluate(build, plans, focus, True)
+    return _evaluate(build, plans, focus, True, role=role)

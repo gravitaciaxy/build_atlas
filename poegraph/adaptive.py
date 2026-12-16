@@ -4,35 +4,25 @@ import json
 import sqlite3
 from xml.etree import ElementTree as ET
 
-from .calculator import _active
-from .leveling_guides import _enabled_in_set, _requirements
+from .leveling_guides import _requirements
 from .mechanics_query import support_checks
 from .passive_meta import passive_meta
+from .skill_roles import enabled_gems, socket_groups
 
 
 def _main_group(xml, base):
     root = ET.fromstring(xml)
-    skills = root.find("Skills")
     weapon_set = base.get("weaponSet", 1)
-    if skills is None or weapon_set not in (1, 2, 3):
+    if weapon_set not in (1, 2, 3):
         return []
-    # SkillsTab.LoadSkill keeps disabled groups in the index, but moves
-    # removed groups into a separate collection. Never index active_links().
-    groups = [g for g in _active(skills, "SkillSet").findall("Skill") if g.get("removed") != "true"]
+    groups = socket_groups(root)
     index = base.get("mainGroup")
     if index is None:
         build = root.find("Build")
         index = int(build.get("mainSocketGroup", "1")) if build is not None else 1
     if not 1 <= index <= len(groups):
         return []
-    group = groups[index - 1]
-    if (group.get("source") or not _enabled_in_set(group, weapon_set)
-            or not (group.get("active") == "true" or group.get("enabled") == "true")):
-        return []
-    gems = group.findall("Gem")
-    if not gems or gems[0].get("enabled", "true") != "true":
-        return []
-    return [g for g in gems if g.get("enabled", "true") == "true"]
+    return enabled_gems(groups[index - 1], weapon_set)
 
 
 def _gem(db, sid, node, selected=None):
@@ -117,6 +107,87 @@ def _candidates(db, sid, main, preferred):
             yield key, gem, False
 
 
+def _aliases(db, sid):
+    return {token: json.loads(raw).get("aliases", [token]) for token, raw in db.execute(
+        "SELECT name,props FROM nodes INDEXED BY by_kind WHERE sid=? AND kind='skill_type'", (sid,))}
+
+
+def _attack_role(db, sid, gems, base, aliases):
+    """Only strongly linked direct attacks qualify for automatic pairing."""
+    if not 3 <= len(gems) <= 6:
+        return
+    resolved = _gem(db, sid, gems[0])
+    if not resolved:
+        return
+    _, gem = resolved
+    if (gem.get("gemType") != "Attack" or not gem.get("Tier")
+            or gem["name"] != gems[0].get("nameSpec", "").strip()):
+        return
+    active = _effect(db, sid, gem["grantedEffectId"])
+    if not active or active.get("support") or not {"Attack", "Hit"} <= set(active.get("skillTypes", ())):
+        return
+    weapons = base.get("weaponTypes", {})
+    if not isinstance(weapons, dict):
+        return
+    weapon = weapons.get("Weapon 1")
+    if weapon and active.get("weaponTypes") and weapon not in active["weaponTypes"]:
+        return
+    supports, families = [], set()
+    for node in gems[1:]:
+        linked = _gem(db, sid, node)
+        if not linked:
+            return
+        code, family = linked[1]["grantedEffectId"], linked[1].get("gemFamily")
+        effect = _effect(db, sid, code)
+        if not family or family in families or not effect or not effect.get("support") or effect.get("isTrigger"):
+            return
+        supports.append((code, effect))
+        families.add(family)
+    types, checks = support_checks(active, supports, aliases)
+    types = set(types)
+    if not all(c["compatible"] for c in checks) or types & {
+        "Buff", "Aura", "Herald", "HasReservation", "Persistent", "Minion", "UsedByProxy",
+        "SummonsTotem", "ThrowsTrap", "Cooldown", "EntersReadiedStance", "EmpowersOtherSkill",
+        "HasUsageCondition", "TriggersOtherSkill", "InbuiltTrigger", "Travel",
+    }:
+        return
+    # Broad coverage and sustained damage are different signals. When both fit,
+    # avoid picking a role based on group order or the currently selected skill.
+    spread = bool(families & {"Chain", "Fork", "Pierce", "Additional Projectiles"})
+    clear = "Chains" in types or ("Projectile" in types and ("Area" in types or spread))
+    continuous = bool(types & {"Channel", "Sustained"})
+    sustained = continuous and (bool(families & {"Burgeon", "Close Combat"})
+                                or "Movement" in types and "Momentum" in families)
+    focused = "Area" not in types and not clear and bool(types & {"Strike", "Projectile"})
+    if clear == (sustained or focused):
+        return
+    if clear:
+        return "clear", gem["name"]
+    if passive_meta(base["className"], base.get("ascendancy", ""), gem["name"]):
+        return "boss", gem["name"]
+
+
+def _auto_roles(db, sid, xml, base):
+    if base.get("disabled") or not base.get("className") or not base.get("mainGroup"):
+        return
+    groups = socket_groups(ET.fromstring(xml))
+    if not 2 <= len(groups) <= 80:
+        return
+    aliases = _aliases(db, sid)
+    candidates = {"clear": [], "boss": []}
+    for index, group in enumerate(groups, 1):
+        gems = enabled_gems(group, base.get("weaponSet", 1))
+        candidate = _attack_role(db, sid, gems, base, aliases)
+        if candidate:
+            role, name = candidate
+            candidates[role].append((index, name))
+    pairs = [(clear, boss, goal) for clear, skill in candidates["clear"] for boss, goal in candidates["boss"]
+             if base["mainGroup"] in (clear, boss) and skill != goal]
+    if len(pairs) == 1:
+        clear, boss, goal = pairs[0]
+        return dict(clear=clear, boss=boss, bossWeight=50, goal=goal)
+
+
 def _supports(db, sid, main, active, sockets, result, base):
     # Evaluate each addition with the existing supports and the previous
     # suggestions in order. A type added by one can invalidate another.
@@ -136,8 +207,7 @@ def _supports(db, sid, main, active, sockets, result, base):
     if (base.get("disabled") or active.get("cannotBeSupported")
             or len(families) != len(selected) or len(selected) >= 5):
         return
-    aliases = {token: json.loads(raw).get("aliases", [token]) for token, raw in db.execute(
-        "SELECT name,props FROM nodes INDEXED BY by_kind WHERE sid=? AND kind='skill_type'", (sid,))}
+    aliases = _aliases(db, sid)
     hero = base.get("className")
     meta = passive_meta(hero, base.get("ascendancy", ""), result["primary"]) if hero else None
     for key, gem, from_meta in _candidates(db, sid, main, meta.get("gems", []) if meta else []):
@@ -206,6 +276,9 @@ def adaptive_plan(db, sid, xml: bytes, base: dict) -> dict:
         if names[0] != primary:
             result["originalPrimary"] = names[0]
         _supports(db, sid, main, active, nodes[1:], result, base)
+        roles = _auto_roles(db, sid, xml, base)
+        if roles:
+            result["roles"] = roles
         return result
     except (ET.ParseError, ValueError, KeyError, TypeError, sqlite3.Error):
         # A stale group or an incomplete historical graph must never turn a

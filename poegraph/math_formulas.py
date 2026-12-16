@@ -90,15 +90,33 @@ def defence(name, row):
     return max(0, rounded(slots + global_base * (1 + modifiers["inc"] / 100) * modifiers["more"] + row["total"]))
 
 
+def enemy_accuracy(row):
+    accuracy = rounded(value(row["enemy"]))
+    if row.get("penalty"):
+        distance = min(120, max(20, row["distance"]))
+        accuracy = floor(accuracy * (1 - (distance - 20) / 100 * .9))
+    return accuracy
+
+
+def deflection_rating(row, armour, evasion):
+    converted = evasion * row["evasion"] / 100 + armour * row["armour"] / 100
+    return row["rating"]["base"] + converted * factor(row["rating"])
+
+
+def deflect_chance(row, rating, accuracy):
+    if rating < 1:
+        return 0
+    miss = rounded(accuracy / (accuracy + rating * .12) * 150 - 50)
+    chance = max(0, min(100 - miss, row["cap"]))
+    return (1 - (1 - chance / 100) ** 2) * 100 if row.get("lucky") else chance
+
+
 def evade(evasion, row):
     if row.get("disabled"):
         return 0
     if row.get("always"):
         return 100
-    accuracy = rounded(value(row["enemy"]))
-    if row.get("penalty"):
-        distance = min(120, max(20, row["distance"]))
-        accuracy = floor(accuracy * (1 - (distance - 20) / 100 * .9))
+    accuracy = enemy_accuracy(row)
     if not row.get("split"):
         evasion = max(0, rounded(evasion * factor(row["melee"])))
     hit = 5 if accuracy < 0 else min(100, max(5, rounded((1 - .95 * evasion / (evasion + 4 * accuracy)) * 100)))
@@ -149,19 +167,51 @@ def maximum_hit(row):
     return rounded(limit / row["enemy"])
 
 
+def hit_recovery(sim, spell_share):
+    """Expected recovery per survived hit, before capping individual pools."""
+    gains = sim.get("gains", {})
+    block = sim["block"] / 100
+    suppress = sim["suppress"] / 100 * spell_share
+    return (
+        gains.get("LifeOnBlock", 0) * block + gains.get("LifeOnSuppress", 0) * suppress,
+        gains.get("ManaOnBlock", 0) * block,
+        (gains.get("EnergyShieldOnBlock", 0) + gains.get("EnergyShieldOnSpellBlock", 0) * spell_share)
+        * block + gains.get("EnergyShieldOnSuppress", 0) * suppress,
+        gains.get("WardOnBlock", 0) * block,
+    )
+
+
 def mitigated_hits(row):
     """Reproduce CalcDefence.numberOfHitsToDie for life, ES, MoM and Ward."""
     sim, category = row["sim"], row["category"]
     block = 1 - sim["block"] * sim["blockEffect"] / 10000
-    suppression = 1
-    if category in ("Spell", "SpellProjectile", "Average") and sim["suppress"] < 100:
-        suppression -= sim["suppress"] * sim["suppressEffect"] / (20000 if category == "Average" else 10000)
+    spell_share = .5 if category == "Average" else int(category.startswith("Spell"))
+    suppression = 1 if sim["suppress"] >= 100 else 1 - spell_share * sim["suppress"] * sim["suppressEffect"] / 10000
     deflect = 1 if sim["deflect"] >= 100 else 1 - sim["deflect"] * sim["deflectEffect"] / 10000
-    taken = {k: t["taken"] * (block * suppression * deflect) for k, t in sim["types"].items()}
-    if sum(taken.values()) <= 0 or any(v < 0 for v in taken.values()):
+    taken = {}
+    for key, t in sim["types"].items():
+        avoid = 0
+        if "avoidCap" in sim:
+            # With typed avoidance PoB applies projectile avoidance here,
+            # otherwise it belongs to the final probability of being hit.
+            share = .5 if category == "Average" else int(category.endswith("Projectile"))
+            avoid = min(sim["avoidCap"], t["avoid"] + sim["projectiles"] * share) / 100
+            if row["worst"] > 1:
+                avoid **= 4 if row["worst"] == 4 else 2
+        taken[key] = t["taken"] * (block * suppression * deflect * (1 - avoid))
+    total = sum(taken.values())
+    if total <= 0 or any(v < 0 for v in taken.values()):
         return None
-    step = 4 if sim["recoup"] else sim["speed"]
+    recovery = hit_recovery(sim, spell_share)
+    gains = any(recovery)
+    step = 4 if sim["recoup"] or gains else sim["speed"]
+    limits = tuple(sim[k] for k in ("life", "mana", "shield", "ward"))
+    max_damage = sim.get("maxDamage", float("inf"))
     iterations = 0
+
+    def recover(pools, count, cap):
+        return tuple(min(pool + gain * count, limit * cap)
+                     for pool, gain, limit in zip(pools, recovery, limits))
 
     def deplete(scale):
         nonlocal iterations
@@ -171,6 +221,10 @@ def mitigated_hits(row):
         while life > 0 and iterations < sim["maxIterations"]:
             iterations += 1
             overkill = 0
+            if gains and batch * scale > 1:
+                # PoB batches intermediate recoveries before the large hit.
+                count = batch * scale
+                life, mana, shield, ward = recover((life, mana, shield, ward), count - 1, count)
             for name in reversed(ELEMENTS):
                 damage = taken[name] * scale * batch
                 if not damage:
@@ -201,14 +255,22 @@ def mitigated_hits(row):
                     life -= absorbed
                     damage -= absorbed
                 overkill += damage
+            if life > 0 and total * scale >= max_damage:
+                return float("inf")
+            if gains and life > 0:
+                life, mana, shield, ward = recover((life, mana, shield, ward), 1, 1)
             batch = 1
             if not hits and life > 0 and iterations < sim["maxIterations"]:
                 # PoB estimates the next batch from a fresh pool and larger
                 # hits, sharing the iteration budget across the recursion.
                 batch = max(1, (deplete(scale * step) - 1) * step - 1)
+                if batch == float("inf"):
+                    return batch
             hits += batch
         if not life and scale == 1:
-            hits -= overkill / sum(taken.values())
+            hits -= overkill / total
+        if hits * total * scale >= max_damage:
+            return float("inf")
         return max(0, hits)
 
     return deplete(1)
@@ -235,14 +297,19 @@ def ehp(row):
     return row["hits"] / (1 - chance) * row["incoming"]
 
 
-def mana_cost(row):
+def mana_cost(row, *, per_second=False):
     if row.get("special"):
         return None
-    base = rounded(row["base"] / row["divisor"], 2) + row["extra"]
-    cost = floor(base * (floor(row["support"] * 10000) / 10000) + row["flat"])
+    source = row["perMinute"] if per_second else row
+    base = rounded(source["base"] / source["divisor"], 2)
+    if not per_second:
+        base += row["extra"]
+    cost = floor(base * (floor(row["support"] * 10000) / 10000) + source["flat"])
     for scale in (1 + row["mods"]["inc"] / 100, row["manaMore"], row["costMore"]):
         cost = max(0, ceil(cost * scale) if scale < 1 else floor(cost * scale))
-    cost = max(0, rounded(max(0, cost / factor(row["efficiency"]))) + row["mods"]["base"])
+    cost = max(0, cost / factor(row["efficiency"]))
+    if not per_second:
+        cost = max(0, rounded(cost) + row["mods"]["base"])
     if row["hybrid"] > 0:
         cost = max(0, floor((1 - min(100, row["hybrid"]) / 100) * cost))
     return cost
@@ -285,6 +352,23 @@ def damaging_ailment(row, cap):
     base = (hit_damage + crit_damage) / (ordinary + critical) * row["fraction"] * factor(row["magnitude"])
     rate = (factor(row["faster"]) + row["enemySpeed"] / 100) / factor(row["slower"])
     return min(cap, base * factor(row["effect"]) * rate * min(stacks, maximum) * row["effective"])
+
+
+def base_damage(row, scale, suffix):
+    """Damage before conversion. Added-damage modifiers apply only to flat additions."""
+    bound = row[suffix]
+    flat = (bound["added"] + bound["enemy"]) * factor(row["mods"])
+    return (bound["source"] + bound["bonus"] + flat) * scale
+
+
+def roll_average(row, critical):
+    """PoB uses a 1:2 weighted range for the lucky portion of damage rolls."""
+    lo, hi = ("critLow", "critHigh") if critical else ("low", "high")
+    lucky = row.get("lucky") or row.get("criticalLucky" if critical else "ordinaryLucky")
+    chance = 1 if lucky else min(row["chance"], 100) / 100
+    regular = (row[lo] + row[hi]) / 2
+    best = (row[lo] + 2 * row[hi]) / 3
+    return regular * (1 - chance) + best * chance
 
 
 def conversion_matrix(raw):
@@ -511,6 +595,11 @@ def extend(stats, inputs, calculated):
         for key in ("Armour", "Evasion", "EnergyShield"):
             check(key, lambda: defence(key, m["armour"][key]))
         check("EvadeChance", lambda: evade(calculated["Evasion"], m["evade"]))
+        if "deflect" in m:
+            d = m["deflect"]
+            check("DeflectionRating", lambda: deflection_rating(d, calculated["Armour"], calculated["Evasion"]))
+            check("DeflectChance", lambda: deflect_chance(d, calculated["DeflectionRating"], enemy_accuracy(m["evade"])))
+            check("DeflectEffect", lambda: min(100, max(0, d["base"] + d["bonus"])))
     check("BlockChance", lambda: block_chance(m["block"]))
     check("EffectiveMovementSpeedMod", lambda: movement(m["movement"]))
     for element in ("Physical", "Lightning", "Cold", "Fire", "Chaos"):
@@ -533,19 +622,30 @@ def extend(stats, inputs, calculated):
     check("Speed", lambda: skill_speed(m["offense"], action_speed(m["movement"])))
     if "ManaCost" in stats:
         check("ManaCost", lambda: mana_cost(m["manaCost"]))
-    if "ManaCostPerSecond" in stats and "ManaCost" in calculated and "Speed" in calculated:
-        check("ManaCostPerSecond", lambda: None if m["offense"].get("specialCost") else
-              calculated["ManaCost"] * skill_speed(m["offense"], action_speed(m["movement"]), cost=True))
+    if "ManaCostPerSecond" in stats and not m.get("offense", {}).get("specialCost"):
+        if "perMinute" in m.get("manaCost", {}):
+            check("ManaCostPerSecond", lambda: mana_cost(m["manaCost"], per_second=True))
+        elif "ManaCost" in calculated and "Speed" in calculated:
+            check("ManaCostPerSecond", lambda: calculated["ManaCost"] *
+                  skill_speed(m["offense"], action_speed(m["movement"]), cost=True))
     if "damage" in m:
         raw = m["damage"]
         try:
             matrix = conversion_matrix(raw)
             for idx, hand in enumerate(raw["hands"], 1):
+                for element, roll in (hand.get("rolls") or {}).items():
+                    check(f"{element}HitAverage.{idx}", lambda: roll_average(roll, False))
+                    check(f"{element}CritAverage.{idx}", lambda: roll_average(roll, True))
                 for suffix in ("Min", "Max"):
                     bounds = converted_base(raw, matrix, hand[suffix])
                     for element in ELEMENTS:
+                        if "flat" in hand:
+                            name = f"{element}{suffix}Base.{idx}"
+                            flat = base_damage(hand["flat"][element], hand["scale"], suffix)
+                            if flat or hand[suffix][element]:
+                                calculated[name] = flat
                         key = f"{element}Summed{suffix}Base.{idx}"
-                        if hand[suffix][element] or bounds[element] or m["references"].get(key):
+                        if hand[suffix][element] or bounds[element] or (m.get("references") or {}).get(key):
                             calculated[key] = bounds[element]
         except (ArithmeticError, KeyError, TypeError, ValueError, IndexError):
             calculated["DamageConversion"] = None

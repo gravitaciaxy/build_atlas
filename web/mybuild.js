@@ -1,6 +1,7 @@
 'use strict';
 (() => {
-  const s = {accepted:null, draft:'', busy:'', file:false, error:'', treeError:'', point:false, plan:null}
+  const s = {accepted:null, draft:'', busy:'', file:false, error:'', codeFailure:0, treeError:'', point:false, plan:null,
+    combatDraft:null, combatError:''}
   const resist = {FireResist:'Огонь', ColdResist:'Холод', LightningResist:'Молния', ChaosResist:'Хаос'}
   const defenses = {Life:'Здоровье', EnergyShield:'Энерг. щит', TotalEHP:'EHP', ...resist}
   const fmt = (v, suffix='') => Number.isFinite(v) ? num(v)+suffix : '—'
@@ -69,12 +70,12 @@
       saved?'Сохранено локально · '+new Date(saved.savedAt).toLocaleString('ru-RU'):'')
   }
   async function restoreSaved(initial=false){
-    if(!initial&&(s.busy||s.draft.trim())){pending=true;return}
+    if(!initial&&(s.busy||s.draft.trim()||s.combatDraft)){pending=true;return}
     pending=false
     try{
       const {row}=await record()
       if(!initial&&row.revision===revision)return
-      if(!initial&&(s.busy||s.draft.trim())){pending=true;return}
+      if(!initial&&(s.busy||s.draft.trim()||s.combatDraft)){pending=true;return}
       const b=row.value?.accepted, link=row.value?.link
       revision=row.revision
       if(b&&(!b.build||typeof b.build!=='string'||!b.base?.stats||!b.base.items||
@@ -85,7 +86,7 @@
           const translate=warnings=>warnings?.length?post('build-warnings',{warnings}):warnings
           const [warnings,original,imported]=await Promise.all([
             translate(b.warnings),translate(link?.source?.warnings),translate(link?.source?.importWarnings)])
-          if(row.revision!==revision||s.busy||s.draft.trim()){pending=true;return}
+          if(row.revision!==revision||s.busy||s.draft.trim()||s.combatDraft){pending=true;return}
           b.warnings=warnings
           if(link?.source)Object.assign(link.source,{warnings:original,importWarnings:imported})
           b.warningLanguage=document.documentElement.lang
@@ -98,7 +99,7 @@
         source.importWarnings=source.warnings.filter(w=>!w.startsWith('По оценке PoB сейчас акт ')&&
           !w.startsWith('PoB выбрал умение ')&&w!=='Проверь бой и оценочный штраф сопротивлений перед сравнением.')
       }
-      Object.assign(s,{accepted:b||null,plan:null,point:false,error:'',treeError:''})
+      Object.assign(s,{accepted:b||null,plan:null,point:false,error:'',codeFailure:0,treeError:'',combatDraft:null,combatError:''})
       hasSavedBuild=!!b
       window.restoreCharacterLink(link)
       if(b&&box()?.querySelector('#charConnect'))box().querySelector('#charConnect').open=false
@@ -106,6 +107,15 @@
       storageError=''
       render()
       notify()
+      // Older API imports have the original XML but no combat settings. The
+      // character digest alone would leave them unchanged until gear changes.
+      if(initial&&b&&!b.demo&&!b.combat&&!b.base.combat&&defaultCombat(source).mode==='auto'){
+        const loading=document.querySelector('#main>p:only-child')
+        if(loading)loading.textContent='Пересчитываю уровень и условия боя…'
+        await window.pollPersonalSource(
+          ()=>s.accepted===b&&!window.personalDirty()&&applyCombat(b,{mode:'auto'}),()=>false)
+        return // A failed migration keeps the snapshot and the explicit retry button.
+      }
       // Older local snapshots have no gem progression. Rebuild this part once
       // from the already sanitized XML, without changing the hero or live link.
       if(b&&!b.adaptive&&data.exampleClasses&&!data.passiveMeta){
@@ -165,7 +175,7 @@
       const detached=await window.forgetPobFile()
       if(!await savePersonalBuild(true))return
       if(detached===false)storageError='Копия удалена. Проверь разрешение на чтение XML в настройках браузера.'
-      Object.assign(s,{accepted:null,plan:null,point:false,error:'',treeError:''})
+      Object.assign(s,{accepted:null,plan:null,point:false,error:'',codeFailure:0,treeError:'',combatDraft:null,combatError:''})
       window.restoreCharacterLink(null)
       box()?.querySelector('#charConnect')?.setAttribute('open','')
       notify()
@@ -175,11 +185,11 @@
   window.personalExport = () => {
     const b=s.accepted, a=b?.base
     return {build:b?.build||'', className:a?.className, demo:b?.demo||false,linkedFile:!!b?.linkedFile,fileDigest:b?.fileDigest||'',
-      sourceLevel:b?.progress?.sourceLevel??a?.level,
+      sourceLevel:b?.progress?.sourceLevel??a?.level,combatLabel:a?.combat?combatLabel(b):'',
       label:a?`${a.className} · ${levelText(a.level)} · ${a.skill}`:''}
   }
   window.personalSourceBuild=()=>s.accepted?.sourceBuild||s.accepted?.build||''
-  window.personalDirty = () => !!(s.draft.trim() || (s.busy && !s.file) || box()?.querySelector('#lvGoal[open]'))
+  window.personalDirty = () => !!(s.draft.trim() || s.combatDraft || (s.busy && !s.file) || box()?.querySelector('#lvGoal[open]'))
 
   function gameSource(src){
     if(src?.name && (src.mode==='last'||src.mode==='account'||src.mode==='local'&&src.match==='hash'))
@@ -194,7 +204,7 @@
     const fromLog=following&&p?.playerLevel
     const showArea=p?.areaLevel&&!/town/i.test(p.zoneId)
     const location=fromLog&&p.name?`${p.act?'Акт '+esc(p.act)+' · ':''}${esc(p.name)}${showArea?' · зона '+esc(p.areaLevel):''}`:''
-    const state=!following?'Уровень и бой из PoB':!p?'Проверяю Client.txt…':
+    const state=!following?'Уровень и противник из PoB':!p?'Проверяю Client.txt…':
       !p.online?'Журнал недоступен. Использую PoB.':!fromLog?
       (p.level?'Уровень в PoB новее записи в журнале.':'В журнале нет повышения уровня этого героя. Использую PoB.'):
       `Client.txt · ${location||'Уровень из игры, локация не подтверждена'}`
@@ -206,7 +216,7 @@
       ${fromLog?`<p>Герой · ${levelText(p.playerLevel)} · Client.txt · ${esc(p.levelAt)}</p>
         ${p.name?`<p>Последняя локация · ${esc(p.name)} · ${esc(p.zoneAt)}</p>`:''}
         ${p.enemyLevel?`<p>Обычный противник · ${levelText(p.enemyLevel)} · штраф сопротивлений по акту ${p.penalty}%.</p>`:
-          '<p>Настройки боя из PoB.</p>'}
+          '<p>Противник из PoB.</p>'}
         <p>В журнале нет распределения очков. Сверь уже взятые узлы с игрой.</p>`:''}
       ${p?.recent.length?`<ol>${[...p.recent].reverse().map(e=>
         `<li><b>${levelText(e.level)}</b> · ${esc(e.name||'Локация неизвестна')} · ${esc(e.levelAt)}</li>`).join('')}</ol>`:''}
@@ -256,12 +266,130 @@
     finally{checking=false}
   }
 
+  const combatModes={auto:'Авто · после разгона',original:'Из PoB',manual:'Вручную'}
+  const resources={rage:'Rage',frenzy:'Frenzy',power:'Power',endurance:'Endurance'}
+  const conditions={moving:'В движении',momentum:'Momentum после 2 м'}
+  const defaultCombat=source=>({mode:['last','account','json'].includes(source?.mode)?'auto':'original'})
+  function combatEffects(c){
+    const active=Object.entries(resources).filter(([key])=>c[key]>0).map(([key,title])=>title+' '+fmt(c[key]))
+    if(c.moving)active.push(conditions.moving)
+    if(c.hasMomentum&&c.momentum)active.push('Momentum')
+    return active
+  }
+  function combatLabel(b){
+    return [combatModes[b.combat?.mode||'original'],...combatEffects(b.base.combat)].join(' · ')
+  }
+  function combatValues(b){
+    const c=b.base.combat, applied=b.combat||defaultCombat(window.characterSnapshot()?.source)
+    const values={mode:applied.mode}
+    if(c){
+      for(const key in resources)values[key]=String(Math.min(applied[key]??c[key],c[key+'Max']))
+      for(const key in conditions)values[key]=applied[key]??c[key]
+    }
+    return values
+  }
+  function combatPanel(b){
+    const c=b.base.combat, applied=combatValues(b), edit=s.combatDraft||applied
+    const result=dps(b.base.stats.TotalDPS)
+    const modeHint={
+      auto:'При наборе Rage от попаданий берём максимум. Если герой сам получает заряды, берём по одному каждого найденного типа. Для Cyclone учитываем движение и, при наличии Momentum, эффект после 2 м.',
+      original:'Условия из исходного билда. При импорте из игры PoB использует свои начальные настройки.',
+      manual:'Укажи заряды и Rage в пределах максимума. Итоговые значения зависят от ограничений билда в PoB.'
+    }
+    return `<details class="panel lvInspect" id="mbCombat" ${c?'':'open'}>
+      <summary>Условия боя${c?` · <span>${combatModes[applied.mode]}</span> · ${[...combatEffects(c),result].join(' · ')}` : ''}
+        <span id="mbCombatPending" ${s.combatDraft?'':'hidden'}>· Изменения не применены</span></summary>
+      ${c?`<div class="mbResources">${Object.entries(resources).map(([key,title])=>
+        `<div><span>${title}</span> <b>${fmt(c[key])}</b> / ${fmt(c[key+'Max'])}
+          <div class="small">${c.sources?.[key]?.map(esc).join(' · ')||'Источник не найден'}</div></div>`).join('')}</div>
+        <div class="flex mbEffects">
+          <span>${c.moving?'В движении':'Без движения'}</span>
+          ${c.hasMomentum?`<span>${c.momentum?'Momentum активен':'Momentum неактивен'}</span>`:''}
+          ${Number.isFinite(c.originalDPS)?`<span>Исходный PoB · ${dps(c.originalDPS)} → <b>${result}</b></span>`:''}
+        </div>
+        ${c.squireMark?'<p class="warm">Sniper’s Mark у оруженосца. За эту метку автоматически не добавляем Frenzy персонажу.</p>':''}`:
+        '<p>В старом сохранении нет сведений о зарядах и Rage. Пересчитай билд, чтобы увидеть их и задать вручную.</p>'}
+      <form id="mbCombatForm">
+        <div class="flex">
+          <label for="mbCombatMode">Режим</label>
+          <select id="mbCombatMode" name="mode" aria-describedby="mbCombatHint">
+            ${Object.entries(combatModes).filter(([mode])=>c||mode!=='manual').map(([mode,title])=>
+              `<option value="${mode}" ${edit.mode===mode?'selected':''}>${title}</option>`).join('')}
+          </select>
+          <div id="mbCombatHint" class="small">${Object.entries(modeHint).map(([mode,text])=>
+            `<span data-mode="${mode}" ${edit.mode===mode?'':'hidden'}>${text}</span>`).join('')}</div>
+        </div>
+        ${c?`<fieldset id="mbCombatManual" ${edit.mode==='manual'?'':'hidden disabled'}>
+          <div class="mbResources">${Object.entries(resources).map(([key,title])=>
+            `<label>${title} <input id="mbCombat${title}" name="${key}" value="${esc(edit[key])}" type="number" min="0"
+              max="${esc(c[key+'Max'])}" step="1" required> / ${fmt(c[key+'Max'])}</label>`).join('')}</div>
+          <div class="flex">${Object.entries(conditions).map(([key,text])=>
+            `<label><input id="mbCombat${key==='moving'?'Moving':'Momentum'}" name="${key}" type="checkbox" class="tick" ${edit[key]?'checked':''}>${text}</label>`).join('')}</div>
+          ${!c.hasMomentum?'<p class="sub">У основного умения нет поддержки Momentum. Для него этот флажок не меняет урон.</p>':''}
+        </fieldset>`:''}
+        <div class="flex">
+          <button type="submit" class="btn main" id="mbCombatApply">${c?'Пересчитать':'Учесть условия боя'}</button>
+          <button type="button" class="btn" id="mbCombatCancel" ${s.combatDraft?'':'hidden'}>Отменить</button>
+          <p class="small">DPS и подбор вещей используют выбранные условия. Время действия эффектов в бою не измеряется.</p>
+        </div>
+        <p role="alert" class="remove" id="mbCombatError">${esc(s.combatError)}</p>
+      </form>
+    </details>`
+  }
+  function applyCombat(b,combat){
+    return setPersonalBuild(window.personalSourceBuild(),{refresh:true,character:window.characterSnapshot()?.source,
+      follow:b.followGame,combat,shouldApply:()=>s.accepted===b&&!window.characterImportBusy()})
+  }
+  function bindCombat(b){
+    const form=box().querySelector('#mbCombatForm'), fields=form.elements, applied=combatValues(b)
+    const cancel=fields.mbCombatCancel, manual=fields.mbCombatManual
+    form.oninput=()=>{
+      const mode=fields.mode.value, draft={mode}
+      if(manual){
+        manual.hidden=manual.disabled=mode!=='manual'
+        for(const key in resources)draft[key]=fields[key].value
+        for(const key in conditions)draft[key]=fields[key].checked
+      }
+      for(const hint of form.querySelectorAll('[data-mode]'))hint.hidden=hint.dataset.mode!==mode
+      const dirty=mode!==applied.mode||mode==='manual'&&Object.keys(draft).some(k=>draft[k]!==applied[k])
+      s.combatDraft=dirty?draft:null
+      cancel.hidden=!dirty
+      form.closest('#mbCombat').querySelector('#mbCombatPending').hidden=!dirty
+      s.combatError=form.querySelector('#mbCombatError').textContent=''
+      if(!dirty&&pending)restoreSaved()
+    }
+    cancel.onclick=()=>{
+      s.combatDraft=null
+      s.combatError=''
+      render()
+      box().querySelector('#mbCombatMode').focus({preventScroll:true})
+      if(pending)restoreSaved()
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      if(s.busy||s.accepted!==b)return
+      if(s.draft.trim()||window.characterImportBusy()||window.optimizerBusy?.()){
+        s.combatError=form.querySelector('#mbCombatError').textContent='Заверши расчёт или очисти ввод кода билда.'
+        return
+      }
+      const combat={mode:fields.mode.value}
+      if(combat.mode==='manual'){
+        for(const key in resources)combat[key]=fields[key].valueAsNumber
+        for(const key in conditions)combat[key]=fields[key].checked
+      }
+      fields.mbCombatApply.textContent='Пересчитываю уровень и условия боя…'
+      await applyCombat(b,combat)
+      box()?.querySelector('#mbCombat>summary')?.focus({preventScroll:true})
+    }
+  }
+
   function importForm(b) {
     const form = `<form id="mbForm">
       <label for="mbCode"><b>Код экспорта или XML из PoB 2</b></label>
       <p class="sub" id="mbHelp">В PoB открой Import/Export Build → Build Sharing → Generate → Copy. Вставь код сюда. Ссылки Share не подходят.</p>
-      <textarea id="mbCode" rows="2" required aria-describedby="mbHelp" spellcheck="false" autocomplete="off"
+      <textarea id="mbCode" rows="2" required aria-describedby="mbHelp mbCodeError" spellcheck="false" autocomplete="off"
         placeholder="Вставь код или текст XML · дерево 1.0"></textarea>
+      <p id="mbCodeError" class="remove" role="alert"></p>
       <div class="flex">
         <button type="submit" class="btn main">Импортировать билд</button>
         ${b?demoButton():''}
@@ -321,13 +449,16 @@
   }
   function treePanel(b) {
     const {base:a} = b
+    const {pair,clear,boss,bossWeight}=window.passiveRoles.selection(b)
     const missing = Object.keys(defenses).filter(k=>!Number.isFinite(a.stats[k]))
-    const reason = missing.length?'Не хватает показателей защиты · '+missing.map(k=>defenses[k]).join(', '):
+    const reason = pair?'':missing.length?'Не хватает показателей защиты · '+missing.map(k=>defenses[k]).join(', '):
       a.disabled || !Number.isFinite(a.stats.TotalDPS) || a.crosscheck?.failed?.length ? 'Проверь основное умение и предупреждения PoB перед подбором.' : ''
     return `<div class="mbTree">
       <h3>Следующее очко пассивок</h3>
-      <p class="sub">Найдём соседний узел с наибольшим приростом DPS без потерь здоровья, щита, EHP и сопротивлений.</p>
-      <p><b>${esc(a.skill)}</b> · ${levelText(a.level)}${b.progress?.enemyLevel?' · Обычный противник · '+levelText(a.enemyLevel):''}</p>
+      ${pair?`<p class="sub">Сравним прирост DPS с учётом весов. Сохраним защиту в обоих боях.</p>
+        <p>Зачистка · <b>${esc(clear.name)}</b> · ${100-bossWeight}% / Босс · <b>${esc(boss.name)}</b> · ${bossWeight}%</p>`:
+        `<p class="sub">Найдём соседний узел с наибольшим приростом DPS без потерь здоровья, щита, EHP и сопротивлений.</p>
+        <p><b>${esc(a.skill)}</b> · ${levelText(a.level)}${b.progress?.enemyLevel?' · Обычный противник · '+levelText(a.enemyLevel):''}</p>`}
       ${b.progress?.playerLevel&&b.progress.sourceLevel!==a.level?
         `<p class="warm">Дерево из PoB · ${levelText(b.progress.sourceLevel)}. Проверь, что с тех пор не тратил очки.</p>`:''}
       ${reason?`<p class="warm">${esc(reason)}</p>`:`<div class="flex mbBudget">
@@ -342,24 +473,28 @@
   }
 
   function decision(r) {
-    const best = r.ranked[0], base = r.original[0], start = base.stats.TotalDPS
+    const paired=!!r.roles?.length
+    const best = r.ranked[0], base = r.original[0], start = paired?0:base.stats.TotalDPS
     const usable = r.ranked.some(row=>!row.tree)
-    const improved = r.verified && usable && best.tree && best.score > start
+    const improved = r.verified && usable && best?.tree && best.score > start
     const ties = improved ? r.ranked.slice(1).filter(row=>row.tree&&row.score===best.score) : []
     const node = t=>`${esc(t.name)} · №${esc(t.id)}`
     const failed = r.rejected.find(row=>!row.tree)
     const message = row=>[...row.reasons,...row.warnings].map(esc).join(' ')
     return `<article class="note">
+      ${window.passiveRoles.provisional(r)}
       <p class="small">Проверено ${r.evaluated-1} соседних узлов и исходный билд · расход до ${base.passives.spent+1} очк.</p>
       ${improved?`<h3 class="add">${node(best.tree.target)}</h3>
         <p>${best.tree.target.stats.map(esc).join(' · ')}</p>
-        <p><b>${fmt(start)} → ${dps(best.score)}</b> · +${dps(best.score-start)}${start>0?' (+'+fmt((best.score/start-1)*100,'%)') : ''}</p>
+        ${paired?window.passiveRoles.gains(r.roles,best):
+          `<p><b>${fmt(start)} → ${dps(best.score)}</b> · +${dps(best.score-start)}${start>0?' (+'+fmt((best.score/start-1)*100,'%)') : ''}</p>`}
         ${r.step?`<p>От взятого узла <b>${node({name:r.step.fromName,id:r.step.fromId})}</b> перейди к узлу 1 на схеме.</p>
           ${window.passiveStepMap(r.step)}`:''}
         <p>Потрачено очков · ${base.passives.spent} → ${best.scenarios[0].passives.spent}. Повторный расчёт и импорт совпали.</p>
-        ${ties.length?`<p>Тот же DPS · ${ties.map(t=>node(t.tree.target)).join(', ')}.</p>`:''}
+        ${ties.length?`<p>${paired?'Тот же взвешенный прирост ·':'Тот же DPS ·'} ${ties.map(t=>node(t.tree.target)).join(', ')}.</p>`:''}
         <details><summary>Защита до и после</summary>
-          ${Object.entries(defenses).map(([k,name])=>`<div class="bet"><span>${name}</span><b>${fmt(base.stats[k])} → ${fmt(best.scenarios[0].stats[k])}</b></div>`).join('')}</details>
+          ${r.original.map((original,i)=>`${paired?`<p><b>${esc(r.roles[i].skill)}</b></p>`:''}
+            ${Object.entries(defenses).map(([k,name])=>`<div class="bet"><span>${name}</span><b>${fmt(original.stats[k])} → ${fmt(best.scenarios[i].stats[k])}</b></div>`).join('')}`).join('')}</details>
         ${r.code?`<details><summary>Забрать проверенный код для PoB 2</summary>
           <p>Активное дерево с узлом №${esc(best.tree.target.id)}. Скопируй код в Import/Export Build.</p>
           <textarea id="mbOutput" aria-label="Код билда с выбранным узлом" readonly>${esc(r.code)}</textarea>
@@ -368,7 +503,7 @@
         `<p class="warm"><b>Проверь исходный билд</b> · ${failed?message(failed):'Сравнение недоступно.'}</p>
           <p>Для прокачки можно свериться с маршрутом выше. Его эффект на DPS не подтверждён.</p>`}
       ${usable&&base.unchangedUtility?`<details><summary>PoB не учитывает часть свойств флаконов или оберегов</summary>
-        <p>Условия срабатывания и набора зарядов одинаковы до и после. Сравнение их не моделирует.</p>
+        <p>В режиме «Авто» после каждой замены заново проверяем источники Rage и зарядов. Частоту срабатываний и длительность эффектов не моделируем.</p>
         ${base.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</details>`:''}
       ${r.rejected.length&&usable?`<details><summary>Исключено · ${r.rejected.length}</summary>${r.rejected.map(row=>
         `<p><b>${node(row.tree.target)}</b> · ${message(row)}</p>`).join('')}</details>`:''}
@@ -377,7 +512,7 @@
   function status(text, file=false) {
     s.busy=text
     s.file=file
-    if(!text&&pending&&!s.draft.trim())restoreSaved()
+    if(!text&&pending&&!s.draft.trim()&&!s.combatDraft)restoreSaved()
     const root=box()
     if(!root)return
     root.querySelector('#mbStatus').textContent=text
@@ -386,13 +521,16 @@
     }
   }
   window.setPlannerStatus=status
-  async function setPersonalBuild(build, {fromFile=false,fromCharacter=false,demo=false,exampleClass,character,
-      refresh=false,follow,
+  async function setPersonalBuild(build, {fromCode=false,fromFile=false,fromCharacter=false,demo=false,exampleClass,character,
+      refresh=false,follow,sameSource=false,combat,
       shouldApply=()=>true,commit,linkedFile=false,fileDigest=''}={}) {
     const external=fromFile||fromCharacter
     const valid=()=>!(external&&window.personalDirty()) && shouldApply()
     if(s.busy||!valid())return false
+    if(!refresh&&s.combatDraft&&!confirm('Заменить билд и отменить изменения условий боя?'))return false
     s.error=''
+    s.codeFailure=0
+    s.combatError=''
     status(demo?'Загружаю пример…':refresh?'Пересчитываю уровень и условия боя…':'PoB проверяет экспорт…',external)
     try{
       if(demo)build=(await api('example',exampleClass&&exampleClass!=='Duelist'?{hero:exampleClass}:{})).build
@@ -400,37 +538,43 @@
       const oldName=window.characterSnapshot()?.source.name
       const binding=gameSource(character)
       const followGame=binding?(follow??(oldName!==binding.name||s.accepted?.followGame!==false)):undefined
+      // Only a refresh, a main group switch or a known source may reuse a scenario.
+      // Start from the source XML so reverting to PoB also removes earlier overrides.
+      const scenario=combat||((refresh||sameSource)&&s.accepted?.combat)||defaultCombat(character)
       const {before:base,warnings,cleanBuild,links,progress,sourceBuild,adaptive}=await post('calculate',
-        {build,persist:true,game:followGame?binding:undefined})
+        {build,persist:true,game:followGame?binding:undefined,combat:scenario})
+      if(combat&&!base.combat)throw new Error('Для расчёта условий боя перезапусти локальный сервер Build Atlas.')
       if(!demo&&!cleanBuild)throw new Error('Для сохранения билда перезапусти локальный сервер Build Atlas.')
       if(!valid())return false
       const groups=links===undefined?await post('build-summary',{build}).then(info=>info.groups).catch(()=>null):links
       if(!valid())return false
-      if(!demo&&!fromFile&&window.hasLinkedFile?.()){
+      if(!refresh&&!demo&&!fromFile&&window.hasLinkedFile?.()){
         if(!window.confirm('Отключить привязку XML PoB и загрузить новый билд?'))return false
         await window.forgetPobFile?.()
       }
       if(!valid())return false
-      if(!fromCharacter)window.clearCharacterSync?.()
+      if(!refresh&&!fromCharacter)window.clearCharacterSync?.()
       commit?.()
       const newName=window.characterSnapshot()?.source.name
       // Class alone does not identify a character. A manual import with no
       // nickname can still be an exact repeat or the chosen destination.
       const sameHero=!demo&&!s.accepted?.demo&&s.accepted?.base.className===base.className&&
-        (oldName||newName?oldName===newName:
-          (s.accepted.build===cleanBuild||s.accepted.destination?.target?.build===cleanBuild||
-            linkedFile&&s.accepted.linkedFile))
-      const prior=sameHero?s.accepted.destination:null
+        (sameSource||(oldName||newName?oldName===newName:
+          (window.personalSourceBuild()===(sourceBuild||cleanBuild)||s.accepted.destination?.target?.build===cleanBuild)))
+      const prior=refresh||sameHero?s.accepted?.destination:null
+      const passiveRoles=refresh||sameHero?s.accepted?.passiveRoles:undefined
       const desiredAsc=prior?.id==='meta'?prior.ascendancy:prior?.target?.ascendancy
       const destination=base.ascendancy&&base.ascendancy!=='None'&&desiredAsc&&desiredAsc!==base.ascendancy?null:prior
       const notices=progress?.playerLevel?(character?.importWarnings??character?.warnings):character?.warnings
       const issues=new Set([...(notices||[]),...warnings,...(base.disabled?[String(base.disabled)]:[])])
       if(base.requiredLevel>base.level)issues.add(`Для экипировки нужен уровень ${base.requiredLevel}.`)
-      Object.assign(s,{accepted:{build:cleanBuild||build,sourceBuild,progress,followGame,
-        base,groups,demo,destination,adaptive,metaRevision:data.passiveMeta?.revision,warnings:[...issues],
+      const origin=refresh?s.accepted:{demo,linkedFile,fileDigest}
+      Object.assign(s,{accepted:{build:cleanBuild||build,sourceBuild,progress,followGame,combat:scenario,
+        base,groups,demo:origin.demo,destination,passiveRoles,adaptive,roleVersion:1,
+        metaRevision:data.passiveMeta?.revision,warnings:[...issues],
         warningLanguage:document.documentElement.lang,
-        linkedFile,fileDigest,savedAt:Date.now()},draft:'',
-        treeError:'', point:false, plan:null})
+        linkedFile:origin.linkedFile,fileDigest:origin.fileDigest,savedAt:Date.now()},draft:'',
+        treeError:'', point:false, plan:null,combatDraft:null})
       await savePersonalBuild()
       notify()
       if(refresh)return true
@@ -443,7 +587,13 @@
       }
       return true
     }catch(error){
-      if(valid())s.error=error.message
+      if(valid()){
+        if(combat)s.combatError=error.message
+        else{
+          s.error=error.message
+          if(fromCode)s.codeFailure=error.status||500
+        }
+      }
       return false
     }finally{
       status('')
@@ -466,6 +616,7 @@
     s.plan=null
     s.treeError=''
     const {base,build}=s.accepted
+    const roles=window.passiveRoles.request(s.accepted)
     showDecision()
     status('PoB ищет доступные узлы…')
     try{
@@ -474,16 +625,18 @@
       if(tree.spent>=tree.maximum)throw new Error('Уже потрачен максимум очков для уровня. Можно проверить перенос в минмаксе.')
       if(tree.targets.length>63)throw new Error('Больше 63 соседних узлов. Выбери конкретный узел в минмаксе.')
       status(`PoB сравнивает ${tree.targets.length} узл. и проверяет лучший вариант повторным импортом…`)
-      const minima=Object.fromEntries(Object.keys(defenses).map(key=>[key,base.stats[key]]))
+      const minima=roles?{}:Object.fromEntries(Object.keys(defenses).map(key=>[key,base.stats[key]]))
       const report=await post('optimize',{build, objective:'TotalDPS', budget:0, items:[], strict:true, passiveAdvice:true,
-        tree:{mode:'add',limit:tree.spent+1},minima})
+        tree:{mode:'add',limit:tree.spent+1},minima,roles})
+      window.passiveRoles.check(report,roles)
       const prior=report.original[0]
-      if(prior.level!==base.level||prior.enemyLevel!==base.enemyLevel||prior.enemy!==base.enemy||
-        prior.skillId!==base.skillId||prior.weaponSet!==base.weaponSet||
-        prior.stats.TotalDPS!==base.stats.TotalDPS||prior.passives.spent!==tree.spent)
+      const changed=roles?report.original.length!==2||report.original.some((v,i)=>
+        v.mainGroup!==report.roles[i].group||v.enemy!==report.roles[i].enemy||v.stats.TotalDPS!==report.roles[i].dps):
+        prior.enemyLevel!==base.enemyLevel||prior.enemy!==base.enemy||prior.skillId!==base.skillId||prior.stats.TotalDPS!==base.stats.TotalDPS
+      if(changed||report.original.some(v=>v.level!==base.level||v.weaponSet!==base.weaponSet||v.passives.spent!==tree.spent))
         throw new Error('Расчёт исходного билда изменился. Обнови экспорт и повтори сравнение.')
       const best=report.ranked[0]
-      if(report.verified&&best?.tree&&best.score>prior.stats.TotalDPS&&report.ranked.some(row=>!row.tree)){
+      if(report.verified&&best?.tree&&best.score>(roles?0:prior.stats.TotalDPS)&&report.ranked.some(row=>!row.tree)){
         const nodeId=best.tree.target.id
         const step=await post('passive-route',{build,nodeId}).catch(()=>null)
         if(step?.path?.length===1&&step.path[0].id===nodeId)report.step=step
@@ -491,6 +644,13 @@
       s.plan=report
     }catch(error){s.treeError=error.message}
     finally{status('');showDecision()}
+  }
+  window.resetPassiveComparison=(b,field)=>{
+    if(b!==s.accepted)return
+    s.plan=null
+    s.treeError=''
+    render()
+    box()?.querySelector('#'+field)?.focus({preventScroll:true})
   }
   function render() {
     const root=box()
@@ -506,8 +666,13 @@
     el('mbManageTitle').textContent=b?'Импорт и обновление персонажа':'Другие способы импорта · ник, код или файл'
     el('mbInput').innerHTML=importForm(b)+`<div class="flex mbStorage"><span id="mbSaved" role="status" class="small"></span>
       ${b&&!b.demo?'<button type="button" class="btn" id="mbForget">Забыть билд</button>':''}</div>`
-    el('mbError').textContent=s.error+(s.error&&b?' План по-прежнему относится к предыдущему импорту.':'')
+    const message=s.error+(s.error&&b?' План по-прежнему относится к предыдущему импорту.':'')
+    const codeError=Boolean(s.codeFailure&&s.error)
+    el('mbError').textContent=codeError?'':message
+    el('mbCodeError').textContent=codeError?message:''
+    if(codeError&&s.codeFailure===400)el('mbCode').setAttribute('aria-invalid','true')
     el('mbView').innerHTML=b?`<div id="lvPlan"></div>
+      ${combatPanel(b)}
       <details class="panel lvInspect" id="mbInspect"><summary>Характеристики и расчёт PoB${b.warnings.length?' · предупреждений '+b.warnings.length:''}</summary>
       ${summary(b)}<a class="link" href="#market/builds">История билдов →</a></details>`:
       `<section class="lvHero lvIntro${data.art?.intro?' withArt':''}"><div class="eyebrow">Build Atlas · PoE 2</div>
@@ -533,10 +698,14 @@
         if(s.accepted!==b||s.busy)return
         b.destination=destination
         await savePersonalBuild()
-        if(s.accepted===b)render()
+        if(s.accepted===b){
+          const restoreFocus=document.activeElement===el('lvChoose')
+          render()
+          if(restoreFocus)el('lvChoose')?.focus({preventScroll:true})
+        }
       }
     })
-    if(b)renderProgress(b)
+    if(b){renderProgress(b);bindCombat(b)}
     click('mbBegin',()=>{
       if(s.draft.trim())return manage()
       if(data.pobDesktop)el('charLast').click()
@@ -544,8 +713,10 @@
     })
     click('mbHelpStart',()=>{
       manage()
-      el('charHelpPanel').open=true
-      el('charHelpPanel').scrollIntoView({block:'center'})
+      const help=el('charHelpPanel')
+      help.open=true
+      help.scrollIntoView({block:'start'})
+      help.querySelector('summary')?.focus({preventScroll:true})
     })
     showStorage()
     click('mbForget',forgetBuild)
@@ -556,14 +727,31 @@
       s.draft=e.target.value
       el('mbReset').hidden=!s.draft
       s.error=''
+      s.codeFailure=0
       el('mbError').textContent=''
+      el('mbCodeError').textContent=''
+      e.target.removeAttribute('aria-invalid')
     }
-    el('mbForm').onsubmit=e=>{e.preventDefault();setPersonalBuild(s.draft)}
+    el('mbForm').onsubmit=async e=>{
+      e.preventDefault()
+      const accepted=await setPersonalBuild(s.draft,{fromCode:true})
+      if(!root.isConnected||document.activeElement!==document.body)return
+      if(accepted){
+        const heading=el('mbView').querySelector('h1')
+        heading.tabIndex=-1
+        heading.focus()
+      }else if(s.codeFailure)el('mbCode').focus()
+    }
     click('mbDemo',()=>{
       if((!b||b.demo)&&!s.draft||window.confirm('Заменить текущий ввод и импорт учебным примером?'))
         setPersonalBuild('',{demo:true,exampleClass:el('mbClass')?.value})
     })
-    click('mbReset',()=>{s.draft='';s.error='';render();if(pending)restoreSaved()})
+    click('mbReset',()=>{
+      s.draft='';s.error='';s.codeFailure=0;render()
+      el('mbReplace').open=true
+      el('mbCode').focus()
+      if(pending)restoreSaved()
+    })
     const optimize=()=>window.fromCalculator({build:b.build,item:'',slot:'Weapon 1',demo:b.demo})
     click('mbOptimize',optimize)
     if(el('mbPoint'))el('mbPoint').onchange=e=>{
@@ -574,6 +762,7 @@
     click('mbFind',compare)
     showDecision()
     status(s.busy,s.file)
+    window.renderTradeTip?.()
     if(typing&&!el('mbCode').disabled){
       el('mbCode').focus({preventScroll:true})
       el('mbCode').setSelectionRange(typing.selectionStart,typing.selectionEnd)
@@ -586,12 +775,18 @@
     const busy=()=>s.busy||window.personalDirty()||window.characterImportBusy?.()||window.optimizerBusy?.()
     if(busy())return false
     const changed=next.revision!==data.passiveMeta?.revision
-    if(b&&b.metaRevision!==next.revision){
-      const {className,ascendancy,skillId,mainGroup,weaponSet,disabled}=b.base
-      const updated=await post('meta-supports',{build:b.build,base:{className,ascendancy,skillId,mainGroup,weaponSet,disabled}})
+    const upgrade=b&&!b.demo&&!b.roleVersion
+    if(b&&(upgrade||b.metaRevision!==next.revision)){
+        const {className,ascendancy,skillId,mainGroup,weaponSet,weaponTypes,disabled}=b.base
+        const updated=await post('meta-supports',{build:b.build,
+          base:{className,ascendancy,skillId,mainGroup,weaponSet,weaponTypes,disabled}})
       if(b!==s.accepted||busy())return false
       b.adaptive=updated
       b.metaRevision=next.revision
+      b.roleVersion=1
+      s.plan=null
+      s.treeError=''
+      if(upgrade)savePersonalBuild()
       data.passiveMeta=next
       render()
     }else{
@@ -609,6 +804,7 @@
       <div id="mbMeta" hidden></div>
       <p id="mbStatus" role="status" class="warm"></p><p id="mbError" class="remove" role="alert"></p>
       <p id="mbAlert" role="status"></p>
+      <div id="mbTrade" role="status" hidden></div>
       <div id="mbView"></div>
       <details class="panel lvInspect" id="mbManage"><summary id="mbManageTitle"></summary>
         <div id="characterSync"></div><div id="mbInput"></div><div id="fileSync"></div>

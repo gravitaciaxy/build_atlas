@@ -63,6 +63,44 @@ class LocalApiTests(unittest.TestCase):
         with patch("poegraph.server.calculate",fake):
             self.assertTrue(self.visit("calculate",{"build":xml})["ok"])
 
+    def test_paired_plan_leaves_the_import_worker_available(self):
+        data = {"roles": {"clear": 1, "boss": 2}}
+        def fake(db, payload, *, ascendancy):
+            self.assertFalse(ascendancy)
+            self.assertTrue(self.visit("calculate", {"build": "test"})["ok"])
+            with self.assertRaises(HTTPError) as err:
+                self.visit("plan", data)
+            self.assertEqual(err.exception.code, 429)
+            return {"done": True}
+        with patch("poegraph.server.plan_build", fake), patch("poegraph.server.calculate", return_value={"ok": True}):
+            self.assertTrue(self.visit("plan", data)["done"])
+
+    def test_trade_progress_is_scoped_to_the_active_search_and_cleared_on_exit(self):
+        run_id = "1" * 32
+        route = "trade-progress?runId=" + run_id
+
+        def fake(db, payload, folder, *, trader, progress):
+            self.assertNotIn("runId", payload)
+            progress("listings")
+            self.assertEqual(self.visit(route), {"stage": "listings", "count": None})
+            self.assertEqual(self.visit("trade-progress?runId=" + "2" * 32), {})
+            self.assertEqual(self.visit("trade-progress"), {})
+            progress("simulate", 6)
+            self.assertEqual(self.visit(route), {"stage": "simulate", "count": 6})
+            if payload["fail"]:
+                raise ValueError("failed")
+            return {"ok": True}
+
+        with patch("poegraph.server.trade_advice", fake):
+            self.assertTrue(self.visit("trade-advice", {"runId": run_id, "fail": False})["ok"])
+            self.assertEqual(self.visit(route), {})
+            with self.assertRaises(HTTPError) as err:
+                self.visit("trade-advice", {"runId": run_id, "fail": True})
+            self.assertEqual(err.exception.code, 400)
+            self.assertEqual(self.visit(route), {})
+            with self.assertRaises(HTTPError):
+                self.visit("trade-advice", {"runId": "invalid"})
+
     def test_only_personal_import_receives_filtered_export(self):
         xml = self.visit("example")["build"].replace("</PathOfBuilding2>",
             '<Import lastCharacterHash="private"/><Notes>private</Notes></PathOfBuilding2>')
@@ -97,6 +135,44 @@ class LocalApiTests(unittest.TestCase):
                     self.visit("calculate", {**request, **bad})
                 self.assertEqual(err.exception.code, 400)
             run.assert_called_once()
+
+    def test_combat_uses_tracked_level_and_retains_source_for_reset(self):
+        source = {"mode": "last", "name": "Hero"}
+        self.tracker.tail.path.write_bytes(
+            b'2026/12/15 21:00:10 [INFO Client 42] : Hero (Duelist) is now level 29\n')
+        self.tracker.poll()
+        xml = self.visit("example")["build"].replace("</PathOfBuilding2>",
+            '<Notes>private</Notes></PathOfBuilding2>')
+        request = dict(build=xml, persist=True, game=source, combat={"mode": "auto"})
+
+        def fake(build, *, combat):
+            self.assertEqual(combat, {"mode": "auto"})
+            self.assertIn('level="29"', build)
+            self.assertNotIn("private", build)
+            changed = build.replace("</ConfigSet>", '<Input name="multiplierRage" number="30"/></ConfigSet>')
+            return {"before": {"level": 29}, "cleanBuild": changed}
+
+        with patch("poegraph.server.calculate", fake):
+            response = self.visit("calculate", request)
+        self.assertIn('name="multiplierRage"', response["cleanBuild"])
+        self.assertNotIn("multiplierRage", response["sourceBuild"])
+        self.assertIn('level="17"', response["sourceBuild"])
+        self.assertNotIn("private", str(response))
+
+    def test_bad_combat_settings_never_start_worker(self):
+        xml = self.visit("example")["build"]
+        manual = dict(mode="manual", rage=10, frenzy=1, power=0, endurance=0, moving=True, momentum=False)
+        request = dict(build=xml, persist=True, combat={"mode": "auto"})
+        with patch("poegraph.calculator._calculate") as run:
+            for bad in (dict(destination=True), dict(item="Ring"), dict(persist=False),
+                        dict(combat={"mode": "auto", "power": 8}), dict(combat="auto"),
+                        *(dict(combat={**manual, **change}) for change in (
+                            dict(moving=1), dict(rage=-1), dict(power=1.5), dict(frenzy=True),
+                            dict(endurance=1000), dict(mode="script")))):
+                with self.subTest(bad=bad), self.assertRaises(HTTPError) as err:
+                    self.visit("calculate", {**request, **bad})
+                self.assertEqual(err.exception.code, 400)
+            run.assert_not_called()
 
     def test_last_pob_response_is_local_pinned_to_character_and_deduplicated(self):
         with tempfile.TemporaryDirectory() as tmp:

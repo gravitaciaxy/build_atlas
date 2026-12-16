@@ -124,7 +124,8 @@ def english(text):
         return labels[text]
     if text in catalog("campaign"):
         return catalog("campaign")[text]
-    for prefix in ("Второй бой · ", "Экспорт · ", "Не пройдена проверка повторным импортом. "):
+    for prefix in ("Второй бой · ", "Экспорт · ", "Зачистка · ", "Босс · ",
+                   "Не пройдена проверка повторным импортом. "):
         if text.startswith(prefix):
             return labels[prefix.rstrip()] + " " + english(text[len(prefix):])
     suffix = " В узлах Attribute выбери нужную характеристику."

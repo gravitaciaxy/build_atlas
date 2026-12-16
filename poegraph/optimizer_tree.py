@@ -1,7 +1,25 @@
 """One-point respecs and connected sets of regular PoB passives."""
 
+from functools import lru_cache
 import json
 from pathlib import Path
+
+
+@lru_cache(maxsize=1)
+def _rewards():
+    campaign = Path(__file__).resolve().parents[1] / "data" / "campaign.json"
+    return sum(e["passive_points"] for e in json.loads(campaign.read_text("utf8")))
+
+
+def _maximum(snapshot):
+    # An upper bound. Only the player knows which rewards were consumed.
+    return snapshot["level"] - 1 + _rewards() + snapshot["passives"]["extra"]
+
+
+def over_budget(snapshot):
+    """Even a gear-only comparison must describe a possible current allocation."""
+    p = snapshot["passives"]
+    return p["spent"] > _maximum(snapshot) or p["asc"] > 8 or p["secondary"] > 8
 
 
 def describe(snapshot):
@@ -9,13 +27,9 @@ def describe(snapshot):
     if not p["connected"]:
         raise ValueError("PoB не подтвердил связь всех платных пассивок со стартом. "
                          "Подбор дерева для этого билда недоступен.")
-    campaign = Path(__file__).resolve().parents[1] / "data" / "campaign.json"
-    rewards = sum(e["passive_points"] for e in json.loads(campaign.read_text("utf8")))
-    # This is an upper bound. Only the player knows which rewards were consumed.
-    maximum = snapshot["level"] - 1 + rewards + p["extra"]
-    if p["spent"] > maximum:
+    if over_budget(snapshot):
         raise ValueError("В исходном дереве больше очков, чем дают уровень, награды и бонусы PoB.")
-    return {"spent": p["spent"], "maximum": maximum, "level": snapshot["level"],
+    return {"spent": p["spent"], "maximum": _maximum(snapshot), "level": snapshot["level"],
             "targets": p["targets"], "refunds": p["refunds"]}
 
 

@@ -17,7 +17,7 @@
 #mbBody [hidden]{display:none}
 #mbForm,#mbReplace{margin-top:15px}
 #mbReplace>summary{font-size:14px}
-#mbStatus:not(:empty),#mbError:not(:empty),#mbTreeError:not(:empty){margin-top:10px;font-size:14px}
+#mbStatus:not(:empty),#mbError:not(:empty),#mbCodeError:not(:empty),#mbTreeError:not(:empty){margin-top:10px;font-size:14px}
 #mbBody .mbStats,#mbBody .mbResists{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 #mbBody .mbStats{border-block:1px solid var(--line);padding:11px 0 12px}
 #mbBody .mbStats span,#mbBody .mbResists span{display:block;color:var(--muted);font-size:13px;font-weight:400}
@@ -38,11 +38,31 @@
 #mbBody .mbBudget input{margin:0}
 #mbPlan .note{margin-top:12px}
 #mbPlan h3{margin-top:5px}
+#mbCombat{font-size:14px}
+#mbCombat>summary span,#mbCombat .mbEffects b{color:var(--gold)}
+#mbCombat .mbResources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;font-variant-numeric:tabular-nums}
+#mbCombat>.mbResources{border-block:1px solid var(--line);padding:11px 0;color:var(--muted)}
+#mbCombat .mbResources span{color:var(--ink);margin-right:4px}
+#mbCombat .mbResources b{color:var(--jade);font-size:18px}
+#mbCombat .mbEffects{gap:4px 20px;margin-top:8px;color:#c6d1de}
+#mbCombat .warm,#mbCombatError:not(:empty){margin-top:6px}
+#mbCombatForm{margin-top:14px;display:grid;gap:12px}
+#mbCombatForm .small{flex:1 1 320px}
+#mbCombatForm select{max-width:100%}
+#mbCombatManual{border:none;margin:0;padding:0;min-width:0}
+#mbCombatManual label{display:flex;align-items:center;gap:7px;cursor:pointer}
+#mbCombatManual .flex{margin-top:10px;gap:8px 20px}
+#mbCombatManual .tick{margin:0}
+#mbCombatError:empty{display:none}
 @media(max-width:850px){
+  #mbCombat .mbResources{grid-template-columns:repeat(2,minmax(0,1fr))}
   #mbBody .mbColumns{grid-template-columns:1fr;gap:16px}
   #mbBody .mbStats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:490px){
+  #mbCombatManual .mbResources label{flex-wrap:wrap}
+  #mbCombatManual .mbResources label input{margin-left:auto}
+  #mbCombatManual .mbResources{grid-template-columns:1fr}
   #personalBuild :is(button,input:not(.tick),select){min-height:44px}
   #personalBuild summary{padding:9px 0}
   #mbBody .mbTop .flex{width:100%}

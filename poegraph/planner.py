@@ -5,18 +5,18 @@ import math
 import re
 from xml.etree import ElementTree as ET
 
-from .adaptive import _main_group
+from .adaptive import _focus, _main_group
 from .calculator import _prepare
 from .leveling import (_EXCLUDED, _FOCUS, _allocation, _attribute_choices, _connected,
                        _graph, _route_map, _tree_data)
 from .passive_meta import observations, passive_meta
 from .route_eval import evaluate_ascendancies, evaluate_routes
+from .role_check import DEFENCES, growth, role_summary
+from .skill_roles import scenarios
 from .store import latest
 
 
 _ATTR = {"Strength": "Str", "Dexterity": "Dex", "Intelligence": "Int"}
-_PROTECTED = ("Life", "EnergyShield", "TotalEHP", "FireResist", "ColdResist",
-              "LightningResist", "ChaosResist")
 _GUIDES = {"knight": "Knight", "green": "Knight", "master": "Master at Arms"}
 _BAD = "Проверь данные запроса."
 
@@ -244,7 +244,8 @@ def _ordinary(t, points, stats, req, refund, attribute):
     leaves = _refunds(t) if refund else []
     # Keep several distinct directions, then spend the remaining worker budget
     # on respecs of those paths. No route is allowed to spend a refund early.
-    basic, refunds, changes, seen = [], [], [], set()
+    basic, forks, refunds, changes = [], [], [], []
+    starts, seen = set(), set()
     # Reserve one direction for the requested focus even when all of the
     # nearest popular branches concern the opposite side of the build.
     focused = [p for p in paths if t.affinity[p[-1]] and len(p) <= points+1]
@@ -258,12 +259,20 @@ def _ordinary(t, points, stats, req, refund, attribute):
                 not any("speed" in line.lower() for line in t.nodes[p[1]]["stats"]),
                 -t.affinity[p[1]], p)))
     for first in sequence:
-        if first[1] in seen:
+        if first[1] in starts and len(forks) >= 12:
             continue
-        seen.add(first[1])
         fill = focused + paths if first in focused[:2] else paths
         path, goal, remaining = _fill(fill, first, points)
+        if path in seen:
+            continue
+        seen.add(path)
         moves = _additions(t, path, stats, req)
+        if first[1] in starts:
+            # Two milestones can share the same first point, then fork before
+            # the horizon. Use spare simulations for these distinct decisions.
+            forks.append(Proposal(moves, goal, remaining, t))
+            continue
+        starts.add(first[1])
         basic.append(Proposal(moves, goal, remaining, t))
         if switch:
             changes.append(Proposal(moves + [switch], goal, remaining, t))
@@ -280,7 +289,7 @@ def _ordinary(t, points, stats, req, refund, attribute):
     variants = refunds[:2] + changes[:1]
     if refunds and switch:
         variants.append(replace(refunds[0], moves=refunds[0].moves + [switch]))
-    return (basic[:12-len(variants)] + variants)[:12]
+    return (basic[:12-len(variants)] + variants + forks)[:12]
 
 
 def _asc_routes(tree, name, allocation, allowed):
@@ -348,9 +357,14 @@ def _asc_candidates(t, names, allocation, wanted, meta):
                 for p in matched:
                     p.reference = source["author"]
                 routes.extend(matched)
-        if not routes:
+        else:
             routes = _asc_routes(t, name, allocation, wanted)
-        groups.append(routes)
+        # Several guides can share the same sequence of trials. Keep the
+        # first source, but don't charge duplicates against the worker limit.
+        unique = {}
+        for route in routes:
+            unique.setdefault(tuple(a["id"] for a in route.moves), route)
+        groups.append(list(unique.values()))
     # Round robin so each compatible ascendancy gets its own comparison.
     plans, seen = [], set()
     for i in range(12):
@@ -370,20 +384,61 @@ def _delta(stats, base):
 
 def _loss(base, steps):
     return any(s.get(k, -math.inf) < base[k] - 1e-6
-               for s in steps for k in _PROTECTED if k in base)
+               for s in steps for k in DEFENCES if k in base)
+
+
+def _paired_evaluation(encounters, plans, focus, ascendancy):
+    """Compare exactly the same ordered moves against each skill's own baseline."""
+    evaluate = evaluate_ascendancies if ascendancy else evaluate_routes
+    results = [evaluate(e["xml"].decode("utf-8"), plans, focus, role=e) for e in encounters]
+    clear, boss = results
+    if any(clear[k] != boss[k] for k in ("spent", "asc", "extra", "level")):
+        raise ValueError("Изменились условия расчёта.")
+    roles = [role_summary(e, r["base"].get("TotalDPS")) for e, r in zip(encounters, results, strict=True)]
+    prefixes = ("Зачистка · ", "Босс · ")
+    warnings = [prefix + message for prefix, res in zip(prefixes, results, strict=True)
+                for message in res["warnings"]]
+    candidates = []
+    for pair in zip(clear["candidates"], boss["candidates"], strict=True):
+        issues = []
+        for prefix, result, row in zip(prefixes, results, pair, strict=True):
+            if not row["ok"]:
+                issues.extend(prefix + reason for reason in row["reasons"])
+            elif _loss(result["base"], row["steps"]):
+                issues.append(prefix + "Один из шагов снижает здоровье, щит, EHP или сопротивления.")
+        if issues:
+            candidates.append({"ok": False, "reasons": issues})
+            continue
+        if any(pair[0][key] != pair[1][key] for key in ("spent", "asc", "extra")):
+            raise RuntimeError("PoB вернул неполные данные. Результат отклонён.")
+        comparisons = []
+        for step in zip(pair[0]["steps"], pair[1]["steps"], strict=True):
+            gains, combined = growth(roles, step)
+            # EHP can differ between a normal enemy and a boss, too.
+            ehp = sum(role["weight"] * 100 * (stats["TotalEHP"] / res["base"]["TotalEHP"] - 1)
+                      for role, stats, res in zip(roles, step, results, strict=True)
+                      if res["base"].get("TotalEHP"))
+            comparisons.append(dict(gains=gains, combined=combined, ehp=ehp))
+        candidates.append(dict(pair[0], comparisons=comparisons))
+    return dict(clear, candidates=candidates, roles=roles, warnings=list(dict.fromkeys(warnings)))
 
 
 def _score(plan, result, base, req, preferred, popularity, extra):
     # Only the deltas are PoB numbers. This score selects a trade-off, not DPS.
     t = plan.tree
-    def utility(stats):
+    def utility(index, stats):
         def percent(k):
             return 100 * (stats[k] / base[k] - 1) if base.get(k) and k in stats else 0
-        dps, ehp = percent("TotalDPS"), percent("TotalEHP")
+        if "comparisons" in result:
+            profile = result["comparisons"][index]
+            dps, ehp = profile["combined"], profile["ehp"]
+        else:
+            dps, ehp = percent("TotalDPS"), percent("TotalEHP")
         return ehp + .2*dps if t.focus == "defense" else dps + .35*ehp
 
     steps = result["steps"]
-    score = .75*utility(steps[-1]) + .25*sum(map(utility, steps))/len(steps)
+    values = [utility(index, stats) for index, stats in enumerate(steps)]
+    score = .75*values[-1] + .25*sum(values)/len(values)
     for attr in _ATTR:
         before = max(0, _stat_gap(base, attr, req))
         after = max(0, _stat_gap(steps[-1], attr, req))
@@ -420,6 +475,8 @@ def _describe(plan, row, evaluated, score, shares):
         n = nodes[i]
         action = dict(move, name=n["name"], graphId=n["graphId"], stats=n["stats"],
                       delta=_delta(stats, evaluated["base"]))
+        if "comparisons" in row:
+            action.update(row["comparisons"][len(actions)])
         if op == "attribute":
             action["previous"] = n["name"]
         if move.get("attr"):
@@ -440,7 +497,8 @@ def _describe(plan, row, evaluated, score, shares):
         actions.append(action)
     anchor = edges[0][0]
     points = tuple(dict.fromkeys(i for edge in edges for i in edge))
-    return dict(fromId=anchor, fromName=nodes[anchor]["name"], path=path, edges=edges,
+    total = row["comparisons"][-1] if "comparisons" in row else {}
+    return dict(fromId=anchor, fromName=nodes[anchor]["name"], path=path, edges=edges, **total,
                 map=_route_map(points, nodes, t.links, t.owned, t.eligible, t.positions),
                 goal=nodes[path[-1]["id"]]["name"], destination=nodes[plan.destination]["name"],
                 remaining=plan.remaining, actions=actions, delta=row["delta"], points=spent-initial,
@@ -476,8 +534,13 @@ def _rank(proposals, evaluated, req, preferred, shares):
         # Always expose the strongest measured alternative for the selected
         # metric if strategic scoring preferred a different allocation.
         metric = "TotalEHP" if shortlist[0][0].tree.focus == "defense" else "TotalDPS"
-        peak = max(best + others, key=lambda x: x[1]["delta"].get(metric, 0))
-        if peak[1]["delta"].get(metric, 0) > max(x[1]["delta"].get(metric, 0) for x in shortlist):
+        def gain(entry):
+            row = entry[1]
+            if "comparisons" in row:
+                return row["comparisons"][-1]["ehp" if metric == "TotalEHP" else "combined"]
+            return row["delta"].get(metric, 0)
+        peak = max(best + others, key=gain)
+        if gain(peak) > max(map(gain, shortlist)):
             shortlist[-1] = peak
     results = [_describe(plan, row, evaluated, score, shares) for plan, row, score in shortlist]
     return results, rejected, list(dict.fromkeys(reasons))
@@ -502,7 +565,8 @@ def plan_build(db, payload, *, ascendancy=False):
     # Never use client measurements for feasibility, scoring or display.
     hints = {k: v for k, v in stats.items() if k.removeprefix("Req") in _ATTR.values()
              and type(v) in (float, int) and 0 <= v <= 100000}
-    xml = _prepare(payload["build"])
+    xml = _prepare(payload.get("build"))
+    encounters = scenarios(xml, payload["roles"]) if "roles" in payload else []
     root = ET.fromstring(xml)
     spec, level = root.find("Tree/Spec"), int(root.find("Build").get("level"))
     target = _prepare(payload["target"]) if payload.get("target") else None
@@ -547,6 +611,10 @@ def plan_build(db, payload, *, ascendancy=False):
         active = payload["skill"][:120]
     skill = (_skill(target) or _skill(target, 2) or _skill(target, 3)) if target else (
         "Cyclone" if guide in _GUIDES else active)
+    if encounters and not target and guide in ("adaptive", "free"):
+        skill = payload.get("roleGoal") or encounters[1]["skill"]
+        if skill not in [e["skill"] for e in encounters]:
+            raise ValueError(_BAD)
     if guide == "meta":
         skill = payload["goalSkill"]
     if guide == "campaign":
@@ -555,6 +623,22 @@ def plan_build(db, payload, *, ascendancy=False):
             raise ValueError(_BAD)
         skill = next(groups[0][0] for start, *groups in reversed(ROUTES[hero][1]) if start <= level)
     req, tags = _gem_goal(db, sid, skill, level)
+    # Aim for the next gem ranks together. An attribute needed by both
+    # skills is paid once, using the larger of the two requirements.
+    requirements, guides = [], []
+    needed = dict(req or {})
+    affinity = _affinity(nodes, focus, tags)
+    for encounter in encounters:
+        name = encounter["skill"]
+        required, types = (req, tags) if name == skill else _gem_goal(db, sid, name, level)
+        if required:
+            requirements.append(required)
+            for attr in ("str", "dex", "int"):
+                needed[attr] = max(needed.get(attr, 0), required[attr])
+        if types:
+            related = _affinity(nodes, _focus({"tags": types}), types)
+            for node, value in related.items():
+                affinity[node] += encounter["weight"] * value
     meta = None if target else passive_meta(hero, current or preferred, skill)
     if guide == "meta" and not meta:
         raise ValueError("Цель больше не входит в выборку. Выбери другой билд.")
@@ -567,8 +651,22 @@ def plan_build(db, payload, *, ascendancy=False):
         choices = {i: n["name"] for i, n in other_nodes.items() if n["name"] in _ATTR}
     elif meta:
         weights, choices = meta["nodes"], meta["attributes"]
+    if encounters and not target:
+        # Keep a chosen endgame direction. A second set of guides can suggest
+        # a branch, but cannot replace the destination or pick an ascendancy.
+        joint = {}
+        for encounter in encounters:
+            name = encounter["skill"]
+            sample = meta if name == skill else passive_meta(hero, current or preferred, name)
+            if not sample or (meta and sample["ascendancy"] != meta["ascendancy"]):
+                continue
+            guides.append({"skill": name, "count": sample["count"]})
+            for i, vote in sample["nodes"].items():
+                joint[i] = joint.get(i, 0) + vote * encounter["weight"]
+        if joint:
+            weights = {i: .5 * weights.get(i, 0) + .5 * joint.get(i, 0) for i in weights.keys() | joint.keys()}
     t = Tree(nodes, links, positions, options, owned, eligible, weights, choices,
-             bool(target), focus, _affinity(nodes, focus, tags))
+             bool(target), focus, affinity)
     shares, league = {}, None
     if ascendancy:
         league, shares = _league()
@@ -576,7 +674,7 @@ def plan_build(db, payload, *, ascendancy=False):
         names = [locked] if locked else sorted(set(branches.values()), key=lambda n: (n != preferred, n))
         proposals = _asc_candidates(t, names, allocated, wanted if preferred else None, meta)
     else:
-        proposals = _ordinary(t, points, hints, req, refund, attribute)
+        proposals = _ordinary(t, points, hints, needed, refund, attribute)
     info = {k: v for k, v in meta.items() if k not in ("nodes", "attributes", "trees")} if meta else None
     source = "target" if target and (not ascendancy or preferred) else "guides" if meta else "focus"
     answer = dict(source=source, meta=info,
@@ -587,12 +685,17 @@ def plan_build(db, payload, *, ascendancy=False):
         answer["reasons"] = ["Нет доступных шагов восхождения для этой цели." if ascendancy
                              else "Нет доступных шагов общего дерева для этой цели."]
         return answer
-    if ascendancy:
-        plans = [dict(ascendancy=p.ascendancy, path=[a["id"] for a in p.moves]) for p in proposals]
-        ev = evaluate_ascendancies(payload["build"], plans, focus)
+    plans = ([dict(ascendancy=p.ascendancy, path=[a["id"] for a in p.moves]) for p in proposals]
+             if ascendancy else [p.moves for p in proposals])
+    if encounters:
+        ev = _paired_evaluation(encounters, plans, focus, ascendancy)
+        answer.update(roles=ev["roles"], roleRequirements=requirements, roleGuides=guides)
     else:
-        ev = evaluate_routes(payload["build"], [p.moves for p in proposals], focus)
-    routes, rejected, reasons = _rank(proposals, ev, req, preferred, shares)
+        evaluate = evaluate_ascendancies if ascendancy else evaluate_routes
+        ev = evaluate(payload["build"], plans, focus)
+    routes, rejected, reasons = _rank(proposals, ev, needed, preferred, shares)
+    if encounters:
+        answer["provisional"] = bool(routes and ev["warnings"])
     answer.update(base=ev["base"], currentSkill=ev["skill"], warnings=ev["warnings"],
                   rejected=rejected, reasons=reasons)
     if ascendancy:

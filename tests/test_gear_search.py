@@ -1,3 +1,5 @@
+from decimal import Decimal
+from itertools import product
 import json
 import os
 import subprocess
@@ -8,7 +10,7 @@ from unittest.mock import patch
 
 from poegraph import engine, optimizer
 from poegraph.calculator import SLOTS
-from poegraph.gear_search import gear_search
+from poegraph.gear_search import _Ranking, _space, gear_search
 from tests.test_optimizer import ARMOUR, DEMO, RING, snapshot
 
 
@@ -33,6 +35,48 @@ def row(score=10, **changes):
 
 
 class SearchCase(unittest.TestCase):
+    def test_all_twenty_rows_against_independent_enumeration(self):
+        # Two prices for each of ten items. This checks the search bookkeeping,
+        # not the compatibility of the text with the slot in the real engine.
+        items = [dict(RING, slot=slot, cost=price) for slot in SLOTS for price in (2, 1)]
+        _, unique, space = _space(items, Decimal(13))
+        self.assertEqual((space["total"], space["unique"]), (59049, 1024))
+
+        def scenarios(slots):
+            # A coupled bonus, plus an infeasible pair with high apparent DPS.
+            clear = 10 + sum(slots) + 35 * ({0, 3} <= slots)
+            boss = 10 + sum(10 - i for i in slots) + 20 * ({6, 9} <= slots)
+            return clear, boss, 50 if {1, 2} <= slots else 100
+
+        ranking = _Ranking()
+        original = [row(), row()]
+        for variants in unique.values():
+            slots = {(i - 1) // 2 for i in variants[0][0]}
+            clear, boss, life = scenarios(slots)
+            results = [row(stats=dict(TotalDPS=dps, Life=life)) for dps in (clear, boss)]
+            ranking.add(variants, results, original, "TotalDPS", {"Life": 80}, True)
+
+        # Independent oracle: rebuild every purchase explicitly, no duplicate reuse.
+        expected, over, rejected = [], 0, 0
+        for purchases in product((0, 1, 2), repeat=10):
+            cost = sum(purchases)
+            if cost > 13:
+                over += 1
+                continue
+            slots = {i for i, price in enumerate(purchases) if price}
+            clear, boss, life = scenarios(slots)
+            if life < 80:
+                rejected += 1
+                continue
+            ids = [2*i + 3 - price for i, price in enumerate(purchases) if price]
+            expected.append((-min(clear, boss), cost, len(ids), ids))
+        self.assertEqual(space["overBudget"], over)
+        self.assertEqual(ranking.counts["accepted"], len(expected))
+        self.assertEqual(ranking.counts["rejectedCount"], rejected)
+        self.assertEqual(ranking.counts["cacheHits"], 59049 - over - 1024)
+        actual = [(-r["score"], r["cost"], len(r["ids"]), r["ids"]) for r in ranking.ranked()]
+        self.assertEqual(actual, sorted(expected)[:10])
+
     def test_multiple_connected_frontiers_are_deduplicated(self):
         sample = row()
         sample["level"] = 20
@@ -150,6 +194,15 @@ class SearchCase(unittest.TestCase):
             self.assertEqual(seen, [[], [1], [2], [2, 1]])
             self.assertEqual((job["retries"], job["engineRuns"], job["rejectedCount"]), (1, 4, 1))
             self.assertEqual(job["result"]["ranked"][0]["ids"], [2, 1])
+
+    def test_unchecked_floor_prevents_claiming_optimality(self):
+        unknown = row(100, crosscheck={"skipped": ["Life"], "failed": []})
+        with (patch.object(optimizer, "_run", return_value=[[row()], [unknown]]),
+              patch.object(optimizer, "_confirm", return_value={"verified": True})):
+            job = self.finish(self.start(items=[RING], minima={"Life": 80}))
+        self.assertEqual((job["accepted"], job["unresolved"]), (1, 1))
+        self.assertFalse(job["optimal"])
+        self.assertIn("Life", job["result"]["rejected"][0]["reasons"][0])
 
     def test_failed_or_unconfirmed_run_cannot_publish_partial_winner(self):
         with patch.object(optimizer, "_run", side_effect=optimizer._BatchTimeout("timeout")):

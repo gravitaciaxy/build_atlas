@@ -20,6 +20,17 @@ def _enabled_in_set(skill, weapon_set):
     return not any(flags) or flags[weapon_set - 1]
 
 
+def active_gems(skill, weapon_set):
+    """Keep granted skills, but never promote a support when its primary is off."""
+    enabled = skill.get("active") == "true" or skill.get("enabled") == "true"
+    if not enabled or skill.get("removed") == "true" or not _enabled_in_set(skill, weapon_set):
+        return []
+    gems = skill.findall("Gem")
+    if not gems or gems[0].get("enabled", "true") != "true":
+        return []
+    return [gem for gem in gems if gem.get("enabled", "true") == "true"]
+
+
 def active_links(xml: bytes, weapon_set: int) -> list[list[str]] | None:
     """Enabled links as saved in a prepared export, not a proof of support compatibility."""
     skills = ET.fromstring(xml).find("Skills")
@@ -27,15 +38,10 @@ def active_links(xml: bytes, weapon_set: int) -> list[list[str]] | None:
         return None
     groups = []
     for skill in _active(skills, "SkillSet").findall("Skill"):
-        enabled = skill.get("active") == "true" or skill.get("enabled") == "true"
-        if not enabled or skill.get("removed") == "true" or not _enabled_in_set(skill, weapon_set):
+        gems = active_gems(skill, weapon_set)
+        if not gems:
             continue
-        gems = skill.findall("Gem")
-        if not gems or gems[0].get("enabled", "true") != "true":
-            # Never reinterpret a support as the group's disabled primary gem.
-            continue
-        names = [gem.get("nameSpec", "").strip() or gem.get("skillId", "").strip()
-                 for gem in gems if gem.get("enabled", "true") == "true"]
+        names = [gem.get("nameSpec", "").strip() or gem.get("skillId", "").strip() for gem in gems]
         if len(groups) >= 80 or len(names) > 32 or not all(0 < len(n) <= 120 for n in names):
             return None
         groups.append(names)

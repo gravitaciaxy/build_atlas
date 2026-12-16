@@ -60,6 +60,13 @@ class CalculatorInputTests(unittest.TestCase):
     "requires the pinned PoB2 Windows runtime",
 )
 class CalculatorTests(unittest.TestCase):
+    def test_import_preserves_explicit_level_even_with_editor_auto_mode(self):
+        edited = DEMO.replace('characterLevelAutoMode="false"', 'characterLevelAutoMode="true"')
+        result = calculate(edited, SWORD)
+        for stage in ("before", "after"):
+            self.assertEqual(result[stage]["level"], 17)
+            self.assertEqual(result[stage]["stats"]["Life"], 334)
+
     def test_export_and_weapon_replacement(self):
         result = calculate(export_code(DEMO).rstrip("="), SWORD.replace("\n", "\r\n"))
         json.dumps(result, allow_nan=False)
