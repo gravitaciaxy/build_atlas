@@ -15,6 +15,8 @@ const base='http://127.0.0.1:'+port
     await p.route('**/*',route=>{
       const req=route.request(), url=new URL(req.url())
       if(url.origin!==base)return route.abort()
+      if(url.pathname==='/api/live')return route.fulfill({json:{migrated:true,level:1,claimed:[],steps:[],version:1}})
+      if(url.pathname==='/api/zones')return route.fulfill({json:[]})
       if(url.pathname==='/api/account')return route.fulfill({json:{available:false,connected:false}})
       if(req.method()!=='GET'&&!['/api/passive-route','/api/calculate','/api/plan','/api/ascendancy-plan'].includes(url.pathname))return route.abort()
       return route.continue()
@@ -43,6 +45,15 @@ const base='http://127.0.0.1:'+port
       const campaign=data.campaignPlans.routes[hero]
       const saved=await p.evaluate(()=>window.personalExport().build)
       await p.click('#lvChoose')
+      if(hero==='Monk'||hero==='Sorceress'){
+        await p.click('#lvGoal [data-plan=skill][data-skill="Flicker Strike"]')
+        await p.locator('.lvHero h1').filter({hasText:'Flicker Strike'}).waitFor()
+        const row=p.locator('#lvReady .lvRequirement').filter({hasText:'Quarterstaff'})
+        assert.equal(await row.count(),1)
+        assert.equal(await row.locator('.lvCheck.yes').count(),hero==='Monk'?1:0)
+        assert.equal(await p.evaluate(()=>window.personalExport().build),saved)
+        await p.click('#lvChoose')
+      }
       await p.click('#lvGoal [data-plan=campaign]')
       await p.waitForSelector('#lvGoal [data-plan=campaign][aria-pressed=true]',{state:'attached'})
       await p.waitForSelector('#lvPath .lvMap')

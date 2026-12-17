@@ -63,6 +63,33 @@ class LocalApiTests(unittest.TestCase):
         with patch("poegraph.server.calculate",fake):
             self.assertTrue(self.visit("calculate",{"build":xml})["ok"])
 
+    def test_shopping_uses_its_own_worker_and_shares_only_progress_for_this_run(self):
+        run_id = "38b6" * 8
+        route = "gear-plan-progress?runId=" + run_id
+        request = {"build": "test", "source": "targets", "runId": run_id, "budget": 10}
+
+        def fake(db, payload, *, trader, progress):
+            self.assertNotIn("runId", payload)
+            self.assertIsNone(trader)
+            progress("simulate", 28)
+            self.assertEqual(self.visit(route), {"stage": "simulate", "count": 28})
+            self.assertEqual(self.visit(route+"0"), {})
+            self.assertEqual(self.visit("trade-progress?runId="+run_id), {})
+            self.assertTrue(self.visit("calculate", {"build": "test"})["ok"])
+            with self.assertRaises(HTTPError) as err:
+                self.visit("gear-plan", request)
+            self.assertEqual(err.exception.code, 429)
+            return {"status": "empty"}
+
+        with patch("poegraph.server.gear_plan", fake), patch("poegraph.server.pob_desktop") as desktop, \
+                patch("poegraph.server.calculate", return_value={"ok": True}):
+            with self.assertRaises(HTTPError) as err:
+                self.visit("gear-plan", {**request, "runId": "invalid"})
+            self.assertEqual(err.exception.code, 400)
+            self.assertEqual(self.visit("gear-plan", request), {"status": "empty"})
+            self.assertEqual(self.visit(route), {})
+            desktop.assert_not_called()
+
     def test_paired_plan_leaves_the_import_worker_available(self):
         data = {"roles": {"clear": 1, "boss": 2}}
         def fake(db, payload, *, ascendancy):

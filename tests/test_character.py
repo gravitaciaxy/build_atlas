@@ -41,6 +41,28 @@ def fixture():
 
 
 class CharacterSchemaTests(unittest.TestCase):
+    def test_free_quest_override_is_not_a_passive_node(self):
+        hero = fixture()["character"]
+        p = hero["passives"]
+        p["hashes"].append(61559)
+        reward = dict(id="QuestFlagRewardPassiveTattoo2_2Used", isFree=True, name="Cold Tattoo",
+                      stats=["+5% to [Resistances|Cold Resistance]"], ignored="DO_NOT_FORWARD")
+        p["skill_overrides"]["61559"] = reward
+        clean, _ = _prepare_character(hero)
+        self.assertNotIn(61559, clean["passives"]["hashes"])
+        self.assertNotIn("61559", clean["passives"]["skill_overrides"])
+        self.assertEqual(clean["questOptions"], {"Tasalio's Test": reward["stats"]})
+        self.assertNotIn("DO_NOT_FORWARD", json.dumps(clean))
+        for bad in (dict(isFree=False), dict(isFree=1), dict(id="OtherPassive"),
+                    dict(stats=[42]), dict(stats=["x" * 2048])):
+            p["skill_overrides"]["61559"] = dict(reward, **bad)
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                _prepare_character(hero)
+        p["hashes"].remove(61559)
+        p["skill_overrides"]["61559"] = reward
+        with self.assertRaisesRegex(ValueError, "Награда"):
+            _prepare_character(hero)
+
     def test_null_reward_override_is_not_a_passive_or_a_choice(self):
         hero = fixture()["character"]
         passive = hero["passives"]
@@ -185,6 +207,50 @@ class PoBImportTests(unittest.TestCase):
             self.assertEqual(both[field], flags[field])
         # CalcDefence.lua floors an otherwise empty non-overridden resource at 1.
         self.assertEqual((baseline["Spirit"], flags["Spirit"], both["Spirit"]), (1, 30, 30))
+
+    def test_choice_rewards_survive_reimport_without_double_counting(self):
+        hero = fixture()["character"]
+        p = hero["passives"]
+        p["quest_stats"] = ["61 [BrokenFace|Broken Boss Faces]"]
+        initial = calculate(import_character(hero)["build"])["before"]["stats"]
+        # The API sends these free choices as overrides, outside quest_stats.
+        options = {
+            7855: ("Tattoo3_2Used_", ["+5% to [Resistances|Fire Resistance]"]),
+            30762: ("Tattoo1_2Used", ["+5% to [Resistances|Lightning Resistance]"]),
+            61559: ("Tattoo2_2Used", ["+5% to [Resistances|Cold Resistance]"]),
+            22820: ("MedallionHyenaActive", ["30% increased [Charm] Effect Duration", "+1 [Charm] Slot"]),
+            52660: ("SnakeLadyPotionUsed2", ["30% increased [AilmentThreshold|Elemental Ailment Threshold]"]),
+            64768: ("JusticeScaleActive1_", ["30% increased Life Recovery from [Flask|Flasks]"]),
+            61963: ("Act4RakiataTotemUsed", ["+15% of [Armour|Armour] also applies to [ElementalDamage|Elemental Damage]",
+                                             "Gain [Deflect|Deflection Rating] equal to 12% of [Evasion|Evasion Rating]",
+                                             "12% [FasterESRechargeStart|faster start of Energy Shield Recharge]"]),
+        }
+        for node, (ident, lines) in options.items():
+            p["hashes"].append(node)
+            p["skill_overrides"][str(node)] = dict(id="QuestFlagRewardPassive" + ident, isFree=True, stats=lines)
+        for include_totals in (False, True):
+            if include_totals:
+                p["quest_stats"].extend(options[n][1][0] for n in (7855, 30762, 61559))
+            result = import_character(hero)
+            self.assertTrue(result["verified"], result["warnings"])
+            self.assertEqual(len(result["questRewards"]), len(options))
+            snapshot = calculate(result["build"])["before"]
+            allocated = ET.fromstring(result["build"]).find("Tree/Spec").get("nodes")
+            self.assertTrue(set(options).isdisjoint(map(int, allocated.split(","))))
+            for key in ("FireResist", "ColdResist", "LightningResist"):
+                self.assertEqual(snapshot["stats"][key] - initial[key], 5)
+                self.assertEqual(snapshot["resistance"]["quests"][key], 5)
+
+    def test_unknown_free_choice_cannot_inject_stats(self):
+        hero = fixture()["character"]
+        p = hero["passives"]
+        p["hashes"].append(7855)
+        p["skill_overrides"]["7855"] = dict(id="QuestFlagRewardPassiveTattoo3_2Used_", isFree=True,
+                                            stats=["+5% to Fire Resistance", "+99999 to maximum Life"])
+        result = import_character(hero)
+        self.assertFalse(result["verified"])
+        self.assertNotIn("Ngamahu's Test", result["questRewards"])
+        self.assertNotIn("99999 to maximum Life", result["build"])
 
     def test_character_json_and_group_change_roundtrip(self):
         data = fixture()

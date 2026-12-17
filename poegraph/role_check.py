@@ -35,18 +35,28 @@ def _known(mod):
                 or (slot == "Belt" and line == "Trigger Geyser Skill when you use a Flask"))
 
 
-def stable_warnings(row, base):
+def _sword_implicit(mod):
+    return (mod.get("purifyImplicit") is True and mod["slot"] in ("Weapon 1", "Weapon 2")
+            and mod["line"] == "Purifies on Killing Blow")
+
+
+def stable_warnings(row, base, *, replaced=None):
     """Compare raw PoB records before truncation, translation or math checks.
 
     Only identical, recognised import notices can stay in a provisional
     comparison. Never ignore stat requirements or a new warning on a step.
     """
-    mods = row["unsupported"]
+    mods, prior = row["unsupported"], base["unsupported"]
+    if replaced is not None:
+        # Benchmarks only. PoB omits this on-kill effect on the existing
+        # sword. It can disappear with that sword but never enter the build.
+        prior = [m for m in prior if not (m["slot"] in replaced and _sword_implicit(m))]
     warnings = row["warnings"]
     return (row["items"] == base["items"] and sorted(warnings) == sorted(base["warnings"])
             and all(_GROUP_COUNT.fullmatch(w) for w in warnings)
-            and all(_known(mod) for mod in mods)
-            and sorted(mods, key=_key) == sorted(base["unsupported"], key=_key))
+            and all(_known(mod) or (replaced is not None and mod["slot"] not in replaced
+                                    and _sword_implicit(mod)) for mod in mods)
+            and sorted(mods, key=_key) == sorted(prior, key=_key))
 
 
 def _key(mod):

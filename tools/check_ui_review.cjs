@@ -37,7 +37,7 @@ async function run(browser) {
   }
   try {
     await page.goto(origin + '/#character')
-    await page.waitForSelector('#mbDemo')
+    await page.waitForSelector('#mbBegin')
     const language = await page.locator('html').getAttribute('lang')
     await page.keyboard.press('Tab')
     await focus('.skip')

@@ -113,5 +113,12 @@
   "Короткий путь без расчёта PoB": "Short path without PoB calculations",
   "Дождись завершения расчёта или заверши импорт персонажа.": "Wait for the current calculation or finish importing your character.",
   "Сравниваю варианты восхождения в PoB…": "Comparing Ascendancy options in PoB…",
-  "Проверяю маршруты в PoB…": "Checking paths in PoB…"
+  "Проверяю маршруты в PoB…": "Checking paths in PoB…",
+  "Мана/с": "Mana/s",
+  "Шанс попадания": "Hit chance",
+  "Скорость бега ×": "Movement speed ×",
+  "Шаги": "Steps",
+  "Для трёх этапов учитываем прирост DPS и EHP, попадания, скорость бега, расход и восстановление маны. Важны первые очки и сочетание урона, защиты и полезных эффектов. Категории узлов определены по тексту бонусов. Условия боя могут исключить часть эффектов.": "The three stages account for DPS, EHP, accuracy, movement speed and mana use and recovery. Early gains and a mix of damage, defence and utility matter. Tags describe the bonuses on each node. Some effects depend on combat conditions.",
+  "Очков за этап": "Points per stage",
+  "Автобилд проверяет путь по основному умению в PoB…": "Auto-build is testing routes for your main skill in PoB…"
 }

@@ -5,10 +5,11 @@ import re
 from . import optimizer as opt
 from . import pob_trader, trade_listings
 from .calculator import SLOTS, _attribute_warnings, _mod_warnings
+from .gear_combinations import RESISTS, losses, protected_values
 from .market import _batch, _catalogue
 from .mathcheck import check_snapshot
 from .trade_candidates import candidates
-from .trade_search import _generate, _trade_url, _validate_trade
+from .trade_search import _generate, _trade_url, _validate_trade, requirements
 
 
 _UNKNOWN = "Укажи одну цель, например «выживаемость», «урон», «здоровье», «энергощит» или «скорость бега»."
@@ -79,13 +80,13 @@ def _slots(rows, before, objective, league):
                                         bool(s["needs"]), s["contribution"] is None, s["contribution"] or 0))
 
 
-def _unique_url(item, league, level, budget, currency):
+def _unique_url(item, league, level, budget, currency, *, without=None):
     return _trade_url(league, {
         "status": {"option": "securable"}, "name": item["name"], "type": item["base"],
         "stats": [{"type": "and", "filters": []}],
         "filters": {
             "trade_filters": {"filters": {"price": {"option": currency, "max": budget}}},
-            "req_filters": {"filters": {"lvl": {"max": level}}},
+            "req_filters": requirements(level, without, slot=item.get("slot"), category=item.get("category")),
             "misc_filters": {"filters": {"corrupted": {"option": "false"}}},
         },
     })
@@ -126,11 +127,9 @@ def _scenario(s):
 
 def _auto_floors(stats, objective, minima):
     floors = minima.copy()
-    protect = "TotalDPS" if objective == "TotalEHP" else "TotalEHP"
-    for key in ("FireResist", "ColdResist", "LightningResist", protect):
+    for key in (*RESISTS, "TotalEHP", "TotalDPS", objective):
         if key in stats:
-            floor = stats[key] * (0.95 if key == protect else 1)
-            floors[key] = max(floors.get(key, floor), floor)
+            floors[key] = max(floors.get(key, stats[key]), stats[key])
     return floors
 
 
@@ -154,6 +153,18 @@ def _compare(xml, other, items, objective, minima, strict, enemy, before, *, aut
     for row in eligible:
         if not row["ids"] or row["score"] <= base or math.isclose(row["score"], base, abs_tol=1e-6):
             continue
+        if automatic:
+            reasons = []
+            for old, new in zip(original, row["scenarios"], strict=True):
+                prior, current = protected_values(old["stats"]), protected_values(new["stats"])
+                for k in losses(old["stats"], new["stats"]):
+                    reasons.append(f"{k} ниже порога ({current[k]:g} < {prior[k]:g})." if k in current
+                                   else f"PoB не вернул {k}.")
+                if new.get("charmLimit", 0) < old.get("charmLimit", 0):
+                    reasons.append(f"charmLimit ниже порога ({new.get('charmLimit', 0)} < {old['charmLimit']}).")
+            if reasons:
+                rejected.append(dict(row, reasons=list(dict.fromkeys(reasons))))
+                continue
         item = items[row["ids"][0] - 1]
         upgrades.append({**item, "score": row["score"], "warnings": row["warnings"],
                          "scenarios": [_scenario(s) for s in row["scenarios"]]})
@@ -249,6 +260,9 @@ def trade_advice(db, payload, folder=None, *, trader=None, progress=None):
                 progress("verify")
             trade_listings.verify(trader, league, report, exact)
         else:
+            scanned = {row["slot"]: row for row in scan["slots"]}
             for item in report["upgrades"]:
-                item["url"] = _unique_url(item, league, before["level"], budget, currency)
+                slot = scanned.get(item["slot"], {})
+                item["url"] = _unique_url(dict(item, category=slot.get("category")), league, before["level"],
+                                          budget, currency, without=slot.get("without") or before["stats"])
     return report

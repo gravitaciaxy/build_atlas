@@ -364,6 +364,9 @@ async function run(browser) {
     await settings('#mbReplace')
     await page.fill('#mbCode',xml(20).replace('<Tree ', '<Notes>do-not-keep</Notes><Tree '))
     await page.click('#mbForm button[type=submit]')
+    // The old and new builds have the same title, level and cleaned XML.
+    // Wait for the manual save to finish before simulating a fresh launch.
+    await page.waitForFunction(()=>!window.personalDirty()&&!window.characterSnapshot())
     await waitBuild(20)
     await checkNoPoll()
     await waitBuild(20)

@@ -289,6 +289,7 @@ async function render(){
     if(page==='graph')await graph(parts,req)
     else if(page==='coverage')await coverage(parts,req)
     else if(page==='character')characterPage()
+    else if(page==='maps'||page==='atlas')await window.renderEndgame(page,parts[1],req)
     else if(page==='market')await market(parts,req)
     else if(page==='optimizer'){main.innerHTML='<section id="optimizer"></section>';window.renderOptimizer(parts[1])}
     else if(page==='changes')await versionChanges(parts,req)

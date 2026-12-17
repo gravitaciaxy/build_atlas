@@ -2,7 +2,7 @@ import json
 import unittest
 from xml.etree import ElementTree as ET
 
-from poegraph.adaptive import adaptive_plan
+from poegraph.adaptive import adaptive_plan, skill_goals
 from poegraph.calculator import _prepare
 from poegraph.leveling_examples import examples
 from poegraph.leveling_guides import active_links
@@ -30,6 +30,18 @@ class AdaptivePlanTests(unittest.TestCase):
     def plan(self, groups, **base):
         xml = f"<PathOfBuilding2><Skills>{groups}</Skills></PathOfBuilding2>".encode()
         return adaptive_plan(self.db, self.sid, xml, base)
+
+    def test_skill_goals_are_active_gems_with_first_cut_requirements(self):
+        goals = skill_goals(self.db, self.sid)
+        self.assertIn("Spark", goals)  # Its separate item effect has no cut tier.
+        self.assertNotIn("Rapid Attacks I", goals)
+        self.assertTrue(all(g["tier"] > 0 and not g["support"] and g["level"] is not None
+                            for g in goals.values()))
+        flicker = goals["Flicker Strike"]
+        self.assertIn("Фликер", flicker["aliases"])
+        self.assertEqual((flicker["tier"], flicker["level"], flicker["dex"], flicker["int"],
+                          flicker["setup"], flicker["focus"]), (13, 52, 51, 51, "Quarterstaff", "melee"))
+        self.assertEqual(skill_goals(self.db, -1), {})
 
     def test_examples_cover_every_class_with_levels_and_recommendations(self):
         classes = {r[0] for r in self.db.execute(

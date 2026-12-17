@@ -1,6 +1,7 @@
 from contextlib import chdir
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import unittest
@@ -211,6 +212,28 @@ class InstallerTests(unittest.TestCase):
         refresh.configure(self.root, "remove")
         self.assertEqual(self.tab.read_bytes(), self.original)
 
+    def test_update_quest_stats_only_editor_without_touching_original_backup(self):
+        self.backup.write_bytes(self.original)
+        old = self.original + b"\n-- previous editor with quest_stats only\n"
+        self.tab.write_bytes(old)
+        with patch.object(refresh, "QUEST_STATS_ONLY_SHA256", refresh._hash(old)):
+            self.assertIn("earlier Sync editor", refresh.configure(self.root, "status"))
+            self.assertEqual(self.tab.read_bytes(), old)
+            self.assertIn("Updated", refresh.configure(self.root, "install"))
+        self.assertIn(b"local rewardNodes", self.tab.read_bytes())
+        self.assertEqual(self.backup.read_bytes(), self.original)
+        refresh.configure(self.root, "remove")
+        self.assertEqual(self.tab.read_bytes(), self.original)
+
+    def test_editor_and_atlas_agree_on_all_free_reward_ids(self):
+        from poegraph.character import _QUEST_FLAGS
+
+        snippet = (ROOT / "tools/pob_refresh.lua").read_text("utf8")
+        table = snippet.split("local rewardNodes = {", 1)[1].split("}", 1)[0]
+        pairs = re.findall(r'\[(\d+)\]="([^"]+)"', table)
+        self.assertEqual(len(pairs), len(_QUEST_FLAGS))
+        self.assertEqual({int(k): v for k, v in pairs}, _QUEST_FLAGS)
+
     @unittest.skipUnless(os.name == "nt" and (POB / "runtime/lua51.dll").is_file(),
                          "requires the pinned PoB2 Windows runtime")
     def test_real_import_tab_without_network_or_profile(self):
@@ -378,6 +401,55 @@ class InstallerTests(unittest.TestCase):
             main.popups[1].controls.confirm:Click()
             advance()
             assert(box.state and editor.state and build.characterLevel==19 and received==10)
+            -- Three fixed rewards and three free choices can be present in
+            -- the passive response even when quest_stats contains no resists.
+            local function resists()
+                local out = build.calcsTab.mainEnv.player.output
+                return {out.FireResistTotal, out.ColdResistTotal, out.LightningResistTotal, out.ChaosResistTotal}
+            end
+            local baseline = resists()
+            local function checkRewards()
+                local after = resists()
+                for i = 1, 4 do
+                    local wanted = i == 4 and 0 or 15
+                    assert(after[i] == baseline[i]+wanted, "Quest resistance "..i.." changed by "..(after[i]-baseline[i]))
+                end
+                assert(build.spec.allocNodes[36189] and not build.spec.allocNodes[7855])
+                assert(build.configTab.input["questAct 1ClearfellBeira"])
+                assert(build.configTab.input["questAct 4Halls Of The DeadNgamahu's Test"]=="+5% to Fire Resistance")
+                assert(editor.state and box.state)
+            end
+            hero.passives.hashes = {3731, 36189, 34570, 49308, 49123, 7855, 61559, 30762}
+            for id, value in pairs({[7855]={"Tattoo3_2Used_", "Fire"}, [61559]={"Tattoo2_2Used", "Cold"},
+                                     [30762]={"Tattoo1_2Used","Lightning"}}) do
+                hero.passives.skill_overrides[tostring(id)] = {
+                    id="QuestFlagRewardPassive"..value[1], isFree=true,
+                    stats={"+5% to [Resistances|"..value[2].." Resistance]"}}
+            end
+            hero.passives.quest_stats = {"61 [BrokenFace|Broken Boss Faces]"}
+            advance()
+            checkRewards()
+            hero.passives.quest_stats = {"+10% to Fire Resistance", "+10% to Cold Resistance",
+                "+10% to Lightning Resistance", "+5% to Fire Resistance", "+5% to Cold Resistance",
+                "+5% to Lightning Resistance"}
+            advance()
+            checkRewards()
+            -- An unrecognised multi-line override must never grant the
+            -- recognised first line or inject its own modifiers.
+            hero.passives.quest_stats = {}
+            hero.passives.skill_overrides["7855"].stats[2] = "+99999 to maximum Life"
+            advance()
+            local after = resists()
+            assert(after[1] == baseline[1]+10 and after[2] == baseline[2]+15 and after[3] == baseline[3]+15)
+            assert(build.calcsTab.mainEnv.player.output.Life < 99999)
+            assert(tab.charImportStatus:match("Quest Rewards"),tab.charImportStatus)
+            advance()
+            assert(tab.charImportStatus:match("Editor current") and tab.charImportStatus:match("Quest Rewards"))
+            hero.passives.hashes = {3731, 36189}
+            hero.passives.skill_overrides = {["36189"]={name="Bannerlord of the Vaal"}}
+            advance()
+            assert(not tab.charImportStatus:match("Quest Rewards"))
+            for i, value in ipairs(resists()) do assert(value==baseline[i]) end
             toggle(box)
             assert(not editor.state and not box.state)
             -- An error after importing the tree must restore the in-memory

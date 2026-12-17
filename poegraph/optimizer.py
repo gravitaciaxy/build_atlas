@@ -15,7 +15,7 @@ from .calculator import (MAX_CODE, SLOTS, _MESSAGES, _active, _attribute_warning
 from .engine import _calculate
 from .mathcheck import check_snapshot
 from . import optimizer_tree, skill_roles
-from .role_check import MISSING_DPS, defences, growth, role_summary, stable_warnings, valid_dps
+from .role_check import MISSING_DPS, _sword_implicit, defences, growth, role_summary, stable_warnings, valid_dps
 
 
 MAX_ITEMS = 20
@@ -118,14 +118,37 @@ class _BatchTimeout(RuntimeError):
     """A long search can split this batch and retry without skipping candidates."""
 
 
+def _benchmark_notices(row, repair_attributes):
+    if not repair_attributes:
+        return row
+    # Compare actual mods, not clipboard requirement headers. Attribute
+    # deficits are checked numerically on the finished set below.
+    mods = [m for m in row["unsupported"] if not re.fullmatch(
+        r"(Str|Dex|Int|Strength|Dexterity|Intelligence):\s*\d+", m["line"], re.I)]
+    short = tuple(f"You do not meet the {name} requirement of "
+                  for key, name in (("Str", "Strength"), ("Dex", "Dexterity"), ("Int", "Intelligence"))
+                  if row["stats"].get(key, 0) < row["stats"].get("Req"+key, 0))
+    return dict(row, unsupported=mods, warnings=[w for w in row["warnings"] if not w.startswith(short)])
+
+
 def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, scan=False, passive_advice=False,
-         *, cancel=None, role_advice=False):
+         *, cancel=None, role_advice=False, benchmarks=False, batch=None, repair_attributes=False, shopping=False):
     changes = [optimizer_tree.encode_move(plan.get("tree")) for plan in plans]
     job = {"combinations": [p["ids"] for p in plans], "items": choices, "export": export,
            "moves": changes, "scan": scan, "layouts": [p.get("layout", False) for p in plans]}
+    if shopping:
+        job["shopping"] = True
+        # A rare can be tried in either hand or ring slot, or in each of
+        # many passive sockets. Send the original text to the worker once.
+        refs = {text: n for n, text in enumerate(dict.fromkeys(c["item"] for c in choices), 1)}
+        job["texts"] = list(refs)
+        job["items"] = [{"slot": c["slot"], "text": refs[c["item"]]} for c in choices]
     payload = b"\0".join((xml, other, json.dumps(job, ensure_ascii=False).encode()))
     try:
-        rows = (_calculate(-2, payload) if cancel is None else _calculate(-2, payload, cancel=cancel))["results"]
+        if batch:
+            rows = batch(payload)["results"]
+        else:
+            rows = (_calculate(-2, payload) if cancel is None else _calculate(-2, payload, cancel=cancel))["results"]
     except subprocess.TimeoutExpired:
         raise _BatchTimeout("PoB не успел проверить все сочетания за минуту. Сократи список.") from None
     except (RuntimeError, ValueError, OSError):
@@ -139,6 +162,25 @@ def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, sca
                 if "error" not in result and "error" not in original:
                     result["stableWarnings"] = (stable_warnings(result, original)
                                                 and result.get("selected") == original.get("selected"))
+    if benchmarks:
+        # A known, unchanged charm trigger should not hide a weapon comparison.
+        # Never waive a warning on any replacement or a change to another slot.
+        for plan, pair in zip(plans, rows, strict=True):
+            slots = {choices[i-1]["slot"] for i in plan["ids"]}
+            for result, original in zip(pair, rows[0], strict=True):
+                if "error" in result or "error" in original:
+                    continue
+                unchanged = {k: v for k, v in result["items"].items() if k not in slots}
+                prior = {k: v for k, v in original["items"].items() if k not in slots}
+                actual = _benchmark_notices(result, repair_attributes)
+                reference = _benchmark_notices(original, repair_attributes)
+                result["stableWarnings"] = (unchanged == prior
+                    and not any(m["slot"] in slots for m in actual["unsupported"])
+                    and stable_warnings(dict(actual, items=original["items"]), reference, replaced=slots))
+                if result["stableWarnings"]:
+                    removed = [m for m in original["unsupported"] if m["slot"] in slots and _sword_implicit(m)]
+                    if removed:
+                        result["removedWarnings"] = _mod_warnings({"unsupported": removed}, "Комплект")
     base = rows[0][0]
     utility = _utility_mods(base.get("unsupported", [])) if passive_advice else None
     for plan, scenarios in zip(plans, rows, strict=True):
@@ -150,7 +192,10 @@ def _run(xml: bytes, other: bytes, choices: list, plans: list, export=False, sca
             if not plan["ids"] and not plan.get("tree"):
                 _verify_import(other if i else xml, result)
             warnings = result["warnings"]
-            warnings.extend(check_snapshot(result))
+            checks = check_snapshot(result)
+            if benchmarks and checks:
+                result["stableWarnings"] = False
+            warnings.extend(checks)
             _attribute_warnings(result["stats"], "Комплект", warnings)
             if utility:
                 result["unchangedUtility"] = (not warnings and result["items"] == base["items"]
@@ -189,9 +234,11 @@ def _problems(result: dict, original: dict, objective: str, minima: dict, strict
         if metric in result["crosscheck"]["skipped"]:
             reasons.append(f"Для {metric} не хватает данных сверки.")
     if strict and "stableWarnings" in original:
-        # A pair may only carry the same known import notices across a step.
+        # Only the warning for an original sword that actually left the
+        # build can disappear. Keep the full diagnostics for reimport.
+        prior = [w for w in original["warnings"] if w not in result.get("removedWarnings", ())]
         if not (original["stableWarnings"] and result.get("stableWarnings")
-                and result["warnings"] == original["warnings"]):
+                and result["warnings"] == prior):
             reasons.append("Есть предупреждения PoB.")
     elif strict and (result["warnings"] or original.get("unchangedUtility")) and not (
             original.get("unchangedUtility") and result.get("unchangedUtility")):
@@ -293,7 +340,7 @@ def _same(a, b):
         return False
     keys = ("level", "skill", "skillId", "className", "ascendancy", "enemy", "enemyLevel", "weaponSet",
             "items", "disabled", "requiredLevel", "warnings", "showAverage", "passives",
-            "mainGroup", "groupSkill", "weaponTypes", "combat")
+            "mainGroup", "groupSkill", "weaponTypes", "combat", "extraRing", "charmLimit", "sockets", "coins", "gear")
     return (all(a.get(k) == b.get(k) for k in keys)
             and _coverage(a) == _coverage(b)
             and a["stats"].keys() == b["stats"].keys()
@@ -301,11 +348,15 @@ def _same(a, b):
                     for k, v in a["stats"].items()))
 
 
+class _ConfirmationMismatch(RuntimeError):
+    """A fresh calculation or reimport did not reproduce the proposed set."""
+
+
 def _confirm(xml, other, choices, winner, enemy, *, run=None, role_pair=False):
     """Rebuild the exact winner in a new worker, then re-import its saved XML."""
     repeat = (run or _run)(xml, other, choices, [winner], export=True)[0]
     if not all(_same(a, b) for a, b in zip(winner["scenarios"], repeat, strict=True)):
-        raise RuntimeError("Повторный расчёт изменил результаты. Рекомендация отклонена.")
+        raise _ConfirmationMismatch("Повторный расчёт изменил результаты. Рекомендация отклонена.")
     # Each role has its own skill group and combat inputs. The boss profile
     # cannot be reconstructed by switching only the enemy in the first export.
     if role_pair and not repeat[1].get("xml"):
@@ -322,7 +373,7 @@ def _reimport(repeat, saved_xml, enemy, *, run=None, second_xml=None):
     other = _prepare(second_xml) if second_xml is not None else _alternative(saved, enemy)
     loaded = (run or _run)(saved, other, [], [{"ids": []}])[0]
     if not all(_same(a, b) for a, b in zip(repeat, loaded, strict=True)):
-        raise RuntimeError("Повторный импорт изменил результаты. Рекомендация отклонена.")
+        raise _ConfirmationMismatch("Повторный импорт изменил результаты. Рекомендация отклонена.")
     if second_xml is not None:
         # Neither role-specific export represents the user's original skill and fight.
         return {"verified": True, "code": None}

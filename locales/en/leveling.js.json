@@ -256,5 +256,15 @@
   "Вставь строку в поиск торговца в английской версии игры. Подсветится любое совпадение. Проверь уровень, цену и эффект замены в минмаксе.": "Paste into the vendor search box in the English game client. Any matching term will highlight an item. Check its level, price and impact in Min-max.",
   "Скопировать фильтр": "Copy filter",
   "Скопировано": "Copied",
-  "Строка выделена. Нажми Ctrl+C": "Text selected. Press Ctrl+C"
+  "Строка выделена. Нажми Ctrl+C": "Text selected. Press Ctrl+C",
+  "· Динамический билд": "· Dynamic build",
+  "Советы по текущему билду": "Advice for the current build",
+  "Требования PoB": "PoB requirements",
+  "Для дополнительных ударов Flicker Strike расходует заряды энергии (Power Charges).": "Flicker Strike consumes Power Charges for additional strikes.",
+  "После перехода выбери это умение основным в PoB и обнови персонажа. Появятся этапы по рангам камня и проверка связки.": "After switching, select this as your main skill in PoB and refresh your character to see gem ranks and check your links.",
+  "Камень не найден. Проверь английское название умения.": "No matching gem. Check the English skill name.",
+  "Цель по умению": "Choose a skill",
+  "Название умения, например Фликер или Spark": "Skill name, e.g. Flicker Strike or Spark",
+  "Активные камни": "Active skill gems",
+  "Прокачка ·": "Leveling ·"
 }

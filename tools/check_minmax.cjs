@@ -51,7 +51,8 @@ const base='http://127.0.0.1:'+port
   await p.locator('#mbBody .lvHero h2').filter({hasText:english?'Lv. 17':'17 ур.'}).waitFor()
   const path=await (await routeReady).json()
   assert(path.path.length>0,'Missing passive route for the demo build')
-  await p.locator('#lvRoute a[href*="passive"]').first().waitFor()
+  await p.locator('#lvRoute .lvNodes a[href^="#graph/"]').first().waitFor()
+  assert((await p.locator('#lvRoute .lvNodes a').first().getAttribute('href')).endsWith(encodeURIComponent(path.path[0].graphId)))
   await p.waitForSelector('.lvStages [aria-current="step"][data-stage="1"]')
   await checkLayout('leveling')
   const original=await p.evaluate(()=>window.personalExport().build)
@@ -216,7 +217,8 @@ const base='http://127.0.0.1:'+port
   await click('#optInspect')
   await p.waitForSelector('#optMode')
   await checkLayout('tree')
-  assert.equal(await p.locator('header nav a').count(),5)
+  assert.deepEqual(await p.locator('header nav a').evaluateAll(links=>links.map(a=>a.hash)),
+    ['#character','#campaign','#maps','#atlas','#optimizer','#market','#coverage'])
   assert.deepEqual(issues,[])
   console.log('PASS all modes, PoB, examples, personal import, tree')
  }catch(e){console.error(e.message,issues,(await txt('main')).slice(0,600)); process.exitCode=1}

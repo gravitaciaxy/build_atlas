@@ -80,6 +80,11 @@ def _allocation(spec, classes, legacy):
 
 def _graph(db, sid, hero, options):
     nodes, ids = {}, {}
+    # One physical passive can have different effects for the classes that
+    # share the starting area. Its parent record shows only the default.
+    # Link the same variant we are actually displaying and evaluating.
+    variants = {(src, dst) for src, dst in db.execute(
+        "SELECT src,dst FROM edges WHERE sid=? AND src GLOB 'passive:*' AND rel='HAS_OPTION'", (sid,))}
     for key, name, raw in db.execute(
         "SELECT id,name,props FROM nodes WHERE sid=? AND id GLOB 'passive:*' AND kind='passive'", (sid,)
     ):
@@ -87,10 +92,19 @@ def _graph(db, sid, hero, options):
         i = p["skill"]
         if i in nodes:
             raise ValueError("В графе есть повторяющиеся ID пассивок. Проверь версию данных.")
-        opt = options.get(i, {}).get(hero, {})
+        choices = options.get(i, {})
+        opt = choices.get(hero, {})
+        links_by_choice = {}
+        for label, choice in choices.items():
+            option_id = choice.get("effectId") or choice.get("id") or label
+            variant = f"option:{key.removeprefix('passive:')}:{option_id}"
+            if (key, variant) in variants:
+                links_by_choice[label] = variant
         ids[key] = i
-        nodes[i] = {**p, "graphId": key, "name": opt.get("name", name),
+        nodes[i] = {**p, "graphId": links_by_choice.get(hero, key), "name": opt.get("name", name),
                     "stats": opt.get("stats", p.get("stats")) or []}
+        if p.get("isAttribute") and links_by_choice:
+            nodes[i]["attributeIds"] = links_by_choice
     links = defaultdict(set)
     # PoB records each connection in just one of the endpoints.
     for left, right in db.execute(

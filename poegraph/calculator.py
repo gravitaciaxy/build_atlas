@@ -20,6 +20,13 @@ SLOTS = (
     "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots",
     "Amulet", "Ring 1", "Ring 2", "Belt",
 )
+# Only a character with AdditionalRingSlot can use this in the buying plan.
+# Stand-alone single-slot tools deliberately keep their fixed set of ten.
+BUY_SLOTS = (*SLOTS, "Ring 3")
+FLASKS = ("Flask 1", "Flask 2")
+CHARMS = ("Charm 1", "Charm 2", "Charm 3")
+LIMBS = ("Arm 1", "Arm 2", "Leg 1", "Leg 2")
+COINS = ("Prospero's Coin 1", "Prospero's Coin 2")
 _SECTIONS = {"Build", "Tree", "Items", "Skills", "Config", "Calcs", "Party"}
 _MESSAGES = {
     "slot": "Предмет несовместим с выбранным слотом или второй рукой.",
@@ -62,10 +69,23 @@ def _verify_import(xml: bytes, before: dict):
         return
     suffix = {1: "", 2: " Swap", 3: " Set 3"}[before["weaponSet"]]
     relevant = {name + suffix if name.startswith("Weapon ") else name for name in SLOTS}
+    if before.get("extraRing"):
+        relevant.add("Ring 3")
+    def check(key, node):
+        if str(before["selected"].get(key, 0)) != node.get("itemId", "0"):
+            raise ValueError(f"PoB не восстановил исходный слот {key}. Проверь базу и совместимость.")
+    if before.get("shopping"):
+        relevant.update((*FLASKS, *CHARMS, *LIMBS))
+        if before.get("coins"):
+            relevant.update(COINS)
+        for socket in root.findall("Tree/Spec/Sockets/Socket"):
+            key = "Jewel " + socket.get("nodeId", "")
+            if key in before["sockets"]:
+                check(key, socket)
     for slot in _active(items, "ItemSet").findall("Slot"):
         key = slot.get("name")
-        if key in relevant and before["selected"].get(key, 0) != int(slot.get("itemId", "0")):
-            raise ValueError(f"PoB не восстановил исходный слот {key}. Проверь базу и совместимость.")
+        if key in relevant:
+            check(key, slot)
 
 
 def _decode(build: str) -> bytes:
@@ -197,6 +217,10 @@ def _attribute_warnings(stats: dict, stage: str, warnings: list[str]) -> None:
 def _validate_item(item: str, slot: str) -> str:
     if slot not in SLOTS:
         raise ValueError("Неизвестный слот экипировки.")
+    return _item_text(item)
+
+
+def _item_text(item: str) -> str:
     if not isinstance(item, str) or "\0" in item or len(item.encode("utf-8")) > MAX_ITEM:
         raise ValueError("Ожидается текст одного предмета до 32 КиБ.")
     item = item.strip().replace("\r\n", "\n")

@@ -12,7 +12,7 @@
 			"Wait if the local Build Atlas tracker has a newer level for this character.\n" ..
 			"Manual edits pause editor sync. No automatic save.", false)
 		self.controls.autoRefreshEditor = editor
-		local latest, applied, edited, pending
+		local latest, applied, edited, pending, rewardNote
 		local nextAt = 0
 		local function requestFresh()
 			latest, pending, nextAt = nil, false, 0
@@ -41,7 +41,7 @@
 
 		local function pause(status)
 			editor.state = false
-			applied, edited, pending = nil, nil, nil
+			applied, edited, pending, rewardNote = nil, nil, nil, nil
 			if status then self.charImportStatus = status end
 		end
 
@@ -116,8 +116,83 @@
 			if primary then b.mainSocketGroup = isValueInArray(list, primary) end
 		end
 
-		local function importEditor(hero)
+		-- Free quest passives in the PoE 2 response are not allocated tree
+		-- nodes. The mapping is checked against poegraph.character._QUEST_FLAGS.
+		local rewardNodes = {
+			[34570]="Beira", [46213]="King In The Mists", [17386]="Candlemass",
+			[49308]="Sisters of Garukhan Shrine", [14354]="Ignagduk", [49123]="Blackjaw",
+			[9654]="Silent Hall", [48343]="Molten Shrine", [55625]="Lythara",
+			[22820]="Medallion", [52660]="Venom Draught", [30762]="Tawhoa's Test",
+			[61559]="Tasalio's Test", [7855]="Ngamahu's Test", [64768]="Goddess of Justice",
+			[61963]="Tribal Medicine", [7753]="Uhtred's Boon", [44745]="Vorana's Boon",
+			[57906]="Medved's Boon",
+		}
+		local function rewardKey(text)
+			return escapeGGGString(text):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+		end
+		local function importTree(hero)
+			-- Only edit the disposable import copy. The API response and the
+			-- snapshot used to detect subsequent changes stay intact.
+			local p, flags, choices = hero.passives, {}, {}
+			for _, nodes in pairs(p.specialisations) do
+				for _, id in ipairs(nodes) do assert(not rewardNodes[id]) end
+			end
+			for i = #p.hashes, 1, -1 do
+				local id = p.hashes[i]
+				local info = rewardNodes[id]
+				if info then
+					assert(not flags[info])
+					local override = p.skill_overrides[tostring(id)]
+					if override then
+						assert(type(override) == "table" and override.isFree == true and type(override.id) == "string"
+							and override.id:match("^QuestFlagRewardPassive[%w_]+$"))
+						if type(override.stats) == "table" then
+							choices[info] = rewardKey(table.concat(override.stats, " "))
+						end
+					end
+					flags[info] = true
+					p.skill_overrides[tostring(id)] = nil
+					t_remove(p.hashes, i)
+				end
+			end
+			for key in pairs(p.skill_overrides) do assert(not rewardNodes[tonumber(key)]) end
 			self:ImportPassiveTreeAndJewels(hero)
+			local b, config = self.build, self.build.configTab
+			local act = tonumber(tostring(b.Act):match("^Act (%d+)$"))
+			if act and act >= 1 and act <= 6 and hero.level < b.acts[b.maxActs].level then
+				config.input.resistancePenalty = -10 * (act - 1)
+			elseif not next(flags) then
+				return false
+			end
+			-- Reuse the native switches populated from quest_stats. Neither
+			-- duplicate an existing reward nor apply arbitrary text as a mod.
+			local spirit = {["King In The Mists"]=true, Ignagduk=true, Lythara=true}
+			local exactSpirit = flags["King In The Mists"] or flags.Ignagduk or flags.Lythara
+			for _, quest in ipairs(data.questRewards) do
+				local info = quest.Info
+				if quest.useConfig and (flags[info] or (exactSpirit and spirit[info])) then
+					local key = "quest" .. quest.Description .. quest.Area .. info
+					if quest.Stat then
+						config.input[key] = flags[info] == true
+					elseif quest.Options and choices[info] then
+						for _, option in ipairs(quest.Options) do
+							if rewardKey(option) == choices[info] then
+								config.input[key] = option
+								break
+							end
+						end
+					end
+					if config.input[key] and config.input[key] ~= "None" then flags[info] = nil end
+				end
+			end
+			config:BuildModList()
+			config:UpdateControls()
+			config.modFlag, b.buildFlag = true, true
+			return next(flags) ~= nil
+		end
+
+		local function importEditor(hero)
+			local checkRewards = importTree(hero)
 			self:ImportItemsAndSkills(hero)
 			mergeGrants(hero)
 			self.lastCharacterHash = common.sha1(hero.name)
@@ -126,6 +201,7 @@
 			self.build.calcsTab:BuildOutput(true)
 			self.build:RefreshStatList()
 			watchEdits()
+			return checkRewards
 		end
 
 		-- A recent, automatic level event is a lower bound, never a source
@@ -191,12 +267,13 @@
 			end
 			local detail = s_format("lvl %d at %s", hero.level, os.date("%H:%M:%S"))
 			if applied and tableDeepEquals(applied, hero) and tableDeepEquals(hero, applied) then
-				self.charImportStatus = "Editor current, " .. detail
+				self.charImportStatus = "Editor current, " .. detail .. rewardNote
 				return
 			end
 			local ok, backup = pcall(b.SaveDB, b, "code")
 			if not ok or not backup then return pause("Cannot back up build. Editor sync off.") end
-			if not pcall(importEditor, copyTable(hero)) then
+			local imported, checkRewards = pcall(importEditor, copyTable(hero))
+			if not imported then
 				stop()
 				main:SetMode("BUILD", b.dbFileName or false, b.buildName, backup)
 				main:OpenMessagePopup("Editor sync stopped", "Import failed. Reloading the previous build from memory.")
@@ -205,7 +282,8 @@
 			row.char.level = hero.level
 			if row.detail then row.detail = row.detail:gsub("lvl %d+", "lvl " .. hero.level, 1) end
 			applied = hero
-			self.charImportStatus = "Editor updated, " .. detail
+			rewardNote = checkRewards and ". Check Quest Rewards." or ""
+			self.charImportStatus = "Editor updated, " .. detail .. rewardNote
 		end
 
 		editor.changeFunc = function(enabled)

@@ -25,12 +25,12 @@ from .tracking import Tracker
 from .calculator import calculate, _prepare
 from .audit import audit
 from .mechanics import inspect_mechanics
-from .market import build_summary, market_report, quotes
+from .market import DEFAULT_LEAGUE, build_summary, market_report, quotes
 from .market_sync import MarketUpdates
 from .leveling import passive_route
 from .planner import plan_build
 from .meta_sync import MetaUpdates
-from .adaptive import adaptive_plan
+from .adaptive import adaptive_plan, skill_goals
 from .campaign_plans import campaign_plans
 from .leveling_examples import examples
 from .leveling_guides import active_links, gem_catalogue, leveling_guides
@@ -39,6 +39,10 @@ from .optimizer import optimize
 from .gear_search import gear_search
 from .trade_search import trade_search
 from .trade_advice import trade_advice
+from .build_upgrades import build_upgrades
+from .gear_plan import gear_plan
+from .farming import WAYSTONE_LINES, WAYSTONE_TIER, atlas_paths
+from .endgame import endgame
 from .theorycraft import compare_supports
 from .pob_trader import trader_action
 from .mechanic_review import mechanic_review
@@ -55,6 +59,7 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/atlas.svg": ("atlas.svg", "image/svg+xml"),
           "/language.js": ("language.js", "text/javascript"),
           "/companion.js": ("companion.js", "text/javascript"),
+          "/waystones.js": ("waystones.js", "text/javascript"),
           "/companion.css": ("companion.css", "text/css"),
           "/coverage.js": ("coverage.js", "text/javascript"),
           "/coverage.css": ("coverage.css", "text/css"),
@@ -63,7 +68,9 @@ ENGINE = threading.BoundedSemaphore(1)
 # The automatic tree preview can take several seconds per encounter. Its
 # isolated PoB subprocess must not block a new import or an interactive edit.
 PREVIEW = threading.BoundedSemaphore(1)
-for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop","leveling","planner"):
+UPGRADES = threading.BoundedSemaphore(1)
+SHOPPING = threading.BoundedSemaphore(1)
+for section in ("mechanics", "market", "optimizer", "history", "sets", "mybuild", "pob-sync","account","desktop","leveling","planner","advisor","gear-plan","endgame","atlas-tree"):
     for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
         filename = f"{section}.{extension}"
         STATIC["/" + filename] = (filename, mime)
@@ -132,7 +139,9 @@ def overview(db):
                        "spirit": effect.get("spiritReservationFlat", 0)})
     return {"apiVersion": 9, "snapshots": snapshots, "guide": guide, "rewards": rewards(db, sid),
             "campaignPlans": campaign_plans(db, sid),
-            "exampleClasses": list(examples()),
+            "advisor": {"version": 7, "shopping": 3, "paths": atlas_paths(db, sid), "league": DEFAULT_LEAGUE,
+                        "patterns": WAYSTONE_LINES, "waystoneTier": WAYSTONE_TIER, "endgame": 1},
+            "exampleClasses": list(examples()), "skillGoals": skill_goals(db, sid),
             "skills": skills, "repo": REPO,"pobDesktop":bool(pob_desktop()),
             "leveling": leveling_guides(db, sid), "art": game_art.catalogue()}
 
@@ -162,6 +171,8 @@ def query(db, route, params, *, in_english=False, price_folder=None):
         return snapshot(db, int(params["sid"]) if "sid" in params else None)
     if route == "/api/overview":
         return overview(db)
+    if route == "/api/endgame":
+        return endgame(db, latest(db, CURRENT.game)["sid"])
     if route == "/api/budget":
         level = int(params["level"])
         claimed = params.get("claimed", "").split(",") if params.get("claimed") else []
@@ -222,9 +233,13 @@ def query(db, route, params, *, in_english=False, price_folder=None):
 
 
 class LocalServer(ThreadingHTTPServer):
+    # WebView2 opens parallel connections for the UI scripts and styles.
+    # A five-connection listen queue can drop assets during a busy startup.
+    request_queue_size = 64
     meta = None
     prices = None
     trade_progress = None  # ENGINE allows one active calculation. Store no character or listing data.
+    shopping_progress = None
 
     def enable_meta(self, profile):
         self.prices = MarketUpdates(profile)
@@ -336,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers["Content-Length"])
             # A route can include two independent PoB exports, escaped as JSON.
-            limit = 6 if self.path in ("/api/passive-route", "/api/plan", "/api/ascendancy-plan") else 3
+            limit = 6 if self.path in ("/api/passive-route", "/api/plan", "/api/ascendancy-plan", "/api/gear-plan") else 3
             if not 0 < length <= limit * 1024 * 1024:
                 return self.as_json({"error":f"Превышен лимит запроса {limit} МиБ."}, 413)
             self.connection.settimeout(15)
@@ -420,14 +435,31 @@ class Handler(BaseHTTPRequestHandler):
                 # must remain available while PoB is evaluating a batch.
                 result = gear_search(payload, ENGINE)
             elif self.path in ("/api/calculate", "/api/optimize", "/api/trade-search", "/api/trade-advice",
-                               "/api/plan", "/api/ascendancy-plan", "/api/compare-supports"):
-                worker = PREVIEW if self.path == "/api/plan" and "roles" in payload else ENGINE
+                               "/api/plan", "/api/ascendancy-plan", "/api/compare-supports", "/api/build-upgrades",
+                               "/api/gear-plan"):
+                worker = {"/api/plan": PREVIEW, "/api/build-upgrades": UPGRADES,
+                          "/api/gear-plan": SHOPPING}.get(self.path, ENGINE)
                 if not worker.acquire(blocking=False):
                     return self.as_json({"error":"PoB уже выполняет расчёт. Повтори через несколько секунд."}, 429)
                 try:
                     if self.path in ("/api/plan", "/api/ascendancy-plan"):
                         with closing(connect(readonly=True)) as db:
                             result = plan_build(db, payload, ascendancy=self.path == "/api/ascendancy-plan")
+                    elif self.path == "/api/build-upgrades":
+                        with closing(connect(readonly=True)) as db:
+                            result = build_upgrades(db, payload)
+                    elif self.path == "/api/gear-plan":
+                        run_id = payload.pop("runId", None)
+                        if run_id is not None and not re.fullmatch(r"[a-f0-9]{32}", run_id):
+                            raise TypeError
+
+                        def publish_shopping(stage, count=0):
+                            self.server.shopping_progress = (run_id, {"stage": stage, "count": count})
+
+                        with closing(connect(readonly=True)) as db:
+                            use_trader = payload.get("source", "auto") == "auto"
+                            result = gear_plan(db, payload, trader=pob_desktop() if use_trader else None,
+                                               progress=publish_shopping if run_id else None)
                     elif self.path == "/api/compare-supports":
                         with closing(connect(readonly=True)) as db:
                             result = compare_supports(db, latest(db, CURRENT.game)["sid"], payload)
@@ -491,6 +523,8 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     if self.path == "/api/trade-advice":
                         self.server.trade_progress = None
+                    if self.path == "/api/gear-plan":
+                        self.server.shopping_progress = None
                     worker.release()
             else:
                 return self.as_json({"error":"Маршрут не найден."}, 404)
@@ -551,8 +585,8 @@ class Handler(BaseHTTPRequestHandler):
         if not url.path.startswith("/api/"):
             return self.send_error(404)
         try:
-            if url.path == "/api/trade-progress":
-                current = self.server.trade_progress
+            if url.path in ("/api/trade-progress", "/api/gear-plan-progress"):
+                current = self.server.shopping_progress if url.path == "/api/gear-plan-progress" else self.server.trade_progress
                 run_id = parse_qs(url.query, max_num_fields=1).get("runId", [None])[0]
                 return self.as_json(current[1] if current and current[0] == run_id else {})
             if url.path == "/api/market-sync" and self.server.prices is not None:
@@ -614,7 +648,10 @@ if __name__ == "__main__":
             if not (args.open or args.reuse):
                 raise
             existing = existing_app(port)
-            if existing.get("apiVersion") == 9 and existing.get("leveling"):
+            if (existing.get("apiVersion") == 9 and existing.get("leveling") and existing.get("skillGoals")
+                    and isinstance(existing.get("advisor"), dict) and existing["advisor"].get("shopping") == 3
+                    and existing["advisor"].get("version") == 7
+                    and existing["advisor"].get("endgame")):
                 if args.open:
                     webbrowser.open(address)
                 print(address, flush=True)

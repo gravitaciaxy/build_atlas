@@ -16,6 +16,8 @@ SNAPSHOT_SHA256 = "7f0ac011f2c8f9821232db41aff1af4b6a083ef97d2f56c5076184bb394de
 EDITOR_SHA256 = "eaeddaba3e1554ae1a31e6a97b541eb143a908b070af938f68a366f9ea45f51c"
 # Before the per-character level lookup only the last party event was read.
 LAST_EVENT_SHA256 = "a804dd2d7e62da03a21ab81d252ddd2150bbb42cbaf1d193327732499e7ec182"
+# Before the editor read free quest passives it relied on quest_stats alone.
+QUEST_STATS_ONLY_SHA256 = "cb1a1a97f8075488478ce698a2d6aa5eb0d1a755d4b36153911f056c56a5f346"
 ANCHOR = b"\t-- Build import/export\n"
 BACKUP = "ImportTab.lua.before-auto-refresh-0.26.0.bak"
 
@@ -91,12 +93,12 @@ def configure(root, action):
     original = _read(backup)
     updated = patched(original)
     installed = _hash(current)
-    if installed in (SNAPSHOT_SHA256, EDITOR_SHA256, LAST_EVENT_SHA256):
+    if installed in (SNAPSHOT_SHA256, EDITOR_SHA256, LAST_EVENT_SHA256, QUEST_STATS_ONLY_SHA256):
         if action == "install":
             _replace(tab, current, updated)
             return "Updated. Restart PoB 2 and select Sync editor in Character Import."
         if action == "status":
-            if installed in (EDITOR_SHA256, LAST_EVENT_SHA256):
+            if installed in (EDITOR_SHA256, LAST_EVENT_SHA256, QUEST_STATS_ONLY_SHA256):
                 return "An earlier Sync editor is installed. Run pob-refresh.cmd to update."
             return "Snapshot-only auto-refresh is installed. Run pob-refresh.cmd to add Sync editor."
     elif updated != current:

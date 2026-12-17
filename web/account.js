@@ -14,6 +14,41 @@
   const active=()=>state.busy||state.auto
   window.characterSyncActive=active
   window.characterImportBusy=()=>state.busy
+  // Keep failed imports visible where a player is about to shop, even
+  // when the character settings are collapsed or another poll starts.
+  window.gearImportIssue=()=>state.issue||''
+  window.refreshGearImport=()=>{
+    const src=state.source
+    if(src&&['last','local','account'].includes(src.mode)&&!window.optimizerBusy?.())
+      return load(src.mode,src.name,{force:true})
+  }
+  // An explicit shopping search can arrive between two normal sync ticks.
+  // Compare the local digest now. No account requests, clipboard or UI actions.
+  window.checkGearImport=async()=>{
+    const src=state.source
+    if(!['last','local'].includes(src?.mode))return !state.issue&&window.checkGearProgress()
+    // Let an existing background poll finish before reading its digest.
+    if(state.busy){
+      await new Promise(resolve=>{
+        const done=()=>{
+          clearTimeout(timer)
+          window.removeEventListener('gearimportchange',check)
+          resolve()
+        }
+        const check=()=>{if(!state.busy)done()}
+        const timer=setTimeout(done,60000)
+        window.addEventListener('gearimportchange',check)
+      })
+    }
+    if(state.busy||window.personalDirty()||state.source?.mode!==src.mode||state.source.name!==src.name)return false
+    const ok=await window.pollPersonalSource(
+      ()=>state.source?.mode===src.mode&&state.source.name===src.name&&load(src.mode,src.name,{poll:true,gear:true}),()=>false)
+    return !!ok&&state.source?.mode===src.mode&&state.source.name===src.name&&!state.issue&&window.checkGearProgress()
+  }
+  function gearIssue(issue=''){
+    state.issue=issue
+    window.dispatchEvent(new Event('gearimportchange'))
+  }
   function notifyFileSync(){
     window.dispatchEvent(new Event(active()?'charactersyncactive':'charactersyncidle'))
   }
@@ -52,7 +87,7 @@
     state.generation++
     state.busy=false
     clearTimeout(timer)
-    if(clear)state.source=null
+    if(clear){state.source=null;gearIssue()}
     message(clear?'':state.source?.mode==='last'?
       'Build Atlas больше не проверяет файл. Чтобы остановить запросы к игре, сними галочку Auto-refresh в PoB.':
       'Автообновление выключено. Текущий билд сохранён локально.')
@@ -76,6 +111,7 @@
     state.busy=false
     const src=link?.source
     state.source=src||null
+    gearIssue()
     state.nick=src?.mode==='local'?src.name:''
     if(el('charName'))el('charName').value=state.nick
     state.auto=!!(link?.auto&&src?.name&&['local','last','account'].includes(src.mode))
@@ -251,8 +287,8 @@
       ? 'Проверь бой и оценочный штраф сопротивлений перед сравнением.' : w)
     return {...row,build,mainGroup:index,skill:undefined,warnings}
   }
-  async function load(mode,name,{poll=false,index=null,file=null}={}){
-    if(state.busy||!visible())return
+  async function load(mode,name,{poll=false,index=null,file=null,force=false,gear=false}={}){
+    if(state.busy||!visible()&&!gear)return
     if(window.personalDirty())return message('Сначала заверши расчёт или очисти ручной ввод.','warn')
     if(mode!=='json'&&mode!=='last'&&!name)return message('Укажи имя персонажа.','warn')
     const old=state.source
@@ -266,8 +302,9 @@
     const token=++state.generation
     const active=()=>state.generation===token
     const valid=()=>active()&&!window.personalDirty()
-    const previous=same?old.digest||'':''
+    const previous=same&&!force?old.digest||'':''
     state.busy=true
+    window.dispatchEvent(new Event('gearimportchange'))
     clearTimeout(timer)
     if(!poll){
       message(index!==null?'Меняю основное умение…':mode==='local'?'Проверяю локальные XML…':'Загружаю персонажа…')
@@ -292,7 +329,10 @@
       // While PoB rewrites a file the only remaining match can be an
       // unrelated XML named after the character. Never silently lose identity.
       if(same&&mode==='local'&&old.match==='hash'&&row.match!=='hash'){
-        if(poll)return message('Ник в XML больше не подтверждён. Совпало только имя файла. Сохранён прежний билд. Повторю проверку.','warn')
+        if(poll){
+          gearIssue('Ник в XML больше не подтверждён.')
+          return message('Ник в XML больше не подтверждён. Совпало только имя файла. Сохранён прежний билд. Повторю проверку.','warn')
+        }
         if(!window.confirm('Ник в XML больше не подтверждён. Заменить билд по одному имени файла?'))return
       }
       if(same&&index===null&&(mode==='last'||mode==='account')&&row.build){
@@ -300,7 +340,10 @@
         // calculator or a planned level from a saved XML is not a snapshot.
         const previousLevel=window.personalExport().sourceLevel
         if(Number.isInteger(row.level)&&row.level<previousLevel){
-          if(poll)return message('В новом ответе уровень ниже предыдущего. Сохранён прежний билд. Повторю проверку.','warn')
+          if(poll){
+            gearIssue('В новом ответе уровень ниже предыдущего.')
+            return message('В новом ответе уровень ниже предыдущего. Сохранён прежний билд. Повторю проверку.','warn')
+          }
           if(!window.confirm('В новом ответе уровень ниже предыдущего. Заменить сохранённый билд?'))return
         }
       }
@@ -310,6 +353,7 @@
         row.build=window.personalSourceBuild()
       if(!row.build){
         if(!previous||previous!==row.digest)throw new Error('Нет данных для импорта.')
+        gearIssue()
         if(mode==='local'&&(old.file!==row.file||old.matches!==row.matches)){
           Object.assign(old,{file:row.file,matches:row.matches})
           redraw=true
@@ -323,9 +367,9 @@
           window.savePersonalBuild()
         }
         if(mode==='last'&&window.campaignProfile()?.level>window.personalExport().sourceLevel)
-          return message('В Client.txt уровень выше, чем в последнем ответе PoB. Для обновления дерева и вещей нажми Sync в PoB или дождись следующего автообновления.','warn')
-        message((mode==='last'?'Файл PoB проверен в ':'Проверено в ')+time()+'. Изменений нет.','ok')
-        return
+          message('В Client.txt уровень выше, чем в последнем ответе PoB. Для обновления дерева и вещей нажми Sync в PoB или дождись следующего автообновления.','warn')
+        else message((mode==='last'?'Файл PoB проверен в ':'Проверено в ')+time()+'. Изменений нет.','ok')
+        return true
       }
       if((mode==='account'||mode==='last')&&same&&index===null){
         const selected=old.groups?.find(g=>g.index===old.mainGroup)
@@ -346,6 +390,7 @@
       const auto=(same||index!==null)?state.auto:['last','local'].includes(mode)
       const commit=()=>{
         state.source={...source,mode,name,updated:time()}
+        if(index===null)gearIssue()
         state.auto=auto
         redraw=true
       }
@@ -357,8 +402,10 @@
         throw new Error('Импорт не применён. Проверь экспорт и сообщения PoB.')
       }
       message('Билд пересчитан в '+state.source.updated+'.','ok')
+      return true
     }catch(error){
       if(!active())return
+      if(old&&index===null&&(same||poll||mode==='last'&&old.mode==='last'&&!name))gearIssue(error.message)
       if(poll&&mode==='account'){
         state.auto=false
         redraw=true
@@ -369,6 +416,7 @@
     }finally{
       if(token===state.generation){
         state.busy=false
+        window.dispatchEvent(new Event('gearimportchange'))
         if(!active()||window.personalDirty())message('Импорт приостановлен. Предыдущий билд сохранён.','warn')
         if(state.auto)state.due=Date.now()+(state.source.mode==='account'?accountDelay:localDelay)
         if(redraw)update()

@@ -104,7 +104,7 @@ def populate(app, graph):
     for name in ("art/display.json", "art/passives.json", "art/sources.json",
                  "campaign.json", "hubs.json", "signals.json", "routes12.json", "routes36.json",
                  "example.xml", "example-sets.json", "pob-trader.lua", "market/guides.json", "market/meta.json", "passive_meta.json",
-                 "wiki-drops-1.0.json"):
+                 "wiki-drops-1.0.json", "atlas-layout-1.0.json"):
         copy(ROOT / "data" / name, "data/" + name)
     batches = list((ROOT / "data/market").glob("????-??-??T??????-*.json.gz"))
     if not batches:

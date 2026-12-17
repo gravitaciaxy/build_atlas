@@ -3,6 +3,14 @@ import json
 from xml.etree import ElementTree as ET
 
 
+def mana_shortfall(stats):
+    """Estimated mana per second still needed while using the selected skill."""
+    # PoB CalcOffence already includes ManaOnHitRate in ManaLeechGainRate.
+    # The latter can be absent on skills using the average damage display.
+    gains = stats.get("ManaLeechGainRate", stats.get("ManaOnHitRate", 0))
+    return max(0, stats.get("ManaCostPerSecond", 0) - stats.get("ManaRegen", 0) - gains)
+
+
 def encode(options):
     """Only numeric counts and known switches cross the worker boundary."""
     if isinstance(options, dict):

@@ -1,6 +1,5 @@
 """Verify ordered passive routes in one isolated PoB process at a fixed level."""
 
-from copy import deepcopy
 import json
 import subprocess
 from xml.etree import ElementTree as ET
@@ -20,8 +19,8 @@ _UNAVAILABLE = "Узел недоступен в текущем дереве. О
 _CHANGED = "Состав или связность дерева изменились сверх заданного шага."
 
 
-def _validate(plans, ascendancy):
-    if not isinstance(plans, list) or not 1 <= len(plans) <= 12:
+def _validate(plans, ascendancy, *, forecast=False):
+    if not isinstance(plans, list) or not 1 <= len(plans) <= (114 if forecast else 12):
         raise ValueError(_INVALID)
     routes, names = [], []
     for plan in plans:
@@ -32,7 +31,7 @@ def _validate(plans, ascendancy):
                 raise ValueError(_INVALID)
             names.append(plan["ascendancy"])
             plan = [{"op": "add", "id": node} for node in plan["path"]]
-        if not isinstance(plan, list) or not 1 <= len(plan) <= 9:
+        if not isinstance(plan, list) or not 1 <= len(plan) <= (21 if forecast else 9):
             raise ValueError(_INVALID)
         for move in plan:
             if (not isinstance(move, dict) or move.keys() - {"op", "id", "attr"}
@@ -43,10 +42,22 @@ def _validate(plans, ascendancy):
                 raise ValueError(_INVALID)
         ops = [move["op"] for move in plan]
         if not ascendancy and (ops.count("refund") > 1 or ops.count("attribute") > 1
-                               or ops.count("add") - ops.count("refund") > 6):
+                               or ops.count("add") - ops.count("refund") > (18 if forecast else 6)):
             raise ValueError(_INVALID)
         routes.append(plan)
+    if forecast:
+        # Milestones share the same ordered prefixes. Bound the work AFTER
+        # packing, before launching the isolated worker.
+        if len({_route_key(route) for route in routes}) != len(routes):
+            raise ValueError(_INVALID)
+        unique = _pack(routes, names)[0]["routes"]
+        if len(unique) > 6 or sum(map(len, unique)) > 114:
+            raise ValueError(_INVALID)
     return routes, names
+
+
+def _route_key(route):
+    return tuple((move["op"], move["id"], move.get("attr")) for move in route)
 
 
 def _pack(routes, names):
@@ -58,7 +69,7 @@ def _pack(routes, names):
     sources, prefixes = [None] * len(routes), {}
     for i in sorted(range(len(routes)), key=lambda index: -len(routes[index])):
         name = names[i] if names else ""
-        key = tuple((move["op"], move["id"], move.get("attr")) for move in routes[i])
+        key = _route_key(routes[i])
         if (name, key) not in prefixes:
             for n in range(1, len(key) + 1):
                 prefixes[name, key[:n]] = len(job["routes"])
@@ -89,8 +100,9 @@ def _batch(xml, routes, names):
                 or any("error" in step for step in row[:-1])
                 or len(row) < len(route) and "error" not in row[-1]):
             raise RuntimeError(_INCOMPLETE)
-    # Snapshot verification consumes the internal PoB operands.
-    rows = [deepcopy(data["results"][source][:len(route)]) for source, route in zip(sources, routes, strict=True)]
+    # Keep identical steps shared. _evaluate checks each PoB snapshot once,
+    # then checks each transition against the corresponding requested move.
+    rows = [data["results"][source][:len(route)] for source, route in zip(sources, routes, strict=True)]
     return data["base"], rows
 
 
@@ -158,8 +170,8 @@ def _rejected(reasons, step, warnings):
     return dict(ok=False, reasons=reasons, failedStep=step, warnings=warnings, stats={}, delta={}, steps=[])
 
 
-def _evaluate(build, plans, focus, ascendancy, *, role=None):
-    routes, names = _validate(plans, ascendancy)
+def _evaluate(build, plans, focus, ascendancy, *, role=None, forecast=False):
+    routes, names = _validate(plans, ascendancy, forecast=forecast)
     root = ET.fromstring(_prepare(build))
     character = root.find("Build")
     character.set("characterLevelAutoMode", "false")
@@ -182,6 +194,7 @@ def _evaluate(build, plans, focus, ascendancy, *, role=None):
                 for k in ("warnings", "unsupported", "items")} if role else None
     initial = _check(base, base, objective, utility, raw_base)
     candidates = []
+    checked = {}
     for i, (route, row) in enumerate(zip(routes, rows, strict=True)):
         if initial:
             candidates.append(_rejected(initial, 0, base["warnings"]))
@@ -194,7 +207,11 @@ def _evaluate(build, plans, focus, ascendancy, *, role=None):
             if "error" in current:
                 candidates.append(_rejected([_UNAVAILABLE], j + 1, []))
                 break
-            issues = _check(current, base, objective, utility, raw_base)
+            # _check consumes the private PoB operands. rows keeps all
+            # snapshots alive here, including the shared route prefixes.
+            if id(current) not in checked:
+                checked[id(current)] = _check(current, base, objective, utility, raw_base)
+            issues = checked[id(current)].copy()
             if current["ascendancy"] != expected_asc or (base["ascendancy"] and base["ascendancy"] != expected_asc):
                 issues.append("Изменилась группа умения или класс.")
             issues.extend(_tree_issues(previous, current["passives"], route[j], ascendancy, maximum))
@@ -217,6 +234,11 @@ def _evaluate(build, plans, focus, ascendancy, *, role=None):
 def evaluate_routes(build: str, plans: list, focus: str, *, role=None) -> dict:
     """Evaluate up to twelve sequences of adds, one refund and one attribute change."""
     return _evaluate(build, plans, focus, False, role=role)
+
+
+def evaluate_forecast(build: str, plans: list, focus: str, *, role=None) -> dict:
+    """Verify up to six longer routes, retaining independently valid prefixes."""
+    return _evaluate(build, plans, focus, False, role=role, forecast=True)
 
 
 def evaluate_ascendancies(build: str, plans: list, focus: str, *, role=None) -> dict:

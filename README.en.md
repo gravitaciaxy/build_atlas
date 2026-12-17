@@ -6,11 +6,11 @@
 
 Build Atlas helps you plan your next level, compare gear and track campaign progress in Path of Exile 2. Import your character from Path of Building 2 (PoB 2) or start with an example for your class. Calculations run on your computer.
 
-[Version 0.5.0](https://github.com/gravitaciaxy/build_atlas/releases/tag/v0.5.0) includes campaign routes for all 10 classes, 67 public builds to compare and 11 snapshots of game data. Open an item, skill or passive in the knowledge graph to trace its connections, check the source and see what changed between versions.
+[Version 0.8.6](https://github.com/gravitaciaxy/build_atlas/releases/tag/v0.8.6) includes campaign routes for all 10 classes, public builds to compare and 11 snapshots of game data. Open an item, skill or passive in the knowledge graph to trace its connections, check the source and see what changed between versions.
 
 [Leveling plan](#getting-started) · [Gear upgrades](#economy-calculations-and-optimization) · [Overlay](#campaign-overlay) · [Interactive map](#interactive-map) · [Run from source](#run-in-a-browser-from-source)
 
-**New in 0.5.0** · Open **My build**, find the suggested supports for your current stage and select **Compare supports in PoB**. Each trial adds one support to the original links and compares single-target damage and mana cost against a normal enemy and a boss. Check for a free socket in game. See the [simulation results and review](docs/review/README.md) and [source catalogue](docs/review/sources.md) in Russian.
+**New in 0.8.6** · Open **My build → Shopping plan**, set one budget and search for a set. Build Atlas tests items together in PoB and rechecks each listing before showing a purchase link. Ring, amulet and belt searches now account for bases with no attribute requirements.
 
 ## Windows x64 app
 
@@ -55,12 +55,41 @@ Once connected, select **Refresh character** to switch sources or check [auto-re
 
 Open **My Build → Combat conditions** to see Rage, charges and their sources. Game imports default to damage after ramp-up. XML files and PoB codes keep their exported settings. Change the scenario to recalculate DPS and use it in equipment and passive comparisons. Your original PoB file stays unchanged.
 
+### Dynamic build
+
+The shopping plan checks your local PoB import and compares whole sets of listed items within a shared budget. **Maps** and **Atlas** update with your character.
+
+After your first import, **My build** reopens the saved character. Advice refreshes with the next import. Resistance gaps and a short passive route are available while PoB runs.
+
+- **What to upgrade now** shows the best slot and estimated gain. Open **All upgrades** for rare item modifiers, PoB comparisons and trade links. Each trial changes one slot. Check prices and availability on the trade site. Enable Trader in Min-max to see live listings with prices.
+- **Next point** shows where to start. Open **Tree route** and switch between stages of five points. Damage and defences are compared with the current character at a fixed level.
+- **Maps and farming** suggests a map, league mechanics, a useful modifier and a risk for your character. Open **Choose a map and check mods** to paste a Waystone in English or Russian, view Atlas paths and check market prices. **Other farming goals** lists maps and bosses for specific uniques. If your target PoB includes a missing unique with a verified boss source, the build panel shows its source automatically. Check access, unknown modifiers and roll values in game.
+
+### Shopping plan
+
+Check your skill, gear and resistances in **My Build → Shopping plan**. Open **Resistance breakdown** to see the elemental penalty, quest rewards and shortfall for each element below its cap. With a local PoB import linked, Build Atlas checks the snapshot before a live search and before displaying a set. When game tracking is enabled, it also checks your level and encounter settings. If you have changed your gear, repeat the search with your remaining budget. **Trade links** searches individual slots without Trader. Each separate search uses the whole budget as a price ceiling for a single item.
+
+Expand **Attribute limits by slot** to see how much Strength, Dexterity and Intelligence you retain without each old weapon or armour piece. Ring, amulet and belt bases have no attribute requirements. Searches for these slots limit the required level and account for bonuses needed by other gear. Test the actual items together in PoB before buying.
+
+Reopening the same character restores saved filters. After a build change, **Previous trade links** keeps the old searches visible until you refresh them or edit the budget or slots. Generate new links after upgrading from an earlier version.
+
+If PoB reports too many skill groups, expand **Groups counted by PoB** and compare the list with the Skills tab, including alternate weapon sets. Support gems and the default weapon attack do not occupy separate slots. PoB skips the *Purifies on Killing Blow* implicit on swords, so the comparison remains provisional.
+
+Enter a total budget such as **10 ex** and click **Find a set**. All equipment is selected by default. **Auto** weighs damage, defences, resistances, speed and other gains against price and the number of swaps. Every goal preserves the checked PoB stats. Expand the comparison to see each value before and after the swaps. **Elemental caps** favours the least expensive tested set with the same resistance coverage. **Select slots** lets you keep specific items or limit the number of replacements.
+
+- **Find listings** needs an active desktop PoB Trader extension. Keep PoB visible until the check finishes. Each purchase link matches one listing by ID, seller, price and currency at the time of the check. If Trader stops responding, the app explains how to reconnect. For flask and charm searches with an older extension, click **Update Trader** and restart PoB.
+- **Filters only** models item properties. The search limits add up to your budget. Prices and availability remain unknown.
+- **My offers** compares up to 40 pasted English item descriptions and prices in the selected currency. A stash item can cost zero.
+
+The trade site's Sum ranks an item within one search. PoB recalculates the entire set together, reopens the export and checks the order of changes. If no safe sequence was confirmed, collect the whole set first. Review current listings and refresh your import after equipping upgrades. To refresh the plan automatically, select **Repeat the search at startup and when my character updates** before running the first search. Large searches test a shortlist, so better offers or combinations may exist.
+
 ### Reading your plan
 
 1. **Now** marks your stage based on the latest import. Select a later stage to preview its requirements. Your character stays at the same level.
 2. **Next step** suggests one action. Expand the gem links to see requirements. A check mark means that support is enabled in this group in the active PoB skill set. Check sockets and compatibility separately.
-3. **Passives** can identify a clearing skill and a boss skill from your active links and guides. When it finds a pair, Build Atlas automatically compares up to 12 paths from your current tree in PoB and shows each skill’s damage change at each step. Ascendancy and single-point checks are available separately. A short path based on passive descriptions is available while PoB runs.
-4. **Change goal** lets you choose a guide tree for your class or load a target PoB XML file or code. With a guide, early stages follow your current gem’s progression and the final stage shows the author’s target. With your own export, Build Atlas compares active sets and trees, matching items by name in each slot. It remembers your goal for that character, except in examples.
+3. **Passives** compares up to six routes and their initial segments in PoB. The default forecast covers 15 future points. Set 2 to 6 points per stage to adjust the horizon. For a clear and boss pair, each step shows both damage changes. Ascendancy and single-point checks are available separately.
+4. Go to **Change goal → Choose a skill** and search for an active gem such as Flicker Strike. You can set a goal before getting the gem and see which requirements you still need to meet. Build Atlas remembers your goal for that character, except in examples.
+   You can also choose a guide tree for your class or load a target PoB XML file or code. With a guide, early stages follow your current gem’s progression and the final stage shows the author’s target. With your own export, Build Atlas compares active sets and trees, matching items by name in each slot.
 
 The [leveling guide](docs/leveling.md) lists sample characters, recommendation sources and the scope of pre-release testing.
 
@@ -84,7 +113,7 @@ Select **Latest PoB import** once in Build Atlas. You can keep playing without s
 
 While the tab is visible, **Latest PoB import** and **Find in PoB** check local files every 10 seconds, whichever section you’re viewing. **Link PoB XML** checks the selected file every 3 seconds. **Forget build** removes the local copy and stops checks in Build Atlas. To stop PoB’s own requests, clear the checkbox in PoB.
 
-**Level and location.** After **Latest PoB import**, Build Atlas looks for this character’s level-ups in `Client.txt`. A save found by character name works the same way if the name hash matches. The top of the plan shows the latest area and up to five recent level-ups. In the campaign, calculations use a normal enemy at the area’s level, or at your character’s level in town. The resistance penalty is estimated from the act. Open **Level and location** to switch back to PoB settings. The original file stays unchanged. See [how Build Atlas picks the data source](docs/pob-sync.md#уровень-и-локация).
+**Level and location.** After **Latest PoB import**, Build Atlas looks for this character’s level-ups in `Client.txt`. A save found by character name works the same way if the name hash matches. The top of the plan shows the latest area and up to five recent level-ups. In the campaign, calculations use a normal enemy at the area’s level, or at your character’s level in town. In story areas the act determines the estimated resistance penalty. Hideouts, maps and separate trials keep the encounter and penalty from PoB. Open **Level and location** to switch back to PoB settings. The original file stays unchanged. See [how Build Atlas picks the data source](docs/pob-sync.md#уровень-и-локация).
 
 ### Spending one passive point
 
@@ -97,6 +126,8 @@ The [Optimizer](http://127.0.0.1:8726/#optimizer) uses one build across three mo
 
 | Section | What to try |
 |---|---|
+| [Maps](http://127.0.0.1:8726/#maps) | Check a Waystone copied from the game. Update your character to reassess the same stone. Search for a boss, item or map and filter by **Risks for this build**. |
+| [Atlas](http://127.0.0.1:8726/#atlas) | Follow the numbered route or select a different node. **Mark as allocated** recalculates the next step. Marks stay on this device for your league. Check available points and map access in game. |
 | [Knowledge graph](http://127.0.0.1:8726/#graph) | Try **Check supports** for Arc, **Crafting** for Ruby Ring, **Atlas** or **Maps and bosses**. Each connection has parameters and a source. |
 | [Data coverage](http://127.0.0.1:8726/#coverage) | Expand checks with gaps, compare conflicting records and download all gaps as JSON. The self-check report shows when the checks ran and their results. |
 | [Versions](http://127.0.0.1:8726/#changes) | Choose two snapshots, click a count in the table and open a card. Search **Stat and connection history** by field, value or connection type. |
@@ -298,7 +329,7 @@ Run [`build-desktop.cmd`](build-desktop.cmd) on Windows x64 with Python 3.12, Tk
 The packager exports the visible graph versions to a fresh SQLite database and includes local price snapshots, the UI, examples and the calculation engine. It excludes the working `var` folder, logs and user profile. It checks the new archive before replacing the previous one.
 
 1. Bump `__version__` in [poegraph/__init__.py](poegraph/__init__.py), commit the changes and build the ZIP.
-2. In [GitHub Releases](https://github.com/gravitaciaxy/build_atlas/releases/new), tag that commit with the same version prefixed by `v`, for example `v0.5.0`.
+2. In [GitHub Releases](https://github.com/gravitaciaxy/build_atlas/releases/new), tag that commit with the same version prefixed by `v`, for example `v0.8.6`.
 3. Attach `dist/BuildAtlas-Windows-x64.zip` and `dist/BuildAtlas-Windows-x64.zip.sha256`. Publish the stable release as **Latest**. Users on older versions will see the update on their next check. The app skips drafts and prereleases.
 
 ## License

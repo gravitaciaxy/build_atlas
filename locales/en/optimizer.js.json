@@ -53,8 +53,6 @@
   ". Приоритет у выживаемости.": ". Prioritizing survivability.",
   "Авто · сопротивления стихиям закрыты. Приоритет у урона.": "Auto · elemental resistances capped. Prioritizing damage.",
   "Авто · приоритет у выживаемости.": "Auto · prioritizing survivability.",
-  "Сохраняю сопротивления стихиям и минимум 95% EHP.": "Keeping elemental resistances and at least 95% of EHP.",
-  "Сохраняю сопротивления стихиям и минимум 95% DPS.": "Keeping elemental resistances and at least 95% of DPS.",
   "Объявлений в бюджете ·": "Listings in budget ·",
   "· полных примерок ·": "· full simulations ·",
   "· лучших вариантов ·": "· top picks ·",
@@ -339,5 +337,8 @@
   "Вариантов дерева с исходным ·": "Tree configurations including the original ·",
   "Проверены все сочетания введённых вещей и выбранных вариантов дерева в бюджете.": "Checked all combinations of supplied items and selected trees within budget.",
   "Полный перебор сравнит каждый комплект с исходным деревом и выбранными вариантами пассивок. Расчёт может занять несколько часов.": "Full search compares every loadout with the original tree and the selected passive options. This can take hours.",
-  "Python сверяет ресурсы, защиту и урон по исходным значениям PoB. Для поддерживаемых связок проверяются конвертация, постепенный урон, Full DPS и расход ресурсов для EHP. Ниже видно, какие расчёты удалось повторить для этого билда.": "Python checks resources, defences and damage from PoB inputs. Supported setups include conversion, damage over time, Full DPS and resource loss for EHP. The results below show the calculations reproduced for this build."
+  "Python сверяет ресурсы, защиту и урон по исходным значениям PoB. Для поддерживаемых связок проверяются конвертация, постепенный урон, Full DPS и расход ресурсов для EHP. Ниже видно, какие расчёты удалось повторить для этого билда.": "Python checks resources, defences and damage from PoB inputs. Supported setups include conversion, damage over time, Full DPS and resource loss for EHP. The results below show the calculations reproduced for this build.",
+  "Сравни несколько замен сразу с общим бюджетом и проверкой сопротивлений.": "Compare several upgrades together with one budget and resistance checks.",
+  "Перенести бюджет в «План покупок» →": "Use this budget in Shopping plan →",
+  "Для каждого боя сохраняю DPS, EHP, сопротивления и остальные проверенные показатели PoB.": "Each encounter preserves DPS, EHP, resistances and the other checked PoB stats."
 }

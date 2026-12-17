@@ -1,4 +1,4 @@
-"""Use desktop Trader searches for rare items and check the winning listing IDs again."""
+"""Use desktop Trader searches and check the winning listing IDs again."""
 from copy import deepcopy
 from decimal import Decimal
 import math
@@ -6,7 +6,8 @@ import re
 from urllib.parse import quote
 
 from . import pob_trader
-from .calculator import _validate_item
+from .calculator import _item_text
+from .gear_slots import SUPPLIES, known
 from .market import _batch, _catalogue, _currency_rates
 from .optimizer import _cost
 from .trade_search import _trade_url
@@ -80,32 +81,51 @@ def _candidate(entry, slot, query, stamp, budget, currency, rates=None):
             equivalent = amount * rates[currency] / rates[denomination]
         if budget is not None and (equivalent is None or equivalent > _cost(budget)):
             return
-        text = _validate_item(entry.get("text"), slot)
+        if not known(slot):
+            return
+        text = _item_text(entry.get("text"))
     except ValueError:
         return
     lines = text.splitlines()
-    if len(lines) < 4 or lines[0].lower() != "rarity: rare" or not all(lines[1:3]):
+    if len(lines) < 4 or not all(lines[1:3]):
         return
+    if slot in SUPPLIES:
+        # Magic items have no rare name. Trader puts the whole type line,
+        # including affix names, on the second line of the clipboard text.
+        base = query.get("type")
+        if (lines[0].lower() != "rarity: magic" or not isinstance(base, str) or not base
+                or base not in lines[1] or not base.endswith((" Flask", " Charm"))
+                or query["filters"]["type_filters"]["filters"]["rarity"]["option"] != "magic"):
+            return
+        mods = lines[2:]
+    else:
+        if lines[0].lower() != "rarity: rare":
+            return
+        base, mods = lines[2], lines[3:]
     # Match the seller and weighted sum as in PoB's instant-buyout link,
     # further restricted to this base type, price and denomination.
     exact = deepcopy(query)
-    exact["type"] = lines[2]
+    exact["type"] = base
     trade = exact["filters"]["trade_filters"]["filters"]
     trade["account"] = {"input": seller}
     trade["price"] = dict(option=denomination, min=entry["amount"], max=entry["amount"])
     weight = entry.get("weight")
     if type(weight) in (int, float) and 0 < weight < 10**12:
         exact["stats"][0]["value"] = {"min": math.floor(weight) - 1, "max": math.ceil(weight) + 1}
-    item = dict(name=lines[1], base=lines[2], item=text, mods=lines[3:], slot=slot,
+    item = dict(name=lines[1], base=base, item=text, mods=mods, slot=slot,
                 cost=entry["amount"], currency=denomination, seller=seller, listing=key, fetched=stamp)
+    if type(weight) in (int, float) and 0 < weight < 10**12:
+        # This is the site's Sum for one specific search, never a build score.
+        item["tradeSum"] = weight
     if rates is not None:
         item["equivalent"] = float(equivalent) if equivalent is not None else None
     return item, exact
 
 
-def listings(exe, league, rows, report, budget, currency, *, rates=None, max_exalted=None):
-    searches = _searches(rows, report["slots"], currency if rates is None else None,
-                         budget if rates is None else max_exalted)
+def listings(exe, league, rows, report, budget, currency, *, rates=None, max_exalted=None, searches=None):
+    if searches is None:
+        searches = _searches(rows, report["slots"], currency if rates is None else None,
+                             budget if rates is None else max_exalted)
     if not searches:
         raise pob_trader.TraderUnavailable("noSlots")
     batches = pob_trader.request(exe, league, list(searches.values()))
@@ -130,17 +150,59 @@ def listings(exe, league, rows, report, budget, currency, *, rates=None, max_exa
                 continue
             exact[item["listing"]] = query
             items.append(item)
-            # One ring search covers both positions. Keep the best swap for each listing.
-            if slot.startswith("Ring "):
+            # Share a physical offer across interchangeable positions. PoB
+            # still validates the slot, the original trigger and the belt.
+            if slot.startswith(("Ring ", "Jewel ", "Charm ", "Prospero's Coin ")):
                 for other in report["slots"]:
-                    if (other["slot"].startswith("Ring ") and other["slot"] != slot
+                    if (other["slot"].startswith(slot.rpartition(" ")[0]+" ") and other["slot"] != slot
                             and other["rarity"] != "UNIQUE" and not other["skillRisk"]):
                         items.append({**item, "slot": other["slot"]})
     report["listings"] = len(exact)
     return items, exact
 
 
-def verify(exe, league, report, exact):
+def _confirmation(result, key):
+    """Only a complete, singleton page can be an individual purchase link."""
+    ids, search = result.get("ids"), result.get("search")
+    total = result.get("total", len(ids) if isinstance(ids, list) else None)
+    if (not isinstance(ids, list) or type(total) is not int or total != len(ids)
+            or not all(isinstance(v, str) and v for v in ids)):
+        return "incomplete"
+    if not ids:
+        return "absent"
+    if key not in ids:
+        return "different"
+    if len(ids) > 1:
+        return "ambiguous"
+    if (not isinstance(search, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", search)
+            or type(result.get("time")) is not int):
+        return "invalid"
+    return None
+
+
+def _retry_query(query):
+    """Drop display-derived Sum bounds and rare type text, never seller or price.
+
+    The result must still contain exactly the original ID. Keep the category,
+    required bonuses, level and attribute thresholds. Magic bases must stay
+    named for the native Trader's supply check.
+    """
+    filters = query.get("filters", {})
+    trade = filters.get("trade_filters", {}).get("filters", {})
+    price = trade.get("price", {})
+    if (not trade.get("account", {}).get("input") or not price.get("option")
+            or not price.get("min") or price["min"] != price.get("max") or not query.get("stats")
+            or query["stats"][0].get("type") != "weight"):
+        return None
+    kind = filters.get("type_filters", {}).get("filters", {})
+    retry = deepcopy(query)
+    if kind.get("rarity", {}).get("option") == "rare" and kind.get("category", {}).get("option"):
+        retry.pop("type", None)
+    retry["stats"][0]["value"] = {"min": 0}
+    return retry if retry != query else None
+
+
+def verify(exe, league, report, exact, *, strict=False):
     choices, seen = [], set()
     for item in report["upgrades"]:
         if item["listing"] not in seen:
@@ -155,23 +217,42 @@ def verify(exe, league, report, exact):
     try:
         results = pob_trader.request(exe, league, queries, verify=True)
     except (pob_trader.TraderUnavailable, OSError):
+        if strict:
+            raise
         results = []
+    if strict:
+        if len(results) != len(queries):
+            raise pob_trader.TraderUnavailable("partial")
+        # A transient pause or error is not evidence that a set has sold.
+        # Only retry genuinely empty exact searches once, in the same queue.
+        retry = {}
+        for i, item in enumerate(choices):
+            if _confirmation(results[i], item["listing"]) == "absent":
+                query = _retry_query(queries[i])
+                if query:
+                    retry[i] = query
+        if retry:
+            repeated = pob_trader.request(exe, league, list(retry.values()), verify=True)
+            if len(repeated) != len(retry):
+                raise pob_trader.TraderUnavailable("partial")
+            results = list(results)
+            for idx, result in zip(retry, repeated, strict=True):
+                results[idx] = result
     report["expired"] = 0
     for i, item in enumerate(choices):
         result = results[i] if i < len(results) else {}
-        ids, search = result.get("ids"), result.get("search")
-        # The trade site can return only the first page of IDs. Absence from
-        # a partial or malformed page does not mean the listing has expired.
-        total = result.get("total", len(ids) if isinstance(ids, list) else None)
-        complete = (isinstance(ids, list) and type(total) is int and total == len(ids)
-                    and all(isinstance(key, str) and key for key in ids))
-        if complete and item["listing"] not in ids:
+        issue = _confirmation(result, item["listing"])
+        if issue and strict:
+            counts = report.setdefault("verificationIssues", {})
+            counts[issue] = counts.get(issue, 0) + 1
+        if issue in ("absent", "different"):
             report["expired"] += 1
             continue
-        if (complete and len(ids) == 1 and isinstance(search, str)
-                and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", search)):
+        if not issue:
             item["verified"] = result["time"]
-            item["url"] = f"https://www.pathofexile.com/trade2/search/poe2/{quote(league, safe='')}/{search}"
+            item["url"] = f"https://www.pathofexile.com/trade2/search/poe2/{quote(league, safe='')}/{result['search']}"
+        elif strict:
+            continue
         else:
             item["url"] = _trade_url(league, queries[i])
         report["upgrades"].append(item)

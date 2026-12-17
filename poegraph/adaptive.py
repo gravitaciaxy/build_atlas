@@ -72,6 +72,32 @@ def _focus(gem):
     return "defense"
 
 
+def skill_goals(db, sid):
+    """First cut requirements for active gems, independent of guides and class."""
+    rows = db.execute("""
+        SELECT g.id, g.name, g.props, s.props
+        FROM nodes g INDEXED BY by_kind
+        JOIN nodes s ON s.sid=g.sid AND s.id='skill:' || json_extract(g.props,'$.grantedEffectId')
+        WHERE g.sid=? AND g.kind='gem' AND json_extract(g.props,'$.Tier')>0
+          AND json_extract(g.props,'$.gemType')!='Support'
+        ORDER BY g.name COLLATE NOCASE
+    """, (sid,))
+    goals, seen = {}, set()
+    for key, name, raw, effect in rows:
+        # A saved choice identifies the skill by name. Never guess a variant.
+        if name in seen:
+            goals.pop(name, None)
+            continue
+        seen.add(name)
+        gem = json.loads(raw)
+        req = _requirements(key, gem, json.loads(effect))
+        if req["level"] is not None:
+            goals[name] = dict(req, focus=_focus(gem))
+    if "Flicker Strike" in goals:
+        goals["Flicker Strike"]["aliases"] = ["Фликер", "Внезапный удар"]
+    return goals
+
+
 def _cuttable_support(gem):
     # Lineage and non-cuttable gems have Tier 0 in the bundled data.
     tier = gem.get("Tier")

@@ -157,6 +157,24 @@ class GraphPlanning(unittest.TestCase):
             planner.plan_build(self.db, dict(self.args, guide="master"), ascendancy=True)
 
     @patch("poegraph.planner.evaluate_routes", side_effect=evaluate)
+    def test_explicit_skill_goal_needs_no_guide_and_keeps_current_skill(self, worker):
+        args = dict(self.args, guide="skill", goalSkill="Flicker Strike")
+        with patch("poegraph.planner.passive_meta", return_value=None):
+            result = planner.plan_build(self.db, args)
+        self.assertEqual((result["skill"], result["currentSkill"]), ("Flicker Strike", "Mock"))
+        self.assertEqual(worker.call_args.args[0], args["build"])
+        self.assertEqual(result["source"], "focus")
+        self.assertEqual(result["requirement"], dict(skill="Flicker Strike", rank=13, level=52,
+                                                     str=0, dex=51, int=51))
+        self.assertTrue(result["winner"])
+        for invalid in ("Rapid Attacks I", "No such gem", "", None, []):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                planner.plan_build(self.db, dict(args, goalSkill=invalid))
+        with self.assertRaises(ValueError):
+            planner.plan_build(self.db, dict(args, target=args["build"]))
+        worker.assert_called_once()
+
+    @patch("poegraph.planner.evaluate_routes", side_effect=evaluate)
     def test_real_graph_target_priority_cap_and_fallback(self, worker):
         result = planner.plan_build(self.db, self.args)
         self.assertEqual(result["skill"], "Cyclone")

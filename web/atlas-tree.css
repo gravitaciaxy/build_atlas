@@ -1,0 +1,133 @@
+/* The canvas is navigable independently of the adjacent ordered route. */
+.atBlock{background:#161d26;border:1px solid var(--eg-edge);border-radius:14px;min-width:0}
+.atBuild,.atCanvasHead,.atFoot,.atNotice,.atLegend,.atTrees,.atTools,.atZoom{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.atBuild{padding:16px var(--eg-space);border-radius:13px 13px 0 0;background:linear-gradient(100deg,#322c23,#21272f);font-size:14px;color:#dfd7c8}
+.atBuild strong{color:#f5ce90;font-size:17px;font-weight:600}
+.atBuild a{margin-left:auto;color:#aed5fa}
+.atTrees{gap:0 6px;padding:8px 14px;border-bottom:1px solid var(--eg-edge)}
+.atTrees a{border:1px solid transparent;border-radius:7px;min-height:40px;padding:8px 15px;display:inline-flex;
+  align-items:center;justify-content:center;flex:1 0 auto;font-size:14px;font-weight:500;white-space:nowrap}
+.atTrees a:hover{background:#202b39}
+.atTrees a[aria-current]{background:#342f26;border-color:#79623f;color:#ffd69a}
+.atSplit{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(340px,1fr)}
+.atCanvas{display:flex;flex-direction:column;min-width:0;background:#111720}
+.atCanvasHead{justify-content:space-between;padding:15px 20px;gap:10px 12px}
+#endgame .atCanvasHead h2{font-size:18px}
+.atSearch{position:relative;width:min(280px,100%);min-width:0}
+#endgame #atFind{width:100%;min-height:38px;background:#1a222e}
+#atMatches{position:absolute;inset:auto 0 auto auto;top:calc(100% + 6px);width:min(360px,100% + 80px);max-width:100%;
+  max-height:310px;overflow:auto;z-index:3;background:#182230;border:1px solid #57677a;border-radius:8px;box-shadow:0 8px 24px #02050880}
+#atMatches p{padding:12px}
+#atMatches button{display:block;width:100%;text-align:left;padding:10px 12px;color:#eff4fb;background:transparent;
+  border:none;border-bottom:1px solid var(--eg-edge);font-size:14px}
+#atMatches button:hover{background:#253449}
+#endgame #atMatches button:focus-visible{outline-offset:-3px}
+#atMatches small{display:block;margin-top:3px}
+.atScreen{min-height:405px;height:clamp(405px,48vh,540px);max-height:590px;flex:1 0 auto;
+  isolation:isolate;position:relative;overflow:clip;cursor:grab;touch-action:none;user-select:none;
+  background:radial-gradient(ellipse at 50% 50%,#253c4a60,transparent 71%),
+    radial-gradient(#8ebde226 .75px,transparent 1px) 50% 50%/22px 22px,#0b1119;
+  border-block:1px solid #2a3848;box-shadow:inset 0 0 52px #05080d99}
+.atScreen:active{cursor:grabbing}
+.atEdges{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.atEdges line{stroke:#556778;stroke-width:1.55}
+.atEdges .done{stroke:#75b9a2;stroke-width:3}
+.atEdges .hot{stroke:#f3be6c;stroke-width:3;filter:drop-shadow(0 0 4px #ca853c60)}
+#endgame .atNode{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);
+  color:#aec2d5;padding:0;border:none;background:none;width:var(--at-hit);height:var(--at-hit);border-radius:50%;
+  font-size:clamp(10px,calc(var(--at-dot)*.5),16px);font-weight:600;touch-action:none}
+.atNode span{display:grid;place-items:center;width:calc(var(--at-dot)*.6);height:calc(var(--at-dot)*.6);border-radius:50%;
+  border:1.5px solid #758fa9;background:radial-gradient(circle,#7792ac 0 15%,#24384b 19%,#172333 78%);box-shadow:0 0 0 2px #0e151e}
+.atNode svg{width:90%;height:90%}
+.atNode.notable span,.atNode.keystone span{width:calc(var(--at-dot)*.87);height:calc(var(--at-dot)*.87);background:#263647;border:1.5px solid #98acbf;font-size:.81em}
+.atNode.keystone span{color:#d8b8ec;background:#342c47;border-color:#b19dcf;box-shadow:0 0 0 2px #131c29,0 0 0 3px #8c789c80}
+.atNode.start span,.atNode.step span,.atNode.later span,.atNode.done span{height:var(--at-dot);width:var(--at-dot);font-size:1em;font-weight:700}
+.atNode.start span{color:#b6e4ff;background:#18384a;border:2px solid #77bcdb;box-shadow:0 0 0 3px #284354,0 0 14px #4baee377}
+.atNode.later span{color:#ffb5a2;border-color:#da8776;background:#452823}
+.atNode.step span{color:#231b0f;background:linear-gradient(150deg,#ffdfa4,#d99e49);border-color:#ffdc95;box-shadow:0 0 0 3px #513c20,0 0 18px #e8984170}
+.atNode.done span{color:#aeffe2;background:#184237;border-color:var(--jade)}
+.atNode.chosen:after{content:"";position:absolute;inset:-1px;border:1px solid #fadb9b;border-radius:50%;box-shadow:0 0 12px #ecb86650}
+#endgame .atNode:focus-visible{outline-offset:1px;outline-color:#fff;z-index:1}
+#endgame .atNode:hover{z-index:1}
+.atNode:hover span{box-shadow:0 0 0 2px #eef5ff,0 0 16px #75c4f9a0}
+.atTip{position:absolute;z-index:2;max-width:calc(100% - 14px);pointer-events:none;transform:translateX(-50%);white-space:normal;
+  background:#263546eF;color:#fff4d9;border:1px solid #758798;border-radius:6px;padding:5px 10px;font-size:14px;box-shadow:0 3px 14px #060e15}
+.atTools{gap:7px 17px;padding:12px 20px 10px}
+.atZoom{background:#1b2633;border-radius:7px;border:1px solid #455669;color:#f1f5fb;font-variant-numeric:tabular-nums;gap:0}
+.atZoom span{text-align:center;width:56px;font-size:13px}
+.atZoom button{border:0;background:none;color:var(--blue);font-size:19px;width:38px;height:36px;border-radius:6px}
+.atZoom button:disabled{color:#778697;cursor:default}
+.atZoom button:enabled:hover{background:#2b3c4d;color:#fff}
+.atLegend{padding:2px 20px 15px;font-size:13px;gap:6px 16px;color:#cbd5df}
+.atLegend span:before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:#fbcb7c}
+.atLegend span:nth-child(2):before{background:#79d3b4}
+.atLegend span:nth-child(3):before{background:#f59b8c}
+.atLegend small{margin-left:auto}
+
+.atGuide{border-left:1px solid var(--eg-edge);padding:var(--eg-space);font-size:14px;min-width:0}
+.atFeature .eyebrow{font-size:12px}
+#endgame #atNext{font:400 clamp(24px,2.1vw,30px)/1.2 Georgia,serif;letter-spacing:-.3px;margin:9px 0;color:#ffebc8}
+.atEffect{font-size:14px;color:#c0d8f6;line-height:1.55}
+.atEffect p+p{margin-top:5px}
+.atWhy{padding:10px 0 0;margin-top:12px;border-top:1px solid var(--eg-edge)}
+.atWhy b{color:#f3c787;font-weight:600}
+.atFeature .atDanger{color:#ffae9f}
+.atFeature .btn{width:100%;margin-top:15px;min-height:43px}
+.atPath,.atData{padding-top:17px;margin-top:20px;border-top:1px solid var(--eg-edge)}
+.atOther{border-top:1px solid var(--eg-edge);margin-top:20px;padding:17px 0 0}
+.atOther h3{margin-bottom:5px}
+.atOther p{color:#b4c3d6;margin-top:3px}
+.atPath .egLine{margin-bottom:10px;gap:4px 12px}
+.atPath .egLine>span{font-size:13px;font-variant-numeric:tabular-nums;color:#afbfce}
+.atNear{display:block;width:100%;text-align:left;min-height:37px}
+.atPath ol{list-style:none;padding:0;margin:0 0 10px}
+.atPath li{display:flex;align-items:center;gap:10px;min-height:36px;margin-bottom:3px}
+.atPath li span{border:1px solid #846d4c;background:#3a3123;color:#ffdb9a;border-radius:50%;
+  font-size:13px;width:25px;height:25px;flex-shrink:0;display:grid;place-items:center}
+.atGuide details{margin-top:15px}
+.atGuide .atOptions{margin:0;padding:0 0 0 20px}
+.atOptions li{margin-bottom:10px;color:#c5d6e8}
+.atGuide #atReset{margin-top:9px}
+.atFoot,.atNotice{justify-content:space-between;font-size:13px;gap:6px 12px;padding:12px var(--eg-space);color:#afbdce;border-top:1px solid var(--eg-edge)}
+.atNotice{color:#9edec4}
+.atNotice button{padding:1px 0}
+#endgame .atAdvice h2{color:#a7dfca;font-size:20px}
+#endgame .atAdvice+.atAdvice h2{color:#ffbc9b}
+.atAdvice article{padding:14px 0 0;font-size:14px}
+.atAdvice article+article{border-top:1px solid var(--eg-edge);margin-top:13px}
+.atAdvice article p{margin:5px 0}
+.atJump{color:var(--gold);font-size:15px;display:inline-block;padding:3px 0}
+@media(min-width:841px) and (max-width:1075px){
+  .atTrees a{padding:6px 10px}
+  .atCanvasHead{padding-inline:13px}
+  .atSearch{flex:1}
+  .atLegend small{margin-left:0}
+  .atTools{padding-inline:15px}
+}
+@media(max-width:840px){
+  .atSplit{grid-template-columns:minmax(0,1fr)}
+  .atGuide{border:0;border-top:1px solid var(--eg-edge)}
+  .atTrees{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .atTrees a{padding:5px;flex:0 1 auto}
+  .atScreen{min-height:340px;height:min(60vw,440px)}
+  .atBuild{gap:4px 14px}
+  .atBuild a{margin-left:0}
+}
+@media(max-width:600px){
+  .atCanvasHead,.atTools,.atLegend{padding-inline:14px}
+  .atCanvasHead{padding-block:12px}
+  .atTools{gap:5px 14px}
+  .atLegend small{margin-left:0}
+  .atSearch{width:100%}
+  .atZoom button{width:34px}
+  .atTrees{display:flex;padding-inline:9px;gap:3px}
+  .atTrees a{flex:auto;min-height:38px;padding:5px 9px}
+  .atScreen{min-height:310px}
+  .atGuide .btn{min-height:45px}
+}
+@media(max-width:400px){
+  .atTrees a{padding:4px 6px;font-size:13px}
+  .atTools{gap:4px 10px}
+  .atZoom span{width:44px}
+  .atTools,.atLegend{padding-inline:10px}
+}

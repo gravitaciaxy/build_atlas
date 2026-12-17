@@ -1,5 +1,6 @@
 """Isolated Windows worker for fixed calculations against the pinned PoB2 engine."""
 
+from contextlib import contextmanager
 import ctypes
 import hashlib
 import json
@@ -7,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 
 if __name__ == "__main__":
     # The isolated -I worker has no package search path.
@@ -73,21 +75,33 @@ local fields = {
     'Evasion', 'Spirit', 'SpiritUnreserved', 'BlockChance', 'EvadeChance',
     'Str', 'Dex', 'Int', 'ReqStr', 'ReqDex', 'ReqInt', 'FireResist', 'ColdResist',
     'LightningResist', 'ChaosResist', 'FireResistOverCap', 'ColdResistOverCap',
+    'MissingFireResist', 'MissingColdResist', 'MissingLightningResist', 'MissingChaosResist',
     'LightningResistOverCap', 'ChaosResistOverCap', 'TotalDPS', 'CombinedDPS',
     'FullDPS', 'TotalDot', 'AverageDamage', 'AverageHit', 'CritChance', 'CritMultiplier',
     'HitChance', 'Speed', 'ManaCost', 'ManaCostPerSecond', 'ManaRegen', 'LifeRegen',
+    'ManaLeechGainRate', 'LifeLeechGainRate', 'LifeOnHitRate', 'ManaOnHitRate',
     'TotalEHP', 'PhysicalMaximumHitTaken', 'FireMaximumHitTaken', 'ColdMaximumHitTaken',
     'LightningMaximumHitTaken', 'ChaosMaximumHitTaken', 'EffectiveMovementSpeedMod',
 }
 -- Item:BuildModList skips the whole line if the parser leaves any 'extra'
 -- text, even when it recognized part of the modifier. Match its variant check.
-local function checkMods(item, slotName, unsupported)
+local function checkMods(item, slotName, unsupported, inactiveSupplies)
     for _, lines in ipairs({item.buffModLines, item.enchantModLines, item.runeModLines,
                             item.implicitModLines, item.explicitModLines}) do
         for _, line in ipairs(lines) do
-            if line.extra and not line.disabled and item:GetModLineVariantCount(line) > 0 then
+            -- When buying gear, charms stay off in all scenarios. Their
+            -- exact, built-in trigger is metadata, not a permanent stat.
+            local trigger = inactiveSupplies and item.type == 'Charm' and line.line == item.base.implicit
+                and line.line:match('^Used when ') and #line.modList == 0
+            if line.extra and not trigger and not line.disabled and item:GetModLineVariantCount(line) > 0 then
+                -- Mark the exact built-in kill effect, never pasted text in
+                -- an explicit, rune or enchant slot. Keep reporting the line.
+                local purify = lines == item.implicitModLines and item.base.type == 'Two Hand Sword'
+                    and (slotName == 'Weapon 1' or slotName == 'Weapon 2')
+                    and line.line == 'Purifies on Killing Blow' and line.line == item.base.implicit
                 table.insert(unsupported, {
                     slot=slotName, line=line.line, partial=#line.modList > 0,
+                    purifyImplicit=purify or nil,
                 })
             end
         end
@@ -142,30 +156,99 @@ local function numericStats(output)
     end
     return stats
 end
-local function snapshot(warnings)
+local function equipmentData(item)
+    local data = {base=item.baseName, level=item.itemLevel, rarity=item.rarity, kind=item.base.type}
+    if item.type == 'Belt' then data.charmSlots = item.charmLimit or 0 end
+    if item.type == 'Charm' then data.buff = item.base.charm.buff end
+    local effects = item.flaskData or item.charmData
+    if effects then
+        data.recovery = effects.lifeTotal or effects.manaTotal
+        data.instant = effects.lifeInstant or effects.manaInstant
+        data.duration = effects.duration
+        data.charges = effects.chargesUsed
+        data.capacity = effects.chargesMax
+    end
+    return data
+end
+-- Mirror SkillsTab:UpdateGlobalGemCountAssignments for the active skill
+-- set, including alternate weapon sets. Do not guess which skills to turn
+-- off. Only show a breakdown when it matches the engine's own warning.
+local function countedGroups(warnings)
+    local count
+    for _, warning in ipairs(warnings) do
+        count = warning:match('^You have too many gem groups allocated%. Max allowed is %d+%. You have (%d+) non%-item/non%-granted gem groups allocated%.$')
+        if count then break end
+    end
+    if not count then return end
+    local groups = {}
+    for index, group in ipairs(build.skillsTab.socketGroupList) do
+        if group.enabled then
+            for _, gem in ipairs(group.gemList) do
+                local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
+                if gem.enabled and not (gem.fromItem or gem.fromTree
+                        or effect and (effect.support or effect.fromItem or effect.fromTree)) then
+                    local sets, total = {}, build.itemsTab:GetWeaponSetCount()
+                    for n = 1, total do
+                        if group['set'..n] then sets[#sets+1] = n end
+                    end
+                    groups[#groups+1] = {
+                        index=index, main=index == build.mainSocketGroup,
+                        name=gem.gemData and gem.gemData.name or effect and effect.name or '?',
+                        sets=#sets > 0 and #sets < total and sets or nil,
+                    }
+                    break
+                end
+            end
+        end
+    end
+    if #groups == tonumber(count) then return groups end
+end
+local function snapshot(warnings, withGear, shopping)
+    -- On import PoB counts the saved groups before CalcSetup marks default
+    -- attacks and other grants as fromItem/fromTree. Recount after grants
+    -- resolve, just as the Skills tab does. A round-trip must not turn a
+    -- weapon's default attack into an extra player-allocated skill.
+    local previous = GlobalGemAssignments.GemGroupCount
+    build.skillsTab:UpdateGlobalGemCountAssignments()
+    if previous ~= GlobalGemAssignments.GemGroupCount then
+        wipeGlobalCache()
+        build.calcsTab:BuildOutput(true)
+        build:RefreshStatList()
+    end
     local tab = build.itemsTab
     local env = build.calcsTab.mainEnv
     local skill = env.player.mainSkill
     local stats = numericStats(env.player.output)
     local items = setmetatable({}, {__jsontype='object'})
+    local gear = withGear and setmetatable({}, {__jsontype='object'}) or nil
     local weaponTypes = setmetatable({}, {__jsontype='object'})
     local selected, allocated = setmetatable({}, {__jsontype='object'}), {}
     for id in pairs(build.spec.allocNodes) do allocated[#allocated+1] = id end
     local unsupported = {}
     local current, required = tab.activeItemSet.weaponSet, 0
+    local sockets = {}
     for key, control in pairs(tab.slots) do
         local equip = tab.items[control.selItemId]
-        if equip and not control.nodeId and (not control.weaponSet or control.weaponSet == current) then
+        local socket = withGear and control.nodeId and build.spec.allocNodes[control.nodeId]
+        if socket and not socket.charmSocket and not socket.expansionJewel then
+            sockets[#sockets+1] = key
+        else
+            socket = nil
+        end
+        if equip and (not control.nodeId or shopping and socket)
+                and (not control.weaponSet or control.weaponSet == current) then
             local slotName = baseWeaponSlotName(key)
             selected[key] = control.selItemId
             items[slotName] = equip.name or equip.baseName
+            if gear then gear[slotName] = equipmentData(equip) end
             if slotName == 'Weapon 1' or slotName == 'Weapon 2' then
                 weaponTypes[slotName] = equip.base.type
             end
             required = math.max(required, equip.requirements.level or 0)
-            checkMods(equip, slotName, unsupported)
+            checkMods(equip, slotName, unsupported, shopping and not control.active)
         end
     end
+    table.sort(sockets)
     for _, warning in ipairs(build.controls.warnings.lines) do
         if type(warning) == 'string' then
             table.insert(warnings, (warning:gsub('%^x%x%x%x%x%x%x', ''):gsub('%^%d', '')))
@@ -173,12 +256,40 @@ local function snapshot(warnings)
     end
     if skill.disableReason then table.insert(warnings, skill.disableReason) end
     local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
+    local raw = operands(env.player)
+    local flags = skill.activeEffect.statSet.skillFlags
+    local profile = {attack=flags.attack or false, spell=flags.spell or false,
+                     melee=flags.melee or false, area=flags.area or false,
+                     projectile=flags.projectile or false, ci=raw.chaosInoculation or false}
+    -- Only the actual hit components of the active skill, after conversions.
+    -- Do not infer the damage type of a DoT or a minion from the weapon.
+    local hits = setmetatable({}, {__jsontype='object'})
+    if not raw.fakeHit then
+        for _, hand in ipairs(raw.hands) do
+            for name, component in pairs(hand.components) do
+                local value = component.ordinary or 0
+                if value > 0 and value < math.huge then hits[name] = (hits[name] or 0) + value end
+            end
+        end
+    end
+    profile.hits = hits
+    -- Read the modifiers applied by PoB. A flag, a choice and quest_stats
+    -- can all describe the same reward. Never add anything to the result.
+    local quests = {}
+    for _, key in ipairs({"FireResist", "ColdResist", "LightningResist"}) do
+        quests[key] = env.modDB:Sum("BASE", {source="Quest"}, key, "ElementalResist")
+    end
     return {
-        stats=stats, combat=combatState(env), items=items, unsupported=unsupported, skill=skill.activeEffect.grantedEffect.name,
+        stats=stats, combat=combatState(env), items=items, gear=gear, shopping=shopping or nil,
+        resistance={penalty=env.configInput.resistancePenalty or -60, quests=quests},
+        extraRing=env.modDB:Flag(nil, 'AdditionalRingSlot') or false,
+        sockets=withGear and sockets or nil, coins=env.modDB:Flag(nil, 'EnableProsperosCoins') or false,
+        charmLimit=math.min(3, env.modDB:Override(nil, 'CharmLimit') or env.modDB:Sum('BASE', nil, 'CharmLimit')),
+        unsupported=unsupported, skill=skill.activeEffect.grantedEffect.name,
         allocated=allocated, selected=selected, skillId=skill.activeEffect.grantedEffect.id,
         weaponTypes=weaponTypes, mainGroup=build.mainSocketGroup,
         groupSkill=group and group.mainActiveSkill or 1,
-        requiredLevel=required, disabled=skill.disableReason or false, operands=operands(env.player),
+        requiredLevel=required, disabled=skill.disableReason or false, operands=raw, profile=profile,
         className=build.spec.curClassName, level=build.characterLevel, weaponSet=current,
         enemyLevel=env.enemyLevel, enemy=build.configTab.input.enemyIsBoss,
         showAverage=skill.activeEffect.statSet.skillFlags.showAverage or false,
@@ -204,12 +315,24 @@ local function loadOriginal(xml, explicitCombat)
     return true
 end
 -- Main hand must be selected before the off-hand slot is validated.
-local function equip(swaps, layout)
+local function equip(swaps, layout, shopping)
     local tab = build.itemsTab
     local ids = {}
     local protected = {}
     local off = weaponSetSlotName('Weapon 2', tab.activeItemSet.weaponSet)
-    if layout then
+    if shopping then
+        -- Protect actual item IDs, including the inactive weapon sets. Two
+        -- rares with the same name can have completely different modifiers.
+        local changed = {}
+        for _, swap in ipairs(swaps) do
+            changed[weaponSetSlotName(swap.slot, tab.activeItemSet.weaponSet)] = true
+        end
+        for key, control in pairs(tab.slots) do
+            if not changed[key] and (control.selItemId or 0) > 0 then
+                protected[key] = control.selItemId
+            end
+        end
+    elseif layout then
         local main = weaponSetSlotName('Weapon 1', tab.activeItemSet.weaponSet)
         if not tab.slots[main] or not tab.slots[off] then return 'slot' end
         -- Replace the entire active pair in this disposable copy. In particular,
@@ -246,7 +369,7 @@ local function equip(swaps, layout)
     end
     if layout == 'twoHand' and tab.slots[off].selItemId ~= 0 then return 'occupied' end
     for key, id in pairs(protected) do
-        if not tab.slots[key] or tab.slots[key].selItemId ~= id then return 'lost' end
+        if not tab.slots[key] or tab.slots[key].selItemId ~= id then return shopping and 'slot' or 'lost' end
     end
 end
 """
@@ -280,12 +403,25 @@ local rewards, unresolvedRewards = {}, {}
 local spirit = {["King In The Mists"]=true, Ignagduk=true, Lythara=true}
 local flags = character.questFlags
 local exactSpirit = flags["King In The Mists"] or flags.Ignagduk or flags.Lythara
+local function rewardKey(text)
+    return escapeGGGString(text):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+end
 for _, quest in ipairs(data.questRewards) do
     local info = quest.Info
     if quest.useConfig and (flags[info] or (exactSpirit and spirit[info])) then
         local key = "quest" .. quest.Description .. quest.Area .. info
         if quest.Stat then
             config.input[key] = flags[info] == true
+        elseif quest.Options and character.questOptions and character.questOptions[info] then
+            -- A free skill override describes a choice even when quest_stats
+            -- contains only boss counts. Use the complete native option once.
+            local chosen = rewardKey(table.concat(character.questOptions[info], " "))
+            for _, option in ipairs(quest.Options) do
+                if rewardKey(option) == chosen then
+                    config.input[key] = option
+                    break
+                end
+            end
         end
         if flags[info] and config.input[key] and config.input[key] ~= "None" then
             rewards[info] = config.input[key]
@@ -383,7 +519,8 @@ if combat then
     end
 end
 local warnings = {}
-local before = snapshot(warnings)
+local before = snapshot(warnings, true)
+before.skillGroups = countedGroups(warnings)
 before.combat.originalDPS = originalDPS
 local after = json.null
 if #raw > 0 then
@@ -424,9 +561,30 @@ if job.probes then
     return json.encode({results=results})
 end
 if job.trade then
+    local steps = {}
+    if job.trade.order then
+        -- Replay the verified purchase order in a disposable copy. The
+        -- second item cannot borrow attributes from the third purchase.
+        local function replay()
+            if not loadOriginal(job.trade.original) then return end
+            for i, swap in ipairs(job.trade.order) do
+                local calculate = build.calcsTab:GetMiscCalculator()
+                local name = weaponSetSlotName(swap.slot, build.itemsTab.activeItemSet.weaponSet)
+                steps[swap.slot] = numericStats(calculate({repSlotName=name}))
+                if i < #job.trade.order and equip({swap}, nil, true) then return end
+            end
+        end
+        pcall(replay)
+    end
     if not loadOriginal(xml) then return json.encode({error='load'}) end
     local trade, warnings = job.trade, {}
-    local before, tab = snapshot(warnings), build.itemsTab
+    local before, tab = snapshot(warnings, trade.combined, trade.combined), build.itemsTab
+    if trade.inspect or trade.slots then before.skillGroups = countedGroups(warnings) end
+    if trade.allEquipment then
+        for _, name in ipairs(before.sockets) do
+            table.insert(trade.slots or trade.inspect, name)
+        end
+    end
     local gaps = {}
     if trade.automatic then
         local output = build.calcsTab.mainEnv.player.output
@@ -439,6 +597,36 @@ if job.trade then
         trade.objective = (defend and before.stats.TotalEHP) and 'TotalEHP' or 'TotalDPS'
     end
     local calculate = build.calcsTab:GetMiscCalculator()
+    -- Let the engine decide whether an unequipped off hand can take a
+    -- shield, focus or quiver. Never insert an item into the original set.
+    local function offhandBase()
+        if not trade.combined or not before.weaponTypes['Weapon 1'] or before.weaponTypes['Weapon 2'] then return end
+        local off = weaponSetSlotName('Weapon 2', before.weaponSet)
+        local types = before.profile.spell and {'Quiver', 'Focus', 'Shield'} or {'Quiver', 'Shield', 'Focus'}
+        for _, name in ipairs(types) do
+            for _, base in ipairs(data.itemBaseLists[name] or data.itemBaseLists[name .. ': Armour'] or {}) do
+                if not base.base.tags.not_for_sale and ((base.base.req or {}).level or 1) <= before.level
+                        and tab:IsItemValidForSlot({base=base.base, type=name}, off) then
+                    return {baseName=base.name, base=base.base, type=name}
+                end
+            end
+        end
+    end
+    local example = offhandBase()
+    if example then before.openOffhand = example.type end
+    if trade.inspect then
+        local slots = setmetatable({}, {__jsontype='object'})
+        for _, name in ipairs(trade.inspect) do
+            local slot = tab.slots[weaponSetSlotName(name, before.weaponSet)]
+            local item = slot and tab.items[slot.selItemId]
+            if item then
+                local ok, output = pcall(calculate, {repSlotName=slot.slotName})
+                slots[name] = {base=item.baseName, rarity=item.rarity, kind=item.base.type, level=item.itemLevel,
+                               without=ok and numericStats(output) or nil}
+            end
+        end
+        return json.encode({before=before, slots=slots, warnings=warnings})
+    end
     if trade.preview then
         -- Rank templates in isolation. Never add them to the item set, and
         -- leave final eligibility and scores to the full equipment reruns.
@@ -448,15 +636,19 @@ if job.trade then
         local function estimate(row)
             local slot = weaponSetSlotName(row.slot, before.weaponSet)
             if not tab.slots[slot] then return false end
-            local item = new('Item'):Item(row.item)
+            local item = new('Item'):Item(row.item or trade.texts[row.text])
             if not item.base or (item.requirements.level or 0) > before.level
                 or not tab:IsItemValidForSlot(item, slot)
-                or (row.slot:match('^Weapon') and item.base.type ~= before.weaponTypes[row.slot]) then
+                or (row.slot == 'Ring 3' and not before.extraRing)
+                or (row.slot:match('^Jewel ') and (not tab.slots[slot].nodeId
+                    or not build.spec.allocNodes[tab.slots[slot].nodeId] or item.base.subType))
+                or (row.slot:match('^Weapon') and (not trade.combined or before.weaponTypes[row.slot])
+                    and item.base.type ~= before.weaponTypes[row.slot]) then
                 return false
             end
             if trade.strict then
                 local unsupported = {}
-                checkMods(item, row.slot, unsupported)
+                checkMods(item, row.slot, unsupported, trade.combined)
                 for _, mod in ipairs(unsupported) do
                     -- Match calculator._mod_warnings for clipboard requirements.
                     if not headers[mod.line:lower():match('^(%a+):%s*%d+$')] then return false end
@@ -467,11 +659,21 @@ if job.trade then
                 local have = output[key]
                 return type(have) == 'number' and type(floor) == 'number' and have < floor
             end
-            for _, attr in ipairs({'Str', 'Dex', 'Int'}) do
-                if below(attr, output['Req'..attr]) then return false end
+            -- A second item can make up for a lost attribute. Only the
+            -- complete rebuild can disqualify an item in a package search.
+            if not trade.combined then
+                for _, attr in ipairs({'Str', 'Dex', 'Int'}) do
+                    if below(attr, output['Req'..attr]) then return false end
+                end
             end
             for key, floor in pairs(minima) do
                 if below(key, floor) then return false end
+            end
+            if trade.profile then
+                if trade.describe then
+                    return {stats=numericStats(output), gear=equipmentData(item)}
+                end
+                return numericStats(output)
             end
             local value = output[trade.objective]
             if type(value) == 'number' and math.abs(value) < math.huge then return value end
@@ -519,28 +721,40 @@ if job.trade then
         local slot = tab.slots[weaponSetSlotName(row.slot, before.weaponSet)]
         local item = slot and tab.items[slot.selItemId]
         row.empty = not item
-        if not item and (not trade.slots or not slot or row.slot:match('^Weapon')) then return 'empty' end
-        row.category = item and item.base.type or row.slot:gsub(' %d$', '')
+        if row.slot == 'Ring 3' and not before.extraRing then return 'locked' end
+        local vacant = row.slot == 'Weapon 2' and example
+        if not item and (not trade.slots or not slot or (row.slot:match('^Weapon') and not vacant)) then return 'empty' end
+        row.category = item and item.base.type or vacant and vacant.type or row.slot:gsub(' %d+$', '')
         row.rarity = item and item.rarity
-        if trade.slots then
-            -- A nil repItem removes only this slot in PoB's transient pass.
-            row.without = item and numericStats(calculate({repSlotName=slot.slotName})) or before.stats
-            if expired() then return 'timeout' end
-        end
+        if trade.combined and item then row.base, row.level = item.baseName, item.itemLevel end
+        -- Attribute requirements must be affordable without the old item,
+        -- including when the user requests just one PoB search.
+        row.without = item and numericStats(calculate({repSlotName=slot.slotName})) or before.stats
+        if expired() then return 'timeout' end
         local generator = new('TradeQueryGenerator')
         function generator:InitMods() self.modData = modData end
         generator:TradeQueryGenerator(tab.tradeQuery)
         generator.tradeTypeIndex = 1 -- PoB instant buyout (securable)
         if not item then
-            local base = emptyBase(row.category)
+            local base = vacant and vacant.baseName or (row.category == 'Jewel' and 'Ruby') or emptyBase(row.category)
             if not base then return 'unsupported' end
-            generator.itemsTab = {build=build, items={[slot.selItemId]={baseName=base}}}
+            generator.itemsTab = {build=build, items={[slot.selItemId]=vacant or {baseName=base}}}
         end
         generator.requesterCallback = function(_, result, err)
             if not err then row.query = result end
         end
+        local weights = {{stat=trade.objective, weightMult=1}}
+        if trade.combined and (before.stats.TotalDPS or 0) > 0 and (before.stats.TotalEHP or 0) > 0 then
+            -- A resistance deficit should not turn a sword search into
+            -- a search for Strength, or a DPS goal leave boots unsearched.
+            local weapon = row.slot:match('^Weapon') and row.category ~= 'Shield' and row.category ~= 'Focus'
+            local attack = weapon and .94 or (trade.objective == 'TotalDPS' and .72 or .24)
+            if row.slot == 'Belt' or row.slot == 'Boots' or row.category == 'Shield' then attack = .12 end
+            weights = {{stat='TotalDPS', weightMult=attack}, {stat='TotalEHP', weightMult=1-attack}}
+        end
         generator:StartQuery(slot, {
-            statWeights={{stat=trade.objective, weightMult=1}},
+            statWeights=weights,
+            jewelType=row.category == 'Jewel' and 'Base' or nil,
             maxPrice=trade.budget, maxPriceType=trade.currency,
             maxLevel=before.level, includeMirrored=true, includeCorrupted=true,
         })
@@ -583,11 +797,11 @@ if job.trade then
         local row = {slot=trade.slot}
         local err = search(row)
         if err then return json.encode({error=err}) end
-        return json.encode({query=row.query, category=row.category, before=before})
+        return json.encode({query=row.query, category=row.category, without=row.without, before=before})
     end
     local rows = {}
     for _, name in ipairs(trade.slots) do
-        local row = {slot=name, mods={}}
+        local row = {slot=name, mods={}, stepWithout=steps[name]}
         local depth = #main.popups
         local ok, err = pcall(search, row)
         if ok then
@@ -698,11 +912,11 @@ local function evaluate(source, ids, move, layout)
     if #ids > 0 or move then
         local swaps = {}
         for _, i in ipairs(ids) do swaps[#swaps+1] = job.items[i] end
-        local err = equip(swaps, layout)
+        local err = equip(swaps, layout, job.shopping)
         if err then return {error=err} end
     end
     local warnings = {}
-    local result = snapshot(warnings)
+    local result = snapshot(warnings, job.shopping, job.shopping)
     result.passives = passives(job.scan)
     result.warnings = warnings
     if job.export then result.xml = build:SaveDB('Atlas') end
@@ -775,6 +989,9 @@ if job.routes then
     return json.encode({base=base, results=rows})
 end
 local results = {}
+if job.texts then
+    for _, row in ipairs(job.items) do row.item = job.texts[row.text] end
+end
 for i, ids in ipairs(job.combinations) do
     local move = job.moves and job.moves[i]
     local layout = job.layouts and job.layouts[i]
@@ -803,8 +1020,41 @@ def _worker_stream(stream, mode):
     return os.fdopen(msvcrt.open_osfhandle(handle, flags), mode)
 
 
-def _run(level: int) -> str:
-    if Path.cwd() != _POB / "src" or not -3 <= level <= 100:
+def _series(lua, state):
+    """Run at most three related batches in one private, disposable PoB VM.
+
+    Only the boot code is shared. Each batch creates its own local variables
+    and loadOriginal always rebuilds from the accepted XML, clearing caches.
+    """
+    incoming = _worker_stream(sys.stdin, "rb")
+    outgoing = _worker_stream(sys.stdout, "wb")
+    lua.lua_settop.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lua.lua_settop.restype = None
+    for index in range(3):
+        size = int.from_bytes(incoming.read(4), "little")
+        if not size:
+            break
+        if size > 8 * 1024 * 1024:
+            raise ValueError("Invalid batch size")
+        payload = incoming.read(size)
+        args = payload.split(b"\0")
+        if len(payload) != size or len(args) != 3:
+            raise ValueError("Invalid batch")
+        script = _BATCH if not index else _BATCH.removeprefix(_BOOT)
+        if lua.luaL_loadstring(state, script):
+            raise RuntimeError("Invalid PoB batch script")
+        for arg in args:
+            lua.lua_pushlstring(state, arg, len(arg))
+        if lua.lua_pcall(state, len(args), 1, 0):
+            raise RuntimeError(lua.lua_tolstring(state, -1, None))
+        result = lua.lua_tolstring(state, -1, None)
+        lua.lua_settop(state, 0)
+        outgoing.write(b"\nPOB_RESULT:" + result + b"\n")
+        outgoing.flush()
+
+
+def _run(level: int) -> str | None:
+    if Path.cwd() != _POB / "src" or not -4 <= level <= 100:
         raise ValueError("Invalid PoB2 worker context")
     if hashlib.sha256(_DLL.read_bytes()).hexdigest() != _SHA256:
         raise RuntimeError("Unexpected PoB2 lua51.dll")
@@ -840,6 +1090,8 @@ def _run(level: int) -> str:
             lua.luaL_openlibs(state)
             lua.lua_pushcclosure(state, utf8.luaopen_utf8, 0)
             lua.lua_setfield(state, -10002, b"open_utf8")  # LUA_GLOBALSINDEX in 5.1
+            if level == -4:
+                return _series(lua, state)
             script = {-3: _CHARACTER, -2: _BATCH, -1: _COMPARE}.get(level, _BASELINES)
             status = lua.luaL_loadstring(state, script)
             if not status:
@@ -910,7 +1162,7 @@ def _cancellable_worker(command, payload, options, cancel):
         return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
 
 
-def _calculate(level: int, payload: bytes = b"", *, cancel=None) -> dict:
+def _command(level):
     if os.name != "nt" or not _DLL.is_file():
         raise RuntimeError("The pinned Windows PoB2 runtime is required")
     args = ["--pob-worker"] if getattr(sys, "frozen", False) else ["-I", str(Path(__file__).resolve())]
@@ -920,6 +1172,40 @@ def _calculate(level: int, payload: bytes = b"", *, cancel=None) -> dict:
         creationflags=subprocess.CREATE_NO_WINDOW,
         env={k: v for k, v in os.environ.items() if k not in {"CI", "REGENERATE_MOD_CACHE"}},
     )
+    return command, options
+
+
+@contextmanager
+def upgrade_session():
+    """Use one engine startup for slot inspection, shortlisting and full trials."""
+    command, options = _command(-4)
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, **options) as child:
+        expiry = threading.Timer(90, child.kill)
+        expiry.daemon = True
+        expiry.start()
+
+        def batch(payload):
+            child.stdin.write(len(payload).to_bytes(4, "little") + payload)
+            child.stdin.flush()
+            for line in child.stdout:
+                if line.startswith(b"POB_RESULT:"):
+                    return json.loads(line.removeprefix(b"POB_RESULT:"))
+            raise RuntimeError("Missing PoB batch response")
+
+        try:
+            yield batch
+            child.stdin.close()
+            if child.wait() != 0:
+                raise RuntimeError("PoB не завершил проверку комплектов. Проверь экспорт и локальный движок.")
+        finally:
+            expiry.cancel()
+            if child.poll() is None:
+                child.kill()
+
+
+def _calculate(level: int, payload: bytes = b"", *, cancel=None) -> dict:
+    command, options = _command(level)
     if cancel is None:
         process = subprocess.run(command, input=payload, capture_output=True, timeout=60, **options)
     else:
@@ -935,9 +1221,11 @@ def _calculate(level: int, payload: bytes = b"", *, cancel=None) -> dict:
 def worker_main(level: int) -> int:
     """Dispatch before starting the desktop UI or its local server."""
     try:
-        result = _run(level).encode("utf-8")
+        result = _run(level)
+        if result is None:
+            return 0
         output = _worker_stream(sys.stdout, "wb")
-        output.write(b"\nPOB_RESULT:" + result + b"\n")
+        output.write(b"\nPOB_RESULT:" + result.encode("utf-8") + b"\n")
         output.flush()
     except Exception:
         if not getattr(sys, "frozen", False):

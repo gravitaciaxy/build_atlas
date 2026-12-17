@@ -40,7 +40,7 @@
     }).catch(err=>{connection=null;throw err})
     return connection
   }
-  async function record(value){
+  async function record(value,adviceKind){
     const db=await database()
     return new Promise((resolve,reject)=>{
       const write=value!==undefined
@@ -50,7 +50,16 @@
       let row,changed=false
       read.onsuccess=()=>{
         row=read.result||{revision:0,value:null}
-        if(write&&(value===null||row.revision===revision)){
+        if(adviceKind){
+          // Attach results to this exact saved import without broadcasting
+          // another character change or overwriting newer edits in another tab.
+          const saved=row.value?.accepted
+          if(saved&&saved.savedAt===value.savedAt&&saved.build===value.build&&row.revision===revision&&value.advice?.[adviceKind]){
+            saved.advice??={}
+            saved.advice[adviceKind]=value.advice[adviceKind]
+            store.put(row,'current')
+          }
+        }else if(write&&(value===null||row.revision===revision)){
           row={revision:row.revision+1,value}
           store.put(row,'current')
           changed=true
@@ -99,12 +108,19 @@
         source.importWarnings=source.warnings.filter(w=>!w.startsWith('По оценке PoB сейчас акт ')&&
           !w.startsWith('PoB выбрал умение ')&&w!=='Проверь бой и оценочный штраф сопротивлений перед сравнением.')
       }
+      window.carryGearPlan?.(s.accepted,b,!!source?.name&&source.name===window.characterSnapshot()?.source.name)
       Object.assign(s,{accepted:b||null,plan:null,point:false,error:'',codeFailure:0,treeError:'',combatDraft:null,combatError:''})
       hasSavedBuild=!!b
       window.restoreCharacterLink(link)
       if(b&&box()?.querySelector('#charConnect'))box().querySelector('#charConnect').open=false
       if(!b&&box()?.querySelector('#charConnect'))box().querySelector('#charConnect').open=true
       storageError=''
+      // Rebuild older log-linked snapshots from the original XML before
+      // displaying a saved Act 1 penalty from a hideout or starting a search.
+      if(initial&&b&&!b.demo&&b.progress&&!b.base.resistance&&b.followGame!==false&&gameSource(source)){
+        const updated=await window.pollPersonalSource(()=>updateFromGame(b,true),()=>false)
+        if(updated||s.accepted!==b)return
+      }
       render()
       notify()
       // Older API imports have the original XML but no combat settings. The
@@ -158,10 +174,29 @@
     return queue
   }
   window.savePersonalBuild=()=>savePersonalBuild()
+  function adviceKey(key,kind){
+    // Bookmarks contain only trade filters and limits. Language and passive
+    // tree metadata changes should not expire them.
+    if(kind==='gearLinks')return JSON.stringify([key])
+    return JSON.stringify([data.advisor?.version,cur.digest,data.passiveMeta?.revision,document.documentElement.lang,key])
+  }
+  window.readAdvice=(b,kind,key)=>{
+    const saved=b.advice?.[kind]
+    return saved?.key===adviceKey(key,kind)?saved.result:null
+  }
+  window.rememberAdvice=(b,kind,key,result)=>{
+    if(b!==s.accepted)return
+    b.advice??={}
+    b.advice[kind]={key:adviceKey(key,kind),result}
+    if(b.demo)return
+    queue=queue.then(()=>b===s.accepted&&record(b,kind)).catch(()=>{})
+  }
   window.restorePersonalBuild=()=>restoreSaved(true)
   window.detachPersonalFile=async()=>{
     if(!s.accepted?.linkedFile)return
-    s.accepted={...s.accepted,linkedFile:false,fileDigest:''}
+    const previous=s.accepted
+    s.accepted={...previous,linkedFile:false,fileDigest:''}
+    window.carryGearPlan?.(previous,s.accepted,true)
     await savePersonalBuild()
   }
   if(changes)changes.onmessage=({data})=>{
@@ -182,6 +217,14 @@
     }finally{status('');render()}
   }
   window.campaignProfile = () => s.accepted?.demo ? null : s.accepted?.base || null
+  // Only an accepted snapshot can change these two tabs. The destination
+  // contributes missing item names, never its future stats or gem profile.
+  window.personalMapBuild=()=>{
+    const b=s.accepted
+    if(!b)return null
+    return {base:window.advisorMapBase(b),focus:b.adaptive?.focus,
+      goalItems:b.destination?.target?.items,demo:!!b.demo}
+  }
   window.personalExport = () => {
     const b=s.accepted, a=b?.base
     return {build:b?.build||'', className:a?.className, demo:b?.demo||false,linkedFile:!!b?.linkedFile,fileDigest:b?.fileDigest||'',
@@ -216,7 +259,7 @@
       ${fromLog?`<p>Герой · ${levelText(p.playerLevel)} · Client.txt · ${esc(p.levelAt)}</p>
         ${p.name?`<p>Последняя локация · ${esc(p.name)} · ${esc(p.zoneAt)}</p>`:''}
         ${p.enemyLevel?`<p>Обычный противник · ${levelText(p.enemyLevel)} · штраф сопротивлений по акту ${p.penalty}%.</p>`:
-          '<p>Противник из PoB.</p>'}
+          '<p>Противник и штраф сопротивлений из PoB.</p>'}
         <p>В журнале нет распределения очков. Сверь уже взятые узлы с игрой.</p>`:''}
       ${p?.recent.length?`<ol>${[...p.recent].reverse().map(e=>
         `<li><b>${levelText(e.level)}</b> · ${esc(e.name||'Локация неизвестна')} · ${esc(e.levelAt)}</li>`).join('')}</ol>`:''}
@@ -237,6 +280,25 @@
   }
   const progressErrors=new WeakSet()
   let observed,trackerVersion,checking=false,retryAt=0
+  async function syncGameProgress(b,source){
+    const p=await post('character-progress',{source,sourceLevel:b.progress?.sourceLevel??b.base.level})
+    if(s.accepted!==b||s.busy||window.personalDirty()||window.characterImportBusy())return false
+    if(['playerLevel','enemyLevel','penalty'].some(k=>p[k]!== (b.progress?.[k]??null)))
+      return window.pollPersonalSource(()=>updateFromGame(b,true),()=>false)
+    if(progressErrors.has(b)||JSON.stringify(p)!==JSON.stringify(b.progress)){
+      progressErrors.delete(b)
+      b.progress=p
+      renderProgress(b)
+    }
+    return true
+  }
+  // The XML digest can stay unchanged across a zone or level transition.
+  // Normal tracker polling is paused while the shopping request is running.
+  window.checkGearProgress=async()=>{
+    const b=s.accepted,source=gameSource(window.characterSnapshot()?.source)
+    if(!source||!b||b.demo||b.followGame===false)return true
+    try{return await syncGameProgress(b,source)}catch{return false}
+  }
   window.refreshGameProgress=async version=>{
     const b=s.accepted,source=gameSource(window.characterSnapshot()?.source)
     if(!source||!b||b.demo||b.followGame===false||checking||document.hidden||s.busy||
@@ -244,16 +306,7 @@
         observed===b&&trackerVersion===version||Date.now()<retryAt)return
     checking=true
     try{
-      const p=await post('character-progress',{source,sourceLevel:b.progress?.sourceLevel??b.base.level})
-      if(s.accepted!==b||s.busy||window.personalDirty()||window.characterImportBusy())return
-      if(['playerLevel','enemyLevel','penalty'].some(k=>p[k]!== (b.progress?.[k]??null))){
-        const ok=await window.pollPersonalSource(()=>updateFromGame(b,true),()=>false)
-        if(!ok){retryAt=Date.now()+5000;return}
-      }else if(progressErrors.has(b)||JSON.stringify(p)!==JSON.stringify(b.progress)){
-        progressErrors.delete(b)
-        b.progress=p
-        renderProgress(b)
-      }
+      if(!await syncGameProgress(b,source)){retryAt=Date.now()+5000;return}
       observed=s.accepted
       trackerVersion=version
     }catch{
@@ -432,7 +485,7 @@
         <p class="sub">${enemy} · ${levelText(esc(a.enemyLevel))} ${a.showAverage?'· PoB показывает средний урон за действие.':''}</p>
         ${warnings.length?`<details class="mbWarnings" id="mbWarnings" ${a.disabled?'open':''}>
           <summary>Проверь перед сравнением · ${warnings.length}</summary>
-          ${warnings.map(t=>`<p>${esc(t)}</p>`).join('')}</details>`:''}
+          ${window.pobNotices({warnings,before:a})}</details>`:''}
         <div class="mbColumns">
           <div>
             <h3>Оружие · набор ${esc(a.weaponSet)}</h3>
@@ -504,7 +557,7 @@
           <p>Для прокачки можно свериться с маршрутом выше. Его эффект на DPS не подтверждён.</p>`}
       ${usable&&base.unchangedUtility?`<details><summary>PoB не учитывает часть свойств флаконов или оберегов</summary>
         <p>В режиме «Авто» после каждой замены заново проверяем источники Rage и зарядов. Частоту срабатываний и длительность эффектов не моделируем.</p>
-        ${base.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</details>`:''}
+        ${window.pobNotices(base)}</details>`:''}
       ${r.rejected.length&&usable?`<details><summary>Исключено · ${r.rejected.length}</summary>${r.rejected.map(row=>
         `<p><b>${node(row.tree.target)}</b> · ${message(row)}</p>`).join('')}</details>`:''}
     </article>`
@@ -568,6 +621,7 @@
       const notices=progress?.playerLevel?(character?.importWarnings??character?.warnings):character?.warnings
       const issues=new Set([...(notices||[]),...warnings,...(base.disabled?[String(base.disabled)]:[])])
       if(base.requiredLevel>base.level)issues.add(`Для экипировки нужен уровень ${base.requiredLevel}.`)
+      const previous=s.accepted
       const origin=refresh?s.accepted:{demo,linkedFile,fileDigest}
       Object.assign(s,{accepted:{build:cleanBuild||build,sourceBuild,progress,followGame,combat:scenario,
         base,groups,demo:origin.demo,destination,passiveRoles,adaptive,roleVersion:1,
@@ -575,6 +629,7 @@
         warningLanguage:document.documentElement.lang,
         linkedFile:origin.linkedFile,fileDigest:origin.fileDigest,savedAt:Date.now()},draft:'',
         treeError:'', point:false, plan:null,combatDraft:null})
+      window.carryGearPlan?.(previous,s.accepted,refresh||sameHero)
       await savePersonalBuild()
       notify()
       if(refresh)return true
@@ -676,8 +731,8 @@
       <details class="panel lvInspect" id="mbInspect"><summary>Характеристики и расчёт PoB${b.warnings.length?' · предупреждений '+b.warnings.length:''}</summary>
       ${summary(b)}<a class="link" href="#market/builds">История билдов →</a></details>`:
       `<section class="lvHero lvIntro${data.art?.intro?' withArt':''}"><div class="eyebrow">Build Atlas · PoE 2</div>
-        <h1>План прокачки</h1>
-        <p>Импортируй персонажа любого класса. Посмотри, какие камни искать, куда вложить очки и что улучшить в экипировке.</p>
+        <h1>Динамический билд</h1>
+        <p>Импортируй персонажа один раз. При следующем запуске сразу увидишь, что заменить, куда вложить очки и какие карты фармить.</p>
         <div class="flex"><button type="button" class="btn main" id="mbBegin">${data.pobDesktop?'Последний импорт PoB':'Выбрать XML из PoB 2'}</button>
         <button type="button" class="lvHelp" id="mbHelpStart">Как импортировать героя из игры?</button></div>
         <div class="lvTry"><label for="mbClass">${data.exampleClasses?.length===10?'Примеры для 10 классов':'Пример без импорта'}</label>${demoButton()}</div></section>`
@@ -696,6 +751,7 @@
       },
       choose:async destination=>{
         if(s.accepted!==b||s.busy)return
+        if(b.advice)delete b.advice.plan
         b.destination=destination
         await savePersonalBuild()
         if(s.accepted===b){
@@ -788,6 +844,7 @@
       s.treeError=''
       if(upgrade)savePersonalBuild()
       data.passiveMeta=next
+      window.dispatchEvent(new Event('mapprofilechange'))
       render()
     }else{
       data.passiveMeta=next
@@ -801,11 +858,11 @@
     if(!root)return
     const newMount=!root.querySelector('#mbBody')
     if(newMount)root.innerHTML=`<div id="mbBody">
-      <div id="mbMeta" hidden></div>
       <p id="mbStatus" role="status" class="warm"></p><p id="mbError" class="remove" role="alert"></p>
       <p id="mbAlert" role="status"></p>
       <div id="mbTrade" role="status" hidden></div>
       <div id="mbView"></div>
+      <div id="mbMeta" hidden></div>
       <details class="panel lvInspect" id="mbManage"><summary id="mbManageTitle"></summary>
         <div id="characterSync"></div><div id="mbInput"></div><div id="fileSync"></div>
       </details></div>`

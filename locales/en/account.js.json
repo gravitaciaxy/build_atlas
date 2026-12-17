@@ -101,5 +101,7 @@
   "GGG приостановила приём новых приложений ↗": "GGG has paused new app registrations ↗",
   ". Импортируй персонажа в PoB 2 и нажми «Последний импорт PoB» или выбери сохранённый XML.": ". Import your character into PoB 2 and select “Latest PoB import” or choose a saved XML file.",
   "Выбери локальный JSON персонажа PoE 2 в формате API GGG, до 2 МиБ. Не загружай пароли, данные сессии и ключи доступа.": "Choose a local PoE 2 character JSON file in GGG API format, up to 2 MiB. Never upload passwords, session data or access keys.",
-  "Файл персонажа": "Character file"
+  "Файл персонажа": "Character file",
+  "В новом ответе уровень ниже предыдущего.": "The latest character level is lower than the previous one.",
+  "Ник в XML больше не подтверждён.": "The XML file no longer confirms the character name."
 }

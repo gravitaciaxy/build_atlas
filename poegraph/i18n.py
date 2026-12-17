@@ -124,6 +124,9 @@ def english(text):
         return labels[text]
     if text in catalog("campaign"):
         return catalog("campaign")[text]
+    entry = re.fullmatch(r"№([1-9][0-9]?) · (.+)", text)
+    if entry:
+        return "Item #" + entry[1] + " · " + _message(entry[2])
     for prefix in ("Второй бой · ", "Экспорт · ", "Зачистка · ", "Босс · ",
                    "Не пройдена проверка повторным импортом. "):
         if text.startswith(prefix):

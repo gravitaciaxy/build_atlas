@@ -1,5 +1,5 @@
 /* The route stays in the leveling guide when a player browses another stage. */
-#mbMeta{margin:0 0 12px;color:var(--ink);font-size:14px}
+#mbMeta{margin:12px 0;color:var(--ink);font-size:14px}
 #mbMeta details{padding:10px 14px;background:#141a22;border:1px solid #353f4d;border-radius:10px}
 #mbMeta summary{cursor:pointer;line-height:1.6}
 #mbMeta summary span{display:inline-block;margin-left:12px;color:var(--jade)}

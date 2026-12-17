@@ -7,10 +7,11 @@ from xml.etree import ElementTree as ET
 
 from .adaptive import _focus, _main_group
 from .calculator import _prepare
+from .combat import mana_shortfall
 from .leveling import (_EXCLUDED, _FOCUS, _allocation, _attribute_choices, _connected,
                        _graph, _route_map, _tree_data)
 from .passive_meta import observations, passive_meta
-from .route_eval import evaluate_ascendancies, evaluate_routes
+from .route_eval import evaluate_ascendancies, evaluate_forecast, evaluate_routes
 from .role_check import DEFENCES, growth, role_summary
 from .skill_roles import scenarios
 from .store import latest
@@ -34,6 +35,8 @@ class Tree:
     target: bool
     focus: str
     affinity: dict
+    purposes: dict | None = None
+    interval: int = 0
 
 
 @dataclass
@@ -292,6 +295,188 @@ def _ordinary(t, points, stats, req, refund, attribute):
     return (basic[:12-len(variants)] + variants + forks)[:12]
 
 
+_UTILITY = re.compile(r"movement speed|mana (?:regeneration|cost|efficiency|on|leech|recovery)|"
+                      r"cost of skills|(?:regenerate|recover|leech|gain) .*mana|cooldown recovery|"
+                      r"area of effect(?! damage)|skill effect duration|accuracy rating|"
+                      r"stun threshold|ailment threshold|flask charges|charm charges|"
+                      r"chance to avoid|skill speed|reload speed|projectile speed|chance to inflict ailments|"
+                      r"stun buildup|freeze buildup|melee strike range|flask recovery", re.I)
+_GUARD = re.compile(_FOCUS["defense"][1] + r"|damage taken|damage reduction|energy shield recharge|"
+                    r"block chance|chance to block|life recoup|life regeneration", re.I)
+_WEAPONS = re.compile(r"\b(sword|axe|mace|bow|crossbow|spear|quarterstaff|talisman|dagger|claw|wand|shield)s?\b", re.I)
+
+
+def _purposes(t, weapons, focus, tags):
+    """Classify useful directions for generating candidates. Only PoB measures the effect."""
+    damage = _affinity(t.nodes, focus if focus != "defense" else _focus({"tags": tags}), tags)
+    equipment = " ".join(weapons).lower().replace("warstaff", "quarterstaff")
+    held = set(_WEAPONS.findall(equipment))
+    if "staff" in equipment and tags.get("melee"):
+        held.add("quarterstaff")
+    result = {}
+    for i, node in t.nodes.items():
+        roles = set()
+        if node.get("isAttribute"):
+            result[i] = {"attribute"}
+            continue
+        text = " ".join(node["stats"])
+        # "Energy Shield" is a life pool, not a shield requirement.
+        specific = _WEAPONS.findall(text.lower().replace("energy shield", "es"))
+        if not t.target and specific and weapons and not held.intersection(specific):
+            result[i] = roles
+            continue
+        if focus != "minion" and re.search(r"\b(?:minions?|companions?|allies)\b", text, re.I) and not re.search(
+                r"spell and minion damage|you and|attack and minion damage", text, re.I):
+            result[i] = roles
+            continue
+        if _UTILITY.search(text) and not re.search(r"reduced movement speed|increased mana cost", text, re.I):
+            roles.add("utility")
+        if _GUARD.search(text) and not re.search(
+                r"increased .*damage taken|reduced maximum|armour on targets|break .*armour|enemy .*resistance|"
+                r"reduced life regeneration rate of targets|damage taken by enemies", text, re.I):
+            roles.add("defence")
+        elemental = any(tags.get(k) for k in ("fire", "cold", "lightning", "elemental"))
+        if (damage[i] or (specific and held and re.search(r"damage|critical|attack speed", text, re.I))
+                or ("two hand" in equipment and "Two Handed" in text)
+                or ("one hand" in equipment and "One Handed" in text)
+                or tags.get("spell") and re.search(r"spell and minion damage", text, re.I)
+                or elemental and re.search(r"elemental damage|penetrate .*elemental resistance", text, re.I)
+                or re.search(r"\d+% increased Damage$|\d+% increased Critical Hit Chance$", text, re.I)):
+            if re.search(r"damage|attack speed|cast speed|critical|penetrat", text, re.I):
+                roles.add("damage")
+        result[i] = roles
+    return result
+
+
+def _direction(t, owned, role, stats, remaining, *, immediate=False):
+    """Reach a cluster through real edges. Only an explicit imported tree restricts transit."""
+    choices = []
+    for path in _paths(t, owned):
+        steps = path[1:]
+        if len(steps) > max(10, remaining) and choices:
+            break
+        i = steps[-1]
+        if role not in t.purposes[i] or not (t.nodes[i].get("isNotable") or len(steps) <= 3):
+            continue
+        relevant = sum(role in t.purposes[j] for j in steps)
+        affinity = sum(t.weights.get(j, 0) for j in steps)/len(steps)
+        value = 2.5 * bool(t.nodes[i].get("isNotable")) + 2 * relevant/len(steps) + 2 * affinity
+        text = " ".join(t.nodes[i]["stats"]).lower()
+        if role == "utility":
+            # Mana per second is a pressure signal, not a prediction of downtime.
+            if "mana" in text and stats.get("ManaCostPerSecond", 0) > stats.get("ManaRegen", 0):
+                value += 2
+            if "movement speed" in text:
+                value += 2
+            if "accuracy" in text and stats.get("HitChance", 100) >= 100:
+                value -= 3
+        if role == "defence":
+            if not stats.get("BlockChance") and ("block chance" in text or "chance to block" in text):
+                value -= 4
+            for element in ("Fire", "Cold", "Lightning"):
+                if stats.get("Missing"+element+"Resist", 0) >= 10 and (
+                        element.lower()+" resistance" in text or "elemental resistances" in text):
+                    value += 1
+            if "energy shield" in text and not stats.get("EnergyShield"):
+                value -= 2
+        if role == "damage":
+            value += .6 * min(2, t.affinity[i])
+            if immediate:
+                # Vary the shortlist. At least one route explores plain bonuses
+                # to the current attack/spell even when a later guide points
+                # toward conditional or weapon-specific endgame notables.
+                for j in steps:
+                    lines = " ".join(t.nodes[j]["stats"]).lower()
+                    direct = ("attack damage", "attack speed") if t.focus in (
+                        "attack", "melee", "projectile") else ("spell damage", "cast speed")
+                    if t.focus == "minion":
+                        direct = ("minion",)
+                    if any(word in lines for word in direct):
+                        value += 3 / len(steps)
+                    if re.search(r"\b(if|recently|while|against|after)\b", lines):
+                        value -= 1 / len(steps)
+        choices.append((-(value + 1)/(len(steps) + 1.5)**.77, path))
+    return min(choices)[1][1:] if choices else ()
+
+
+def _forecasts(t, stats, req, refund, attribute, current=None):
+    """Compare mixed routes and a guide-led route over three rolling milestones."""
+    size = t.interval
+    horizon = 3 * size
+    basic = _ordinary(t, size, stats, req, refund, attribute)
+    routes = []
+    attack = ("damage", "utility", "defence")
+    protect = ("defence", "damage", "utility")
+    active = current or t
+    options = [
+        (attack, None, t, False),
+        (protect, None, t, False),
+        (("utility", "damage", "defence"), None, t, False),
+        (("damage", "defence", "utility"), None, active, True),
+    ]
+    if basic:
+        respec = next((p for p in basic if any(m["op"] != "add" for m in p.moves)), None)
+        options.extend([(("utility", "defence", "damage"), basic[0], t, False),
+                        (("defence", "utility", "damage"), respec or basic[min(1, len(basic)-1)], t, False)])
+    for order, seed, search, immediate in options:
+        moves = list(seed.moves) if seed else []
+        owned = set(t.owned)
+        available = set(t.eligible)
+        approx = stats.copy()
+
+        def apply(move):
+            i = move["id"]
+            if move["op"] == "refund":
+                owned.remove(i)
+                available.discard(i)
+            else:
+                owned.add(i)
+            if move.get("attr"):
+                if move["op"] == "attribute":
+                    old = _ATTR[t.nodes[i]["name"]]
+                    approx[old] = approx.get(old, 0) - 5
+                key = _ATTR[move["attr"]]
+                approx[key] = approx.get(key, 0) + 5
+
+        for move in moves:
+            apply(move)
+        last, left = (seed.destination, seed.remaining) if seed else (None, 0)
+        for n in range(horizon):
+            remaining = horizon - (len(owned) - len(t.owned))
+            if remaining <= 0:
+                break
+            partial = replace(search, eligible=available, owned=owned)
+            branch = _direction(partial, owned, order[n % len(order)], approx, remaining, immediate=immediate)
+            if not branch:
+                paths = _milestones(partial)
+                if not paths:
+                    break
+                branch = paths[0][1:]
+            last, left = branch[-1], max(0, len(branch)-remaining)
+            for move in _additions(t, branch[:remaining], approx, req):
+                moves.append(move)
+                apply(move)
+        if moves:
+            # Every candidate is scored with the same destination and guide
+            # weights. Use the actual skill tags for this route's labels.
+            routes.append(Proposal(moves, last, left, replace(t, purposes=search.purposes)))
+
+    # Prefixes are free inside one PoB worker. Keep the longest valid horizon
+    # even when a later choice is unavailable or exceeds the level-100 cap.
+    prefixes = {}
+    for route in routes:
+        cost = 0
+        for k, move in enumerate(route.moves, 1):
+            cost += {"add": 1, "refund": -1, "attribute": 0}[move["op"]]
+            if cost <= 0 or k != len(route.moves) and move["op"] != "add":
+                continue
+            steps = route.moves[:k]
+            key = tuple((m["op"], m["id"], m.get("attr")) for m in steps)
+            destination = route.destination if k == len(route.moves) else move["id"]
+            prefixes[key] = Proposal(steps, destination, route.remaining if k == len(route.moves) else 0, route.tree)
+    return list(prefixes.values())
+
+
 def _asc_routes(tree, name, allocation, allowed):
     """Keep distinct first trials and look ahead through later connected branches."""
     nodes = tree.nodes
@@ -387,9 +572,11 @@ def _loss(base, steps):
                for s in steps for k in DEFENCES if k in base)
 
 
-def _paired_evaluation(encounters, plans, focus, ascendancy):
+def _paired_evaluation(encounters, plans, focus, ascendancy, *, forecast=False):
     """Compare exactly the same ordered moves against each skill's own baseline."""
     evaluate = evaluate_ascendancies if ascendancy else evaluate_routes
+    if forecast:
+        evaluate = evaluate_forecast
     results = [evaluate(e["xml"].decode("utf-8"), plans, focus, role=e) for e in encounters]
     clear, boss = results
     if any(clear[k] != boss[k] for k in ("spent", "asc", "extra", "level")):
@@ -434,11 +621,29 @@ def _score(plan, result, base, req, preferred, popularity, extra):
             dps, ehp = profile["combined"], profile["ehp"]
         else:
             dps, ehp = percent("TotalDPS"), percent("TotalEHP")
+        if t.interval:
+            speed = 100 * (stats.get("EffectiveMovementSpeedMod", 0) - base.get("EffectiveMovementSpeedMod", 0))
+            accuracy = stats.get("HitChance", 0) - base.get("HitChance", 0)
+            mana = (mana_shortfall(base) - mana_shortfall(stats)) / max(1, base.get("ManaCostPerSecond", 0))
+            extra = .8 * speed + .6 * accuracy + 12 * mana
+            return extra + (.35*dps + ehp if t.focus == "defense" else .7*dps + .65*ehp)
         return ehp + .2*dps if t.focus == "defense" else dps + .35*ehp
 
     steps = result["steps"]
     values = [utility(index, stats) for index, stats in enumerate(steps)]
     score = .75*values[-1] + .25*sum(values)/len(values)
+    if t.interval:
+        score = .60*score + .28*values[min(t.interval, len(values))-1] + .12*values[0]
+        # Utility such as wider area, ailment thresholds and flask charges can
+        # matter even when single-target DPS and EHP stay unchanged.
+        covered = set().union(*(t.purposes[a["id"]] for a in plan.moves if a["op"] == "add"))
+        score += 3 * len(covered & {"damage", "defence", "utility"})
+        # Text can match an inactive part of the skill or a conditional
+        # bonus. Prefer an actual gain when there is a competitive route.
+        actual = (result["comparisons"][-1]["combined"] if "comparisons" in result
+                  else result["delta"].get("TotalDPS", 0))
+        if t.focus != "defense" and base.get("TotalDPS", 0) > 0 and actual <= 0:
+            score -= 7
     for attr in _ATTR:
         before = max(0, _stat_gap(base, attr, req))
         after = max(0, _stat_gap(steps[-1], attr, req))
@@ -449,7 +654,8 @@ def _score(plan, result, base, req, preferred, popularity, extra):
             # Reward agreement with multiple trees and earlier progress.
             # A final Ascendancy tree does not encode the order of its trials.
             # Compare the actual early gains for equivalent endgame allocations.
-            score += (2 if plan.ascendancy else 2 + .5/k) * t.weights.get(i, 0)
+            weight = 1 + .3/k if t.interval else 2 if plan.ascendancy else 2 + .5/k
+            score += weight * t.weights.get(i, 0)
             score += .35 * min(t.affinity[i], 2)
         else:
             score -= 2.5 if move["op"] == "refund" else .75
@@ -475,6 +681,8 @@ def _describe(plan, row, evaluated, score, shares):
         n = nodes[i]
         action = dict(move, name=n["name"], graphId=n["graphId"], stats=n["stats"],
                       delta=_delta(stats, evaluated["base"]))
+        if t.purposes is not None:
+            action["purposes"] = sorted(t.purposes[i])
         if "comparisons" in row:
             action.update(row["comparisons"][len(actions)])
         if op == "attribute":
@@ -482,11 +690,15 @@ def _describe(plan, row, evaluated, score, shares):
         if move.get("attr"):
             option = t.options[i][move["attr"]]
             nodes[i] = dict(n, name=option["name"], stats=option["stats"])
-            action.update(name="Attribute", stats=option["stats"])
+            action.update(name="Attribute", stats=option["stats"],
+                          graphId=n.get("attributeIds", {}).get(move["attr"], n["graphId"]))
         if op == "add":
             anchors = t.links[i] & active
             parent = next((p["id"] for p in reversed(path) if p["id"] in anchors), min(anchors))
             edges.append([parent, i])
+            if t.purposes is not None:
+                action["fromId"] = parent
+                action["fromName"] = nodes[parent]["name"]
             active.add(i)
             spent += 1
             path.append({key: action[key] for key in ("id", "name", "stats", "graphId")})
@@ -522,6 +734,10 @@ def _rank(proposals, evaluated, req, preferred, shares):
         score = _score(plan, row, base, req, preferred, shares.get(plan.ascendancy),
                        row["extra"] - evaluated["extra"])
         ranked.append((score, plan, row))
+    if ranked and ranked[0][1].tree.interval:
+        # Compare equally long forecasts. A one-point prefix is only a fallback.
+        horizon = max(row["spent"] for _, _, row in ranked)
+        ranked = [entry for entry in ranked if entry[2]["spent"] == horizon]
     ranked.sort(key=lambda triple: -triple[0])
     # Show distinct first decisions and include other compatible ascendancies.
     seen, best, others = set(), [], []
@@ -554,17 +770,29 @@ def plan_build(db, payload, *, ascendancy=False):
     refund, attribute = payload.get("refund", True), payload.get("attribute", True)
     guide, focus = payload.get("guide", "adaptive"), payload.get("focus", "attack")
     stats, weapon = payload.get("stats", {}), payload.get("weaponSet", 1)
+    forecast = payload.get("forecast", False)
+    weapon_types = payload.get("weapons", [])
     if (type(points) is not int or not 2 <= points <= 6 or type(refund) is not bool
             or type(attribute) is not bool or not isinstance(guide, str)
             or (guide == "own" and not payload.get("target"))
-            or guide not in (*_GUIDES, "adaptive", "free", "own", "meta", "campaign")
+            or guide not in (*_GUIDES, "adaptive", "free", "own", "meta", "campaign", "skill")
+            or (guide == "skill" and (payload.get("target") or not isinstance(payload.get("goalSkill"), str)
+                                      or not 1 <= len(payload["goalSkill"]) <= 120))
             or not isinstance(focus, str) or focus not in _FOCUS
-            or not isinstance(stats, dict) or type(weapon) is not int or weapon not in (1, 2, 3)):
+            or not isinstance(stats, dict) or type(weapon) is not int or weapon not in (1, 2, 3)
+            or type(forecast) is not bool or forecast and ascendancy
+            or not isinstance(weapon_types, list) or len(weapon_types) > 2
+            or any(not isinstance(w, str) or len(w) > 60 for w in weapon_types)):
         raise ValueError(_BAD)
     # Optional previous stats are hints for generating attribute variants only.
     # Never use client measurements for feasibility, scoring or display.
     hints = {k: v for k, v in stats.items() if k.removeprefix("Req") in _ATTR.values()
              and type(v) in (float, int) and 0 <= v <= 100000}
+    if forecast:
+        for key in ("MissingFireResist", "MissingColdResist", "MissingLightningResist", "HitChance", "BlockChance",
+                    "ManaCostPerSecond", "ManaRegen", "EnergyShield"):
+            if type(stats.get(key)) in (float, int) and 0 <= stats[key] <= 10**9:
+                hints[key] = stats[key]
     xml = _prepare(payload.get("build"))
     encounters = scenarios(xml, payload["roles"]) if "roles" in payload else []
     root = ET.fromstring(xml)
@@ -615,7 +843,7 @@ def plan_build(db, payload, *, ascendancy=False):
         skill = payload.get("roleGoal") or encounters[1]["skill"]
         if skill not in [e["skill"] for e in encounters]:
             raise ValueError(_BAD)
-    if guide == "meta":
+    if guide in ("meta", "skill"):
         skill = payload["goalSkill"]
     if guide == "campaign":
         from .campaign_plans import ROUTES
@@ -623,6 +851,8 @@ def plan_build(db, payload, *, ascendancy=False):
             raise ValueError(_BAD)
         skill = next(groups[0][0] for start, *groups in reversed(ROUTES[hero][1]) if start <= level)
     req, tags = _gem_goal(db, sid, skill, level)
+    if guide == "skill" and not req:
+        raise ValueError(_BAD)
     # Aim for the next gem ranks together. An attribute needed by both
     # skills is paid once, using the larger of the two requirements.
     requirements, guides = [], []
@@ -673,6 +903,16 @@ def plan_build(db, payload, *, ascendancy=False):
         locked = current or (preferred if target else "")
         names = [locked] if locked else sorted(set(branches.values()), key=lambda n: (n != preferred, n))
         proposals = _asc_candidates(t, names, allocated, wanted if preferred else None, meta)
+    elif forecast:
+        t.interval = points
+        t.purposes = _purposes(t, weapon_types, focus, tags)
+        immediate = None
+        if not t.target:
+            current_tags = _gem_goal(db, sid, active, level)[1] if active != skill else tags
+            current_focus = _focus({"tags": current_tags}) if current_tags else focus
+            immediate = replace(t, weights={}, affinity=_affinity(nodes, current_focus, current_tags),
+                                focus=current_focus, purposes=_purposes(t, weapon_types, current_focus, current_tags))
+        proposals = _forecasts(t, hints, needed, refund, attribute, immediate)
     else:
         proposals = _ordinary(t, points, hints, needed, refund, attribute)
     info = {k: v for k, v in meta.items() if k not in ("nodes", "attributes", "trees")} if meta else None
@@ -681,6 +921,8 @@ def plan_build(db, payload, *, ascendancy=False):
                   skill=skill, currentSkill=active, level=level, base={}, tested=len(proposals),
                   rejected=0, reasons=[], warnings=[], winner=None, alternatives=[], ascensions=[],
                   requirement=req, league=league)
+    if forecast:
+        answer.update(interval=points, horizon=3*points)
     if not proposals:
         answer["reasons"] = ["Нет доступных шагов восхождения для этой цели." if ascendancy
                              else "Нет доступных шагов общего дерева для этой цели."]
@@ -688,13 +930,13 @@ def plan_build(db, payload, *, ascendancy=False):
     plans = ([dict(ascendancy=p.ascendancy, path=[a["id"] for a in p.moves]) for p in proposals]
              if ascendancy else [p.moves for p in proposals])
     if encounters:
-        ev = _paired_evaluation(encounters, plans, focus, ascendancy)
+        ev = _paired_evaluation(encounters, plans, focus, ascendancy, forecast=forecast)
         answer.update(roles=ev["roles"], roleRequirements=requirements, roleGuides=guides)
     else:
-        evaluate = evaluate_ascendancies if ascendancy else evaluate_routes
+        evaluate = evaluate_forecast if forecast else evaluate_ascendancies if ascendancy else evaluate_routes
         ev = evaluate(payload["build"], plans, focus)
     routes, rejected, reasons = _rank(proposals, ev, needed, preferred, shares)
-    if encounters:
+    if encounters or forecast:
         answer["provisional"] = bool(routes and ev["warnings"])
     answer.update(base=ev["base"], currentSkill=ev["skill"], warnings=ev["warnings"],
                   rejected=rejected, reasons=reasons)

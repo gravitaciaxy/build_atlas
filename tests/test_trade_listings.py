@@ -24,6 +24,53 @@ SLOTS = [dict(slot=k, url="test", skillRisk=False, rarity=None) for k in ("Ring 
 
 
 class ListingsTests(unittest.TestCase):
+    def test_strict_retry_keeps_price_account_and_stat_requirements_and_checks_exact_id(self):
+        query = trade_listings._searches([dict(slot="Ring 2", query=QUERY)], SLOTS, "exalted", 10)["Ring 2"]
+        query["filters"]["req_filters"] = {"filters": {"lvl": {"max": 71}}}
+        item, exact = trade_listings._candidate(RING, "Ring 2", query, 99, 10, "exalted")
+        for ids, issue in ((["hash7"], None), (["changed"], "different"), ([], "absent"),
+                           (["hash7", "other"], "ambiguous")):
+            with self.subTest(ids=ids):
+                report = {"upgrades": [dict(item)]}
+                batches = [[dict(time=100, ids=[], total=0)], [dict(time=101, ids=ids, total=len(ids), search="one")]]
+                with patch.object(trader, "request", side_effect=batches) as search:
+                    trade_listings.verify(None, "Test", report, {"hash7": exact}, strict=True)
+                self.assertEqual(search.call_count, 2)
+                retry, = search.call_args.args[2]
+                self.assertEqual(retry["filters"], exact["filters"])
+                self.assertEqual(retry["filters"]["trade_filters"]["filters"],
+                                 {"account": {"input": "Tester#0001"}, "price": {"min": 1, "max": 1, "option": "exalted"}})
+                self.assertNotIn("type", retry)
+                self.assertEqual(exact["type"], "Iron Ring")
+                self.assertEqual(retry["stats"][0]["value"], {"min": 0})
+                self.assertTrue(all(call.kwargs["verify"] for call in search.call_args_list))
+                if issue:
+                    self.assertEqual(report["upgrades"], [])
+                    self.assertEqual(report["verificationIssues"], {issue: 1})
+                else:
+                    self.assertEqual(report["upgrades"][0]["verified"], 101)
+                    self.assertTrue(report["upgrades"][0]["url"].endswith("/Test/one"))
+
+    def test_strict_no_retry_for_incomplete_pages_ambiguous_offers_or_unavailable_trader(self):
+        query = trade_listings._searches([dict(slot="Ring 2", query=QUERY)], SLOTS, "exalted", 10)["Ring 2"]
+        item, exact = trade_listings._candidate(RING, "Ring 2", query, 99, 10, "exalted")
+        for row, issue in [(dict(time=100, ids=[], total=2), "incomplete"),
+                           (dict(time=100, ids=["hash7", "other"], total=2), "ambiguous"),
+                           (dict(time=100, ids=["hash7"], search="../bad"), "invalid")]:
+            report = {"upgrades": [dict(item)]}
+            with patch.object(trader, "request", return_value=[row]) as search:
+                trade_listings.verify(None, "Test", report, {"hash7": exact}, strict=True)
+            self.assertEqual(search.call_count, 1)
+            self.assertEqual(report["verificationIssues"], {issue: 1})
+            self.assertEqual(report["upgrades"], [])
+        for batches, state in (([[]], "partial"), ([trader.TraderUnavailable("paused")], "paused"),
+                               ([[dict(time=100, ids=[])], trader.TraderUnavailable("timeout")], "timeout")):
+            report = {"upgrades": [dict(item)]}
+            with patch.object(trader, "request", side_effect=batches), self.assertRaisesRegex(trader.TraderUnavailable, state):
+                trade_listings.verify(None, "Test", report, {"hash7": exact}, strict=True)
+            self.assertNotIn("expired", report)
+            self.assertEqual(report["upgrades"], [])
+
     def test_primary_orb_is_not_always_divine(self):
         source = {"groups": {"Currency": {"unit": "chaos", "rates": {"exalted": 8, "divine": .04},
                                            "rows": [], "observed": "test"}}}
@@ -105,12 +152,17 @@ class ListingsTests(unittest.TestCase):
             pair[1]["stats"].update(TotalDPS=boss_dps, FireResist=fire)
             return pair
 
-        rows = [cases(100, 50), cases(200, 46), cases(150, 48), cases(300, 50, 74)]
-        items = [dict(name=str(i), slot="Ring 2", cost=1, item=RING["text"]) for i in range(3)]
+        rows = [cases(100, 50), cases(200, 49.99), cases(150, 50), cases(300, 50, 74), cases(400, 51)]
+        for pair in rows:
+            for case in pair:
+                case["stats"]["Armour"] = 100
+        rows[-1][1]["stats"]["Armour"] = 99
+        items = [dict(name=str(i), slot="Ring 2", cost=1, item=RING["text"]) for i in range(4)]
         with patch("poegraph.optimizer._run", return_value=rows):
             result = _compare(b"a", b"b", items, "TotalEHP", {}, True, "Boss", rows[0][0], automatic=True)
         self.assertEqual([u["name"] for u in result["upgrades"]], ["1"])
-        self.assertEqual(len(result["rejected"]), 2)
+        self.assertEqual(len(result["rejected"]), 3)
+        self.assertIn("Armour", str(result["rejected"]))
 
     def test_only_rare_current_prices_from_selected_currency_within_budget(self):
         rows = [dict(slot=s["slot"], query=QUERY) for s in SLOTS]
@@ -201,6 +253,37 @@ class DesktopTraderTests(unittest.TestCase):
         self.assertEqual(trader._configure(self.exe, "install"), ("unsupported", None))
         self.assertEqual(self.path.read_bytes(), b"custom")
 
+    def test_update_only_replaces_the_recognized_old_extension_with_its_original_backup(self):
+        update = lambda: trader.trader_action(self.exe, {"action": "update"})["state"]
+        self.assertEqual(update(), "off")
+        _, folder = trader._configure(self.exe, "install")
+        backup = folder / "TradeQuery.lua.bak"
+        current = self.path.read_bytes()
+        start, _, tail = current.partition(trader._START)
+        addon, _, end = tail.partition(trader._END)
+        # Reconstruct the rare-only release in a throwaway PoB installation.
+        old = addon.replace(b", supplies=true", b"")
+        old = old[:old.index(b"            -- Magic items")] + old[old.index(b"            if query.status"):]
+        old = old.replace(b"not (rarity == \"rare\" or supply)", b'query.filters.type_filters.filters.rarity.option ~= "rare"')
+        previous = start + trader._START + old + trader._END + end
+        self.path.write_bytes(previous)
+        trader.trader_action(self.exe, {"action": "status"})
+        self.assertEqual(self.path.read_bytes(), previous)
+        backup.write_bytes(b"edited")
+        self.assertEqual(update(), "unsupported")
+        self.assertEqual(self.path.read_bytes(), previous)
+        backup.write_bytes(self.original)
+        self.path.write_bytes(previous.replace(b"local queue", b"local custom"))
+        self.assertEqual(update(), "unsupported")
+        self.assertIn(b"local custom", self.path.read_bytes())
+        self.path.write_bytes(previous)
+        self.assertEqual(update(), "restart")
+        self.assertEqual(self.path.read_bytes(), current)
+        self.assertEqual(update(), "restart")
+        self.assertEqual(backup.read_bytes(), self.original)
+        self.assertEqual(trader._configure(self.exe, "remove"), ("off", None))
+        self.assertEqual(self.path.read_bytes(), self.original)
+
     def test_real_native_queue_with_offline_responses(self):
         _, folder = trader._configure(self.exe, "install")
         lua = LuaRuntime()
@@ -222,9 +305,16 @@ class DesktopTraderTests(unittest.TestCase):
                 local response
                 if args.body then
                     local request = json.decode(args.body)
-                    assert(request.query.filters.type_filters.filters.rarity.option == 'rare')
+                    local rarity = request.query.filters.type_filters.filters.rarity.option
+                    magic = rarity == 'magic'
+                    assert((magic and request.query.type == 'Grand Life Flask') or rarity == 'rare')
                     assert(request.sort['statgroup.0'] == 'desc')
                     response={result={'hash7'},id='abcD'}
+                elseif magic then
+                    response={result={{id='hash7', item={name='', typeLine='Grand Life Flask of Efficiency',
+                            rarity='Magic', ilvl=45, explicitMods={{description='20% reduced Charges per use'}}},
+                        listing={account={name='Tester#0001'},whisper='private-value',
+                            price={amount=1,currency='exalted'}}}}}
                 else
                     response={result={{id='hash7', item={name='Storm Eye', typeLine='Iron Ring',
                             rarity='Rare', ilvl=7, implicitMods={{description='Adds 1 to 4 Physical Damage to Attacks'}},
@@ -243,9 +333,13 @@ class DesktopTraderTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=1) as pool:
             tick()
             self.assertEqual(trader._status(folder), "ready")
+            self.assertTrue(trader.trader_action(self.exe, {"action": "status"})["supplies"])
             queries = trade_listings._searches([dict(slot="Ring 2", query=QUERY)], SLOTS[:1], "exalted", 1)
-            for verify in (False, True):
-                future = pool.submit(trader.request, self.exe, "Test League", list(queries.values()), verify=verify)
+            standard = next(iter(queries.values()))
+            supply = {**standard, "type": "Grand Life Flask", "filters": {
+                **standard["filters"], "type_filters": {"filters": {"rarity": {"option": "magic"}}}}}
+            for query, verify in ((standard, False), (standard, True), (supply, False), (supply, True)):
+                future = pool.submit(trader.request, self.exe, "Test League", [query], verify=verify)
                 for _ in range(100):
                     tick()
                     if future.done():
@@ -261,6 +355,14 @@ class DesktopTraderTests(unittest.TestCase):
                 if verify:
                     self.assertEqual(batch["ids"], ["hash7"])
                     self.assertEqual(batch["search"], "abcD")
+                elif query is supply:
+                    entry = batch["items"][0]
+                    self.assertIn("Rarity: Magic\nGrand Life Flask of Efficiency", entry["text"])
+                    parsed, exact = trade_listings._candidate(entry, "Flask 1", query, 10, 1, "exalted")
+                    self.assertEqual(parsed["base"], "Grand Life Flask")
+                    self.assertEqual(exact["type"], "Grand Life Flask")
+                    self.assertEqual(exact["filters"]["trade_filters"]["filters"]["account"]["input"], "Tester#0001")
+                    self.assertIsNone(trade_listings._candidate(entry, "Ring 1", standard, 10, 1, "exalted"))
                 else:
                     self.assertEqual(batch["items"][0]["text"], RING["text"])
             self.assertEqual(list(folder.glob("*.json")), [folder / "status.json"])

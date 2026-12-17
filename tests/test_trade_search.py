@@ -9,7 +9,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from poegraph.i18n import CYRILLIC, english
-from poegraph.trade_search import trade_search
+from poegraph.trade_search import protect_stats, requirements, trade_search
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +19,42 @@ REQUEST = dict(build=DEMO, slot="Weapon 1", objective="TotalDPS", league="Conque
 
 
 class TradeSearchTests(unittest.TestCase):
+    def test_search_does_not_count_the_removed_items_attributes(self):
+        remaining = dict(Str=26.8, Dex=21, Int=7, ReqStr=68, ReqDex=51,
+                         FireResist=64, ColdResist=75, LightningResist=55)
+        current = dict(Str=78, Dex=53, Int=7, FireResist=70, ColdResist=75, LightningResist=75)
+        self.assertEqual(requirements(65, remaining)["filters"],
+                         {"lvl": {"max": 65}, "str": {"max": 26}, "dex": {"max": 21}, "int": {"max": 7}})
+        group = {"type": "weight", "filters": [{"id": str(i)} for i in range(32)]}
+        query = {"stats": [group, {"type": "and", "filters": []}]}
+        protect_stats(query, current, remaining)
+        self.assertEqual(query["stats"][0]["type"], "weight")
+        self.assertEqual(len(query["stats"]), 2)
+        self.assertEqual({f["id"]: f["value"]["min"] for f in query["stats"][1]["filters"]},
+                         {"pseudo.pseudo_total_strength": 42, "pseudo.pseudo_total_dexterity": 30,
+                          "pseudo.pseudo_total_fire_resistance": 6, "pseudo.pseudo_total_lightning_resistance": 20})
+        self.assertLessEqual(sum(len(g["filters"]) for g in query["stats"]), 28)
+
+    def test_no_invented_affix_for_spare_attributes_or_overcap(self):
+        query = {"stats": [{"type": "and", "filters": []}]}
+        protect_stats(query, dict(Str=80, Dex=30, FireResist=75, FireResistOverCap=23),
+                      dict(Str=71, ReqStr=70, Dex=30, ReqDex=50, FireResist=75))
+        self.assertEqual(query["stats"], [{"type": "and", "filters": []}])
+        self.assertEqual(requirements(17, dict(Str=0, Int=math.nan))["filters"],
+                         {"lvl": {"max": 17}, "str": {"max": 0}})
+
+    def test_missing_attribute_requirements_are_not_zero_on_trade(self):
+        stats = dict(Str=121, Dex=98, Int=12)
+        for slot in ("Ring 1", "Ring 2", "Ring 3", "Amulet", "Belt", "Jewel 234", "Flask 1",
+                     "Charm 2", "Prospero's Coin 1"):
+            with self.subTest(slot=slot):
+                self.assertEqual(requirements(71, stats, slot=slot), {"filters": {"lvl": {"max": 71}}})
+        self.assertEqual(requirements(71, stats, slot="Weapon 2", category="Quiver"),
+                         {"filters": {"lvl": {"max": 71}}})
+        for slot in ("Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots"):
+            self.assertEqual(requirements(71, stats, slot=slot)["filters"],
+                             {"lvl": {"max": 71}, "str": {"max": 121}, "dex": {"max": 98}, "int": {"max": 12}})
+
     def test_validate_before_starting_worker(self):
         with patch("poegraph.trade_search._calculate") as worker:
             for change in ({"slot": "Weapon 1 Swap"}, {"objective": "Custom"}, {"league": " "},
@@ -62,6 +98,7 @@ class TradeSearchTests(unittest.TestCase):
         self.assertEqual(filters["type_filters"]["filters"]["category"]["option"], "weapon.twosword")
         self.assertEqual(filters["trade_filters"]["filters"]["price"], {"option": "exalted", "max": 1})
         self.assertEqual(filters["req_filters"]["filters"]["lvl"]["max"], 32)
+        self.assertEqual(set(filters["req_filters"]["filters"]), {"lvl", "str", "dex", "int"})
         self.assertEqual(query["stats"][0]["type"], "weight")
         weights = query["stats"][0]["filters"]
         self.assertGreater(len(weights), 0)

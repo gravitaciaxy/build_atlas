@@ -13,6 +13,8 @@ from .store import ROOT
 _LOCK = threading.Lock()
 # The tested PoB 2 v0.26.0 Trader, with line endings normalized.
 _HASH = "9350024431c5460883f7c261cf587d778aeca41d37b3b642d411d02765a90281"
+# Previous rare-only extension, without the enclosing marker lines.
+_RARE_ONLY = "d63a0507d21296c5486000a339665a7ed32bc066f6738cbe5762ed1106943d49"
 _ANCHOR = b'\tself.hostName = "https://www.pathofexile.com/"\n\treturn self'
 _START = b"-- BEGIN Build Atlas Trader"
 _END = b"-- END Build Atlas Trader"
@@ -71,30 +73,51 @@ def _configure(exe, action):
             return "unsupported", None
         _write(script, original)
         return "off", None
-    if action == "install" and not installed:
-        folder.mkdir(exist_ok=True)
+    if action == "update" and not installed:
+        return "off", None
+    if (action == "install" and not installed) or action == "update":
+        if action == "install":
+            folder.mkdir(exist_ok=True)
         backup = folder / "TradeQuery.lua.bak"
-        if _linked(backup) or backup.exists() and backup.read_bytes() != raw:
+        if _linked(backup) or backup.exists() and (not backup.is_file() or backup.read_bytes() != original):
             return "unsupported", None
         if not backup.exists():
-            _write(backup, raw)
+            if installed:
+                return "unsupported", None
+            _write(backup, original)
         extension = (ROOT / "data/pob-trader.lua").read_bytes().replace(b"\r\n", b"\n")
         block = b"\n".join((_START, extension.rstrip(), _END, b""))
-        newline = b"\r\n" if b"\r\n" in raw else b"\n"
+        newline = b"\r\n" if b"\r\n" in original else b"\n"
         anchor = _ANCHOR.replace(b"\n", newline)
-        if raw.count(anchor) != 1 or script.read_bytes() != raw:
+        if original.count(anchor) != 1 or script.read_bytes() != raw:
             return "unsupported", None
-        _write(script, raw.replace(anchor, block.replace(b"\n", newline) + anchor))
+        updated = original.replace(anchor, block.replace(b"\n", newline) + anchor)
+        if installed:
+            if updated == raw:
+                return "restart", folder
+            # Only replace the known previous block at its original anchor.
+            # Preserve the installation's existing backup byte for byte.
+            prior, end, tail = rest.partition(_END)
+            if (not end or start != original.partition(anchor)[0] or tail != newline + original[len(start):]
+                    or hashlib.sha256(prior.replace(b"\r\n", b"\n").strip()).hexdigest() != _RARE_ONLY):
+                return "unsupported", None
+        _write(script, updated)
         return "restart", folder
     return (_status(folder), folder) if installed else ("off", None)
 
 
 def trader_action(exe, payload):
-    if set(payload) != {"action"} or payload["action"] not in ("status", "install", "remove"):
+    if set(payload) != {"action"} or payload["action"] not in ("status", "install", "update", "remove"):
         raise TypeError
     # Status is a read of atomically replaced files. Never wait behind a market request.
     if payload["action"] == "status":
-        return {"state": _configure(exe, "status")[0]}
+        state, folder = _configure(exe, "status")
+        status = {"state": state}
+        # Older installed extensions only understand rare equipment. Ask
+        # the running copy, not the version on disk awaiting a restart.
+        if folder and state == "ready" and _read(folder / "status.json", 256).get("supplies") is True:
+            status["supplies"] = True
+        return status
     with _LOCK:
         state, _ = _configure(exe, payload["action"])
     return {"state": state}
@@ -107,6 +130,13 @@ class TraderUnavailable(Exception):
 def request(exe, league, queries, *, verify=False):
     with _LOCK:
         state, folder = _configure(exe, "status")
+        if verify and state == "paused" and folder:
+            # PoB heartbeats can stall while minimised or busy. Allow the
+            # player to resume it without issuing a duplicate market request.
+            until = time.monotonic() + 15
+            while state == "paused" and time.monotonic() < until:
+                time.sleep(.25)
+                state = _status(folder)
         if state != "ready":
             raise TraderUnavailable(state)
         nonce = secrets.token_hex(16)
@@ -123,7 +153,7 @@ def request(exe, league, queries, *, verify=False):
             while time.monotonic() < deadline:
                 time.sleep(0.25)
                 if not out.is_file():
-                    if _status(folder) == "paused":
+                    if not verify and _status(folder) == "paused":
                         raise TraderUnavailable("paused")
                     continue
                 result = _read(out, 2 * 1024 * 1024)
@@ -132,14 +162,16 @@ def request(exe, league, queries, *, verify=False):
                 rows = result.get("rows")
                 if result.get("error") == "login":
                     raise TraderUnavailable("login")
-                if not rows and result.get("error") == "timeout":
+                if (verify or not rows) and result.get("error") == "timeout":
                     raise TraderUnavailable("timeout")
+                if verify and result.get("error"):
+                    raise TraderUnavailable("failed")
                 if (not isinstance(rows, list) or not rows or len(rows) > len(queries) or any(
                         not isinstance(r, dict) or type(r.get("time")) is not int
                         or not now <= r["time"] <= int(time.time()) + 1 for r in rows)):
                     raise TraderUnavailable("failed")
                 return rows
-            raise TraderUnavailable("timeout")
+            raise TraderUnavailable("paused" if _status(folder) == "paused" else "timeout")
         finally:
             if _read(inbox, 131072).get("id") == nonce:
                 inbox.unlink(missing_ok=True)

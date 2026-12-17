@@ -91,7 +91,7 @@
   "Обычный противник ·": "Normal enemy ·",
   "· Обычный противник ·": "· Normal enemy ·",
   "· штраф сопротивлений по акту": "· estimated resistance penalty by act",
-  "Противник из PoB.": "Enemy from PoB.",
+  "Противник и штраф сопротивлений из PoB.": "Enemy and resistance penalty from PoB.",
   "В журнале нет распределения очков. Сверь уже взятые узлы с игрой.": "The log does not include passive allocations. Check your allocated nodes in the game.",
   "Локация неизвестна": "Unknown area",
   "Брать уровень и локацию из Client.txt": "Use level and location from Client.txt",
@@ -160,5 +160,7 @@
   "Как импортировать героя из игры?": "How do I import a character from the game?",
   "Заменить текущий ввод и импорт учебным примером?": "Replace your current input and import with the example?",
   "Код скопирован": "Code copied",
-  "Нажми Ctrl+C, чтобы скопировать код": "Press Ctrl+C to copy the code"
+  "Нажми Ctrl+C, чтобы скопировать код": "Press Ctrl+C to copy the code",
+  "Динамический билд": "Dynamic build",
+  "Импортируй персонажа один раз. При следующем запуске сразу увидишь, что заменить, куда вложить очки и какие карты фармить.": "Import your character once. Next time you open the app, you’ll see what to replace, where to spend your points and which maps to farm."
 }

@@ -61,7 +61,7 @@ do
         nextPoll = now + 1
         if now >= nextBeat then
             nextBeat = now + 4
-            write("status.json", {time=now, state=main.api.authToken and "ready" or "login"})
+            write("status.json", {time=now, state=main.api.authToken and "ready" or "login", supplies=true})
         end
         if job then return end
         local file = io.open(dir .. "request.json", "rb")
@@ -76,8 +76,13 @@ do
             or type(batch.league) ~= "string" or #batch.league > 400
             or type(batch.queries) ~= "table" or #batch.queries < 1 or #batch.queries > 4 then return end
         for _, query in ipairs(batch.queries) do
+            -- Magic items are limited to a named flask or charm base.
+            -- Existing weighted rare searches keep the same restrictions.
+            local rarity = query.filters.type_filters.filters.rarity.option
+            local supply = rarity == "magic" and type(query.type) == "string" and #query.type <= 96
+                and (query.type:match(" Flask$") or query.type:match(" Charm$"))
             if query.status.option ~= "securable" or query.stats[1].type ~= "weight"
-                or query.filters.type_filters.filters.rarity.option ~= "rare"
+                or not (rarity == "rare" or supply)
                 or not query.filters.trade_filters.filters.price.max then return end
         end
         -- Only one PoB window may consume a request.

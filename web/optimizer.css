@@ -17,6 +17,9 @@
 #optimizer .optTrade .optModes button{white-space:normal;overflow-wrap:normal;padding:8px 10px}
 #optimizer .optTrade .btn[aria-pressed=true]{background:#293c42;border-color:#62978e;color:#b5eddb}
 #optimizer .optTrade .optListing{overflow-wrap:anywhere}
+#optimizer .optKitLink{margin-top:13px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:11px 0;gap:8px 18px;flex-wrap:wrap}
+#optimizer .optKitLink .sub{margin:0;flex:1 1 330px}
+#optimizer .optKitLink .btn{white-space:normal;text-align:left}
 #optTrader{background:#171f28;border-left:3px solid #527f87;margin-top:12px;padding:10px 14px}
 #optTrader label.flex{font-size:14px;color:#cfdae8;margin-top:8px;cursor:pointer;flex-wrap:nowrap}
 #optimizer .tradePricing{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:14px}

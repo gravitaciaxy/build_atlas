@@ -23,7 +23,7 @@ _FLAGS = ("corrupted", "doubleCorrupted", "fractured", "mutated", "desecrated", 
 
 # RePoE 70f3cab9de23ffec9f1f514741074f02380405ab, data/passive_skill_trees/Default.json
 # Only QuestFlagRewardPassive* (is_free, no point cost). Values are PoB 0.26
-# QuestRewards.lua Info fields. For choices, only trust the native quest_stats match.
+# QuestRewards.lua Info fields. Choice overrides must match a native option.
 _QUEST_FLAGS = {
     34570: "Beira", 46213: "King In The Mists", 17386: "Candlemass",
     49308: "Sisters of Garukhan Shrine", 14354: "Ignagduk", 49123: "Blackjaw",
@@ -180,14 +180,25 @@ def _prepare_character(data):
     all_nodes = hashes + [v for group in sets.values() for v in group]
     if len(set(all_nodes)) != len(all_nodes):
         raise ValueError("В дереве повторяются ID распределённых пассивок.")
-    overrides = {}
+    overrides, quest_options = {}, {}
     for key, info in _mapping(p.get("skill_overrides", {})).items():
         if not isinstance(key, str) or not re.fullmatch(r"[0-9]{1,10}", key):
             raise ValueError("Неизвестный ID варианта пассивки.")
         # A claimed choice reward (e.g. Medallion) can have a null entry.
         # Its flag still goes through native quest validation below. Never
         # choose an option on the player's behalf or drop a real passive.
-        if info is None and int(key) in _QUEST_FLAGS and int(key) in hashes:
+        if int(key) in _QUEST_FLAGS and int(key) in hashes:
+            if info is None:
+                continue
+            reward = _object(info)
+            if (reward.get("isFree") is not True or not isinstance(reward.get("id"), str)
+                    or not re.fullmatch(r"QuestFlagRewardPassive[A-Za-z0-9_]{1,100}", reward["id"])
+                    or key != str(int(key))):
+                raise ValueError("Награда задания указана как распределяемая пассивка.")
+            # Validate the selected reward against PoB's own definitions.
+            # Never grant arbitrary stats or forward a free choice to the tree.
+            quest_options[_QUEST_FLAGS[int(key)]] = [
+                _text(line, 1024, multiline=True) for line in _array(reward.get("stats", []), 16)]
             continue
         if _object(info).get("name"):
             overrides[key] = {"name": _text(info["name"])}
@@ -213,7 +224,7 @@ def _prepare_character(data):
                 jewels[key][name] = _uint(entry[name])
     clean = {
         "name": "", "league": "", "class": _text(char["class"], 80), "level": level,
-        "questFlags": flags,
+        "questFlags": flags, "questOptions": quest_options,
         "passives": {"hashes": [n for n in hashes if n not in _QUEST_FLAGS],
                      "specialisations": sets, "skill_overrides": overrides,
                      "jewel_data": jewels, "quest_stats": [

@@ -579,7 +579,7 @@
   function showTradeTip(){
     const box=$('#mbTrade')
     if(!box)return
-    box.hidden=!realCharacter()
+    box.hidden=!realCharacter()||!!document.querySelector('#gpMount[data-waiting],#gpMount[aria-busy=true],#gpResult:not([hidden])')
     if(box.hidden){box.replaceChildren();return}
     if(trade.pending){
       box.innerHTML=tradeLoader()
@@ -595,20 +595,22 @@
     if(!message&&result?.live)message='Среди проверенных лотов нет доступных улучшений.'
     if(!message&&trade.connection!=='ready')message=traderStates[trade.connection]
     box.innerHTML=`<div class="panel bet"><div><b>Редкие · объявления</b>
-      <p class="sub">${esc(message||'Проверяю подключение к PoB 2…')}</p></div>
-      <a class="link" href="#optimizer">Минмакс →</a></div>`
+      <p class="sub">${esc(message||'Проверяю подключение к PoB 2…')}</p>
+      ${best?.url?textLink(best.url,best.verified?'Открыть объявление':'Поиск у продавца'):''}</div>
+      <a class="link" href="#optimizer/trade">Минмакс →</a></div>`
   }
   window.renderTradeTip=()=>{
     showTradeTip()
     if(realCharacter()&&!state.running&&state.build!==trade.checkedBuild)connectTrader()
   }
-  const tradingView=()=>$('#optTradeNeed')||($('#mbTrade')&&realCharacter())
+  window.refreshSingleTradeTip=showTradeTip
+  const tradingView=()=>$('#optTradeNeed')||($('#mbTrade:not([hidden])')&&realCharacter())
   function scheduleTrades(){
     clearTimeout(autoTimer)
     if(!realCharacter()||trade.connection!=='ready'||!tradingView()||state.build===trade.checkedBuild)return
     autoTimer=setTimeout(async()=>{
       if(!realCharacter()||!tradingView()||state.build===trade.checkedBuild)return
-      if(state.running||window.plannerBusy?.()||window.personalDirty?.()||document.hidden)return scheduleTrades()
+      if(state.running||window.plannerBusy?.()||window.gearPlanBusy?.()||window.personalDirty?.()||document.hidden)return scheduleTrades()
       if(trade.league?.trim()&&(trade.priceMode==='unlimited'||Number(state.budget)>0))await findTrades(true,true)
     },Math.max(1200,trade.lastRun+60000-Date.now()))
   }
@@ -767,7 +769,7 @@
     return `<p class="sub">${gaps.length&&r.objective==='TotalEHP'?
       `Авто · до максимума сопротивлений не хватает · ${gaps.join(' · ')}. Приоритет у выживаемости.`:
       r.objective==='TotalDPS'?'Авто · сопротивления стихиям закрыты. Приоритет у урона.':'Авто · приоритет у выживаемости.'}
-      ${r.objective==='TotalDPS'?'Сохраняю сопротивления стихиям и минимум 95% EHP.':'Сохраняю сопротивления стихиям и минимум 95% DPS.'}</p>`
+      Для каждого боя сохраняю DPS, EHP, сопротивления и остальные проверенные показатели PoB.</p>`
   }
   function listingSummary(r){
     if(r.traderState)return `<p class="warm">${traderStates[r.traderState]||traderStates.failed}</p>`
@@ -858,6 +860,10 @@
         <button type="button" class="btn main" id="optTradeAdvise" aria-busy="${trade.pending?.mode==='advice'}"
           ${trade.live&&trade.connection!=='ready'?'disabled':''}>${trade.pending?.mode==='advice'?'Ищу замены…':'Найти замены'}</button>
       </div>
+      ${data.advisor?.shopping&&s.build&&s.build===window.personalExport?.().build?`<div class="bet optKitLink">
+        <p class="sub">Сравни несколько замен сразу с общим бюджетом и проверкой сопротивлений.</p>
+        <button id="optKit" type="button" class="btn">Перенести бюджет в «План покупок» →</button>
+      </div>`:''}
       <div class="optControls optTradeManual">
         <label>Цель для сравнения<select id="optGoal">${selected(goals,s.objective)}</select></label>
         <label>Один слот<select id="optTradeSlot">${gearSlots.map(slot=>`<option ${slot===trade.slot?'selected':''}>${slot}</option>`).join('')}</select></label>
@@ -976,6 +982,8 @@
       }
       $('#optTradeSearch').onclick=()=>findTrades()
       $('#optTradeAdvise').onclick=()=>findTrades(true)
+      if($('#optKit'))$('#optKit').onclick=()=>window.useGearBudget(s.build,$('#optBudget').value,
+        $('#optBudgetCurrency').value,$('#optTradeLeague').value)
       root.querySelectorAll('[data-trade-add]').forEach(btn=>btn.onclick=()=>addTradeItem(+btn.dataset.tradeAdd))
       if($('#optTradeCopy'))$('#optTradeCopy').onclick=copyTrade
       $('#optTradeNeed').onkeydown=$('#optTradeLeague').onkeydown=e=>{
@@ -1155,7 +1163,7 @@
     render()
   }
   window.optimizerChecks=checkTable
-  window.optimizerBusy=()=>!!state.running||!!window.plannerBusy?.()
+  window.optimizerBusy=()=>!!state.running||!!window.plannerBusy?.()||!!window.gearPlanBusy?.()
   window.optimizerDirty=()=>!!(state.running || calcState.item || state.items.some(i=>i.item||i.cost) ||
     Object.values(state.weapons).some(Boolean) || state.build && !state.demo && state.build!==window.personalExport?.().build)
   let pendingPersonal=false
@@ -1203,9 +1211,15 @@
     const active=window.personalExport?.()
     if(!state.running&&active?.build&&(!state.build||state.source==='Мой билд'&&state.build!==active.build))
       changeBuild(active.build,'Мой билд',active.demo)
+    const listings=mode==='trade'
+    if(listings&&!trade.live&&!state.running){trade.live=true;clearTrade()}
     const next=Object.hasOwn(modes,mode)?mode:'gear'
     if(state.mode!==next){state.notice='';state.error=''}
     state.mode=next
     render()
+    if(listings){
+      $('#optLive')?.focus({preventScroll:true})
+      $('#optTradeTitle')?.scrollIntoView({block:'start'})
+    }
   }
 })()

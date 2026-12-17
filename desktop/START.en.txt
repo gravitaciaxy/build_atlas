@@ -21,7 +21,34 @@ Build Atlas remembers your choice on this computer.
 3. Open Campaign and enable the overlay to see tips while you play.
    The overlay works best in borderless windowed mode.
 
-4. In My Build, choose one of the 10 classes and click View example.
+4. Open My Build and connect a character using Latest PoB import.
+   The overview reopens with your saved character. All upgrades shows
+   one-slot trials. Check prices and availability on the trade site.
+   Open Tree route for the next three stages.
+   Open Maps in the main menu. Paste a Waystone copied from the game.
+   Update the character to reassess its mods. Search by map, boss or item.
+
+   In Atlas, select For my build. Gold numbers show your route.
+   Use Mark as allocated for nodes you already have in game. This device
+   saves your marks for the league. Check points and map access in game.
+
+   In Shopping plan, enter your total budget and click Find a set.
+   Check the skill, items and resistances at the top. If the gear is out
+   of date, import the character in PoB and refresh it in Build Atlas.
+   Choose Trade links to browse individual slots without Trader. Each search
+   uses the whole budget as its price ceiling for a single item.
+   If PoB reports too many groups, open Groups counted by PoB and
+   compare the list with the Skills tab in PoB.
+   All equipment is selected by default. Keep the build open in PoB with
+   Trader active for a live search. You get one set with no losses in
+   the checked PoB stats, with a link for each item. Check availability
+   and prices. Choose Filters only for property searches without Trader.
+   Use My offers for English item text and prices you enter yourself.
+   Check the suggested order before equipping the replacements.
+   To refresh the plan with your character, select Repeat the search
+   at startup and when my character updates before your first search.
+
+   To try a sample, choose one of the 10 classes and click View example.
    Import a PoB build for your own skill progression, support suggestions,
    attributes and passive path. Item skills and default attacks may have
    no gem progression. Click any stage to preview

@@ -99,6 +99,9 @@
     const resize=()=>{if(root.isConnected&&!expanded)render()}
     narrow.addEventListener('change',resize)
     window.addEventListener('hashchange',()=>narrow.removeEventListener('change',resize),{once:true})
+    // Farming advice can deep-link to a category of the local price snapshot.
+    const group=new URLSearchParams(location.hash.split('?')[1]).get('group')
+    if(cats.includes(group))$('#mkGroup').value=group
     render()
   }
 

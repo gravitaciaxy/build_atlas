@@ -1,5 +1,5 @@
 // Plans are specific to one accepted character snapshot and one destination.
-// Persist only the search settings. A new import always needs a new PoB run.
+// Retain the checked plan with that snapshot. A new import needs a new PoB run.
 'use strict';
 (() => {
   const cache=new WeakMap()
@@ -149,7 +149,7 @@
       </div>
       ${unavailable?'<p class="warm">Сохранённая пара умений недоступна. Выбрано основное умение.</p>':''}
       ${pair?`<p class="small">${mode==='pair'?`Вес зачистки · ${100-bossWeight}%. `:''}Приоритет помогает отобрать пути к цели. PoB проверяет оба умения на каждом шаге. Короткий путь без PoB общий для двух ролей.</p>`:
-        mode==='auto'?`<p class="small">Расчёт по основному умению · ${esc(b.base.skill)}. Для проверки выбери «Подобрать путь».</p>`:''}`
+        mode==='auto'?`<p class="small">Расчёт по основному умению · ${esc(b.base.skill)}.</p>`:''}`
   }
   function changeRoles(b,field){
     const current=selection(b)
@@ -195,7 +195,8 @@
   const metrics={TotalDPS:'DPS',Life:'Здоровье',EnergyShield:'Энерг. щит',TotalEHP:'EHP',
     Str:'Сила',Dex:'Ловкость',Int:'Интеллект',
     LightningResist:'Молния',ColdResist:'Холод',FireResist:'Огонь',ChaosResist:'Хаос',ManaCost:'Расход маны',
-    ReqStr:'Требуется силы',ReqDex:'Требуется ловкости',ReqInt:'Требуется интеллекта'}
+    ReqStr:'Требуется силы',ReqDex:'Требуется ловкости',ReqInt:'Требуется интеллекта',
+    ManaRegen:'Мана/с',HitChance:'Шанс попадания',EffectiveMovementSpeedMod:'Скорость бега ×'}
   const attributes={Strength:'Сила',Dexterity:'Ловкость',Intelligence:'Интеллект'}
   const attr=name=>esc(attributes[name]||name)
   const citation=s=>/^https:\/\//i.test(s.url)?textLink(s.url,s.source):esc(s.source)
@@ -224,17 +225,17 @@
 
   // Fit each disconnected branch separately so a remote cluster cannot
   // shrink a pair of neighbouring steps into the same marker.
-  function branchMaps(p){
+  function branchMaps(p,numbers=new Map()){
     if(!p.edges?.length)return window.passiveStepMap(p)
-    const roots=new Map(),parts=new Map(),numbers=new Map()
+    const roots=new Map(),parts=new Map()
     p.edges.forEach(([parent,id],i)=>{
       const start=roots.get(parent)??parent
       roots.set(id,start)
-      numbers.set(id,i+1)
+      if(!numbers.has(id))numbers.set(id,i+1)
       if(!parts.has(start))parts.set(start,[])
       parts.get(start).push([parent,id])
     })
-    if(parts.size===1)return window.passiveStepMap(p)
+    if(parts.size===1)return window.passiveStepMap({...p,numbers})
     return `<div class="planMaps">${[...parts].map(([fromId,edges])=>{
       const start=p.map.nodes.find(n=>n.id===fromId)
       const path=p.path.filter(n=>roots.get(n.id)===fromId)
@@ -244,6 +245,20 @@
     }).join('')}</div>`
   }
 
+  function stageMaps(p,actions){
+    const stepIds=new Set(actions.filter(a=>a.op==='add').map(a=>a.id))
+    const edges=p.edges.filter(([,id])=>stepIds.has(id))
+    if(!edges.length)return ''
+    const numbers=new Map(p.path.map((n,i)=>[n.id,i+1]))
+    const fromId=edges[0][0]
+    const path=p.path.filter(n=>stepIds.has(n.id))
+    const earlier=new Set(p.path.slice(0,numbers.get(path[0].id)-1).map(n=>n.id))
+    const nodes=p.map.nodes.map(n=>earlier.has(n.id)?{...n,owned:true}:n)
+    const fromName=nodes.find(n=>n.id===fromId).name
+    return branchMaps({...p,fromId,fromName,edges,path,goal:path.at(-1).name,map:{...p.map,nodes},compact:true},numbers)
+  }
+  window.passiveStageMaps=stageMaps
+
   function action(a,asc,number,passiveIcon,parent,roles){
     const name=a.graphId?`<a href="${go(a.graphId)}">${esc(a.name)} ↗</a>`:esc(a.name)
     const add=a.op==='add'
@@ -252,7 +267,7 @@
     return `<li><span>${add?number:a.op==='refund'?'−':'↔'}</span>${passiveIcon(a)}
       <div>${asc&&(a.spent%2===1||number===1)?`<small class="planTrial">Восхождение · ${a.spent}${a.spent%2===1?'–'+(a.spent+1):''} очк.</small>`:''}
         ${!asc&&parent?`<small class="planTrial">${esc(parent.name)} · №${parent.id} → №${a.id}</small>`:''}
-        <b>${title}</b>
+        <b>${title}</b> ${window.passivePurpose?.(a)||''}
         ${a.op==='attribute'?`<p>${name} · №${esc(a.id)}</p>`:''}
         ${a.stats?.length?`<p>${a.stats.map(esc).join(' · ')}</p>`:''}
         ${gains(roles,a)}
@@ -268,6 +283,18 @@
       const edge=p.edges?.find(e=>e[1]===id)
       return edge&&p.map.nodes.find(node=>node.owned&&node.id===edge[0])
     }
+    const steps=p.actions.map(a=>action(a,asc,a.op==='add'?++n:null,passiveIcon,branchFrom(a.id),r.roles))
+    const chunks=[]
+    if(r.interval){
+      for(let i=0;i<steps.length;i+=r.interval){
+        const end=Math.min(i+r.interval,steps.length)
+        const last=p.actions[end-1]
+        chunks.push(`<details class="planChunk" ${i?'':'open'}>
+          <summary>Шаги ${i+1}–${end} · ${esc(last.attr?attributes[last.attr]:last.name)}</summary>
+          ${stageMaps(p,p.actions.slice(i,end))}
+          <ol class="lvNodes">${steps.slice(i,end).join('')}</ol></details>`)
+      }
+    }
     return `<div class="planRoute">
       <h3>${p.ascendancy?esc(p.ascendancy)+' · ':''}Первое очко · ${first.attr?attr(first.attr):esc(first.name)}</h3>
       <p>Путь до ${esc(p.goal)} · ${num(p.points)} очк.${p.path.length>p.points?` · с возвратом очка, всего узлов ${p.path.length}`:''}</p>
@@ -280,9 +307,9 @@
       <div class="planStats planTotal">${changes(p.delta,r.roles)}</div>
       ${(r.roleRequirements||[r.requirement]).map(req=>gem(req,r.base,p.delta)).join('')}
       ${edits?'<p class="warm">Сначала проверь стоимость изменений в игре. Расход золота не учтён.</p>':''}
-      ${p.path?.length?branchMaps(p):''}
+      ${!chunks.length&&p.path?.length?branchMaps(p):''}
       <p>От ${esc(p.fromName)} · На каждом шаге показана разница с текущим билдом.</p>
-      <ol class="lvNodes">${p.actions.map(a=>action(a,asc,a.op==='add'?++n:null,passiveIcon,branchFrom(a.id),r.roles)).join('')}</ol>
+      ${chunks.length?chunks.join(''):`<ol class="lvNodes">${steps.join('')}</ol>`}
     </div>`
   }
 
@@ -318,7 +345,8 @@
     return `${provisional(r)}${source(r,asc)}
       ${best?`<details class="planOther"><summary>Как выбрали путь · ${num(best.score)}</summary>
         <p>PoB проверяет каждый шаг. Путь исключается при потере здоровья, щита, EHP или сопротивлений относительно исходного билда.</p>
-        ${r.roles?.length?'<p>Для каждого умения считаем изменение DPS относительно его исходного урона. В общей оценке учитываем прирост в процентах и вес каждой роли.</p>':
+        ${r.interval?'<p>Для трёх этапов учитываем прирост DPS и EHP, попадания, скорость бега, расход и восстановление маны. Важны первые очки и сочетание урона, защиты и полезных эффектов. Категории узлов определены по тексту бонусов. Условия боя могут исключить часть эффектов.</p>':
+          r.roles?.length?'<p>Для каждого умения считаем изменение DPS относительно его исходного урона. В общей оценке учитываем прирост в процентах и вес каждой роли.</p>':
           `<p>В расчётной части оценки 75% даёт итог, 25% — среднее по шагам. Берём изменения в процентах · ${focus==='defense'?`EHP + ${num(.2)} × DPS`:`DPS + ${num(.35)} × EHP`}.</p>`}
         <p>Совпадения с целевым деревом или гайдами и сокращение нехватки атрибутов дают дополнительные баллы. Они могут перевесить прирост урона. Возврат очка и смена атрибута снижают оценку.</p>
       </details>`:''}
@@ -338,12 +366,14 @@
     host.id='lvPlanner'
     quick.before(host)
     const s=settings(), roles=roleRequest(b)
-    const automatic=!!roles&&selection(b).mode==='auto'&&!b.demo
-    const signature=()=>JSON.stringify([s,roles,b.passiveRoles?.mode,roleGoal(b,m),m.kind,m.meta?.skill])
+    const forecast=!!data.advisor
+    const automatic=forecast||!!roles&&selection(b).mode==='auto'&&!b.demo
+    const goalSkill=m.skillGoal||m.meta?.skill
+    const signature=()=>JSON.stringify([s,roles,b.passiveRoles?.mode,roleGoal(b,m),m.kind,goalSkill,m.meta?.ascendancy,focus()])
     host.innerHTML=`<p>Сравни пути до важных узлов, включая проходные пассивки. Восхождение можно рассчитать отдельно.</p>
       <div id="lvRoles">${roleFields(b,m)}</div>
       <div class="planButtons">
-        <label>Очки <select id="lvPlanPoints">${[2,3,4,5,6].map(n=>`<option ${s.points===n?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>${forecast?'Очков за этап':'Очки'} <select id="lvPlanPoints">${[2,3,4,5,6].map(n=>`<option value="${n}" ${s.points===n?'selected':''}>${n}</option>`).join('')}</select></label>
         <button type="button" class="btn main" id="lvPlanRun">${automatic?'Пересчитать путь':'Подобрать путь'}</button>
         <button type="button" class="btn" id="lvAscendRun">Восхождение</button>
       </div>
@@ -372,12 +402,14 @@
           `${r.provisional?'Предварительно · ':''}${winner.goal} · ${num(winner.points)} очк. · ${winner.combined>0?'+':''}${num(winner.combined)}%`:'Общее дерево'
         fast.open=!r?.winner
         fast.firstElementChild.textContent=automatic&&!r?'Временный путь без расчёта PoB':'Короткий путь без расчёта PoB'
-        onRoute(winner&&{...winner,provisional:r.provisional})
+        onRoute(winner&&{...winner,provisional:r.provisional},r,state.message)
       }
     }
     function reset(){
       clearTimeout(state?.timer)
       state={destination:b.destination,focus:focus(),options:signature(),revision:data.passiveMeta?.revision,update,schedule}
+      const saved=forecast&&window.readAdvice(b,'plan',state.options)
+      if(saved?.winner){state.plan=saved;state.active='plan'}
       cache.set(b,state)
       draw('plan')
       draw('asc')
@@ -389,6 +421,7 @@
     function update(which,message){
       if(!host.isConnected)return
       note.textContent=message
+      if(message&&which==='plan')onRoute(null,null,message)
       if(!message){
         panel[which==='asc'?'plan':'asc'].open=false
         draw(which)
@@ -414,7 +447,7 @@
       reset()
     }
     function blocked(){
-      return busy||autoRunning&&roles||get('lvPlanRun').disabled||window.optimizerBusy?.()||window.personalDirty?.()||window.characterImportBusy?.()
+      return busy||autoRunning||get('lvPlanRun').disabled||window.optimizerBusy?.()||window.personalDirty?.()||window.characterImportBusy?.()
     }
     // One run per accepted build, destination and plan settings. A remount
     // takes over the timer or the in-flight response from the previous view.
@@ -435,28 +468,30 @@
       }
       const asc=which==='asc',token=state
       if(!asc){clearTimeout(token.timer);token.attempted=true}
-      note.textContent=token.message=background?'Автобилд проверяет пути для зачистки и босса в PoB…':
+      note.textContent=token.message=background?(roles?'Автобилд проверяет пути для зачистки и босса в PoB…':'Автобилд проверяет путь по основному умению в PoB…'):
         asc?'Сравниваю варианты восхождения в PoB…':'Проверяю маршруты в PoB…'
       if(background)autoRunning=true
       else {busy=true;window.setPlannerStatus(note.textContent)}
       try{
         const r=await post(asc?'ascendancy-plan':'plan',{build:b.build,target:m.target?.build,
           stats:b.base.stats,skill:b.base.skill,weaponSet:b.base.weaponSet,focus:focus(),guide:m.kind,
-          ascendancy:m.meta?.ascendancy,goalSkill:m.meta?.skill,roles,roleGoal:roleGoal(b,m),...s})
+          ascendancy:m.meta?.ascendancy,goalSkill,roles,roleGoal:roleGoal(b,m),
+          ...(forecast&&!asc?{forecast:true,weapons:Object.values(b.base.weaponTypes||{})}:{}),...s})
         if(cache.get(b)!==token||token.destination!==b.destination||b.build!==window.personalExport().build)return
         checkRoles(r,roles)
         token.message=''
         token[which]=r
+        if(forecast&&!asc&&r.winner)window.rememberAdvice(b,'plan',token.options,r)
         token.active=which
         token.update(which,'')
       }catch(error){
         if(cache.get(b)!==token)return
         token.message=error.message
-        if(background&&error.status===429&&(token.retries||0)<3){
+        if(background&&error.status===429&&(token.retries||0)<8){
           token.retries=(token.retries||0)+1
           token.attempted=false
           token.message='PoB занят. Автобилд повторит расчёт автоматически.'
-          token.schedule(3000*token.retries)
+          token.schedule(Math.min(7000,1800*token.retries))
         }
         token.update(which,token.message)
       }
