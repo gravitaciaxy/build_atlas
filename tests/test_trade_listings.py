@@ -1,4 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
+from base64 import urlsafe_b64decode
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -24,6 +26,49 @@ SLOTS = [dict(slot=k, url="test", skillRisk=False, rarity=None) for k in ("Ring 
 
 
 class ListingsTests(unittest.TestCase):
+    def test_long_trade2_search_is_not_a_listing_id_and_keeps_all_five_purchases(self):
+        from poegraph import gear_offers
+        query = trade_listings._searches([dict(slot="Ring 2", query=QUERY)], SLOTS, "exalted", 10)["Ring 2"]
+        rows, exact, replies = [], {}, []
+        keys = ["H4sI" + "-_aB" * 199 + "Z90", "b"*1700+"=", "c"*2300+"==", "x"*512, "short_ID"]
+        self.assertEqual(len(keys[0]), 803)
+        for n, search in enumerate(keys):
+            entry = dict(RING, id=str(n)*64, amount=n+1)
+            item, check = trade_listings._candidate(entry, "Ring 2", query, 99, 10, "exalted")
+            rows.append(item)
+            exact[item["listing"]] = check
+            replies.append(dict(time=100, ids=[entry["id"]], search=search, total=1))
+        report = {}
+        with patch.object(trader, "request", side_effect=[replies[:4], replies[4:]]) as request:
+            found = gear_offers.verify(None, "Test League", rows, exact, report=report)
+        self.assertEqual(request.call_count, 2)
+        self.assertNotIn("verificationIssues", report)
+        self.assertEqual(set(found), set(exact))
+        for item, search in zip(rows, keys, strict=True):
+            self.assertEqual(found[item["listing"]]["url"],
+                             "https://www.pathofexile.com/trade2/search/poe2/Test%20League/"+search)
+        self.assertIsNone(trade_listings._candidate(dict(RING, id=keys[0]), "Ring 2", query, 99, 10, "exalted"))
+
+    def test_missing_search_key_can_replay_only_the_matching_verified_price_and_seller(self):
+        query = trade_listings._searches([dict(slot="Ring 2", query=QUERY)], SLOTS, "exalted", 10)["Ring 2"]
+        item, exact = trade_listings._candidate(RING, "Ring 2", query, 99, 10, "exalted")
+        singleton = dict(time=101, total=1, ids=["hash7"])
+        for retry in (False, True):
+            report = {"upgrades": [dict(item)]}
+            replies = [[dict(time=100, ids=[], total=0)], [singleton]] if retry else [[singleton]]
+            with patch.object(trader, "request", side_effect=replies) as request:
+                trade_listings.verify(None, "Test", report, {"hash7": exact}, strict=True)
+            verified, = report["upgrades"]
+            self.assertEqual(verified["verified"], 101)
+            encoded = verified["url"].rsplit("/", 1)[-1]
+            replay = json.loads(gzip.decompress(urlsafe_b64decode(encoded)))
+            self.assertEqual(replay, request.call_args.args[2][0])
+            self.assertEqual("type" in replay, not retry)
+        for changed in [dict(cost=5), dict(currency="chaos"), dict(seller="Other")]:
+            self.assertIsNone(trade_listings._confirmed_url("Test", dict(item, **changed), exact, singleton))
+        for unsafe in ("//other", "../abc", "A"*803+"#x", "abc?x", "a\\b", "abc%2Fdef", "a\nb", "x=bad"):
+            self.assertIsNone(trade_listings._confirmed_url("Test", item, exact, dict(singleton, search=unsafe)))
+
     def test_strict_retry_keeps_price_account_and_stat_requirements_and_checks_exact_id(self):
         query = trade_listings._searches([dict(slot="Ring 2", query=QUERY)], SLOTS, "exalted", 10)["Ring 2"]
         query["filters"]["req_filters"] = {"filters": {"lvl": {"max": 71}}}

@@ -6,11 +6,11 @@
 
 Build Atlas helps you plan your next level, compare gear and track campaign progress in Path of Exile 2. Import your character from Path of Building 2 (PoB 2) or start with an example for your class. Calculations run on your computer.
 
-[Version 0.8.6](https://github.com/gravitaciaxy/build_atlas/releases/tag/v0.8.6) includes campaign routes for all 10 classes, public builds to compare and 11 snapshots of game data. Open an item, skill or passive in the knowledge graph to trace its connections, check the source and see what changed between versions.
+[Version 0.8.7](https://github.com/gravitaciaxy/build_atlas/releases/tag/v0.8.7) includes campaign routes for all 10 classes, public builds to compare and 11 snapshots of game data. Open an item, skill or passive in the knowledge graph to trace its connections, check the source and see what changed between versions.
 
 [Leveling plan](#getting-started) · [Gear upgrades](#economy-calculations-and-optimization) · [Overlay](#campaign-overlay) · [Interactive map](#interactive-map) · [Run from source](#run-in-a-browser-from-source)
 
-**New in 0.8.6** · Open **My build → Shopping plan**, set one budget and search for a set. Build Atlas tests items together in PoB and rechecks each listing before showing a purchase link. Ring, amulet and belt searches now account for bases with no attribute requirements.
+**Shopping in 0.8.7** · Open **My build → Shopping plan**, set one budget and search for a set. Build Atlas tests items together in PoB and rechecks each listing before showing a purchase link. Version 0.8.7 fixes long links to verified listings.
 
 ## Windows x64 app
 

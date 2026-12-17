@@ -163,7 +163,7 @@ def listings(exe, league, rows, report, budget, currency, *, rates=None, max_exa
 
 def _confirmation(result, key):
     """Only a complete, singleton page can be an individual purchase link."""
-    ids, search = result.get("ids"), result.get("search")
+    ids = result.get("ids")
     total = result.get("total", len(ids) if isinstance(ids, list) else None)
     if (not isinstance(ids, list) or type(total) is not int or total != len(ids)
             or not all(isinstance(v, str) and v for v in ids)):
@@ -174,9 +174,31 @@ def _confirmation(result, key):
         return "different"
     if len(ids) > 1:
         return "ambiguous"
-    if (not isinstance(search, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", search)
-            or type(result.get("time")) is not int):
+    if type(result.get("time")) is not int:
         return "invalid"
+    return None
+
+
+def _confirmed_url(league, item, query, result):
+    """Only called for a singleton page containing the exact listing ID."""
+    search = result.get("search")
+    # Trade 2 returns both short search keys and URL-safe encoded queries.
+    # A weighted query can be hundreds of characters long. It is not the
+    # item ID validated in _candidate. Never interpolate a path or a URL.
+    if isinstance(search, str) and re.fullmatch(r"[A-Za-z0-9_-]+={0,2}", search):
+        return f"https://www.pathofexile.com/trade2/search/poe2/{quote(league, safe='')}/{search}"
+    if search not in (None, ""):
+        return None
+    # If the server omitted the key, encode the very same verified query
+    # locally. Do not construct a wider seller search or use live data from
+    # any other item. Price, currency and seller must still be pinned.
+    trade = query.get("filters", {}).get("trade_filters", {}).get("filters", {})
+    price = trade.get("price", {})
+    if (item.get("seller") and item.get("currency") and item.get("cost")
+            and trade.get("account", {}).get("input") == item["seller"]
+            and price.get("option") == item["currency"]
+            and price.get("min") == price.get("max") == item["cost"]):
+        return _trade_url(league, query)
     return None
 
 
@@ -238,10 +260,15 @@ def verify(exe, league, report, exact, *, strict=False):
             results = list(results)
             for idx, result in zip(retry, repeated, strict=True):
                 results[idx] = result
+                queries[idx] = retry[idx]
     report["expired"] = 0
     for i, item in enumerate(choices):
         result = results[i] if i < len(results) else {}
         issue = _confirmation(result, item["listing"])
+        if not issue:
+            url = _confirmed_url(league, item, queries[i], result)
+            if not url:
+                issue = "invalid"
         if issue and strict:
             counts = report.setdefault("verificationIssues", {})
             counts[issue] = counts.get(issue, 0) + 1
@@ -250,7 +277,7 @@ def verify(exe, league, report, exact, *, strict=False):
             continue
         if not issue:
             item["verified"] = result["time"]
-            item["url"] = f"https://www.pathofexile.com/trade2/search/poe2/{quote(league, safe='')}/{result['search']}"
+            item["url"] = url
         elif strict:
             continue
         else:
